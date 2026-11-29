@@ -366,6 +366,8 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .profile-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--neon); border: 3px solid #0b1004; box-shadow: 0 0 10px rgba(var(--neon-rgb), .8); pointer-events: none; }
 .profile:not([hidden]) + .info-list { padding-top: 10px; border-top: 1px solid var(--edge); }
 .info-list { list-style: none; margin: 0; padding: 6px 0 0; display: grid; gap: 10px; }
+/* only warnings are listed, so with none there's no list (2026-11-29) */
+.info-list:empty { display: none; }
 .info-list li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; }
 .info-list b { display: block; font-size: 15px; font-weight: 600; color: var(--text); }
 .info-list li span:not(.info-mark) { display: block; font-size: 14px; line-height: 1.4; color: var(--dim); margin-top: 1px; }
@@ -374,8 +376,6 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
   font: 700 12px "JetBrains Mono", monospace; margin-top: 1px;
 }
 .warn .info-mark { color: var(--bg); background: var(--amber); }
-.ok .info-mark { color: var(--neon); border: 1.5px solid var(--neon); }
-.none .info-mark { color: var(--dim); border: 1.5px solid var(--dim); }
 /* Map key: how the map marks what's listed above (see main.js). */
 .info-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge); font-size: 13px; color: var(--dim); }
 .info-legend:empty { display: none; }

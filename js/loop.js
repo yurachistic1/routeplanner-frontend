@@ -20,7 +20,7 @@ import { API_BASE } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
-import { heightsAt, renderProfile, sharedScale } from "./profile.js";
+import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
 import { $, toast } from "./ui.js";
 
 const API_URL = `${API_BASE}/routes`;
@@ -529,10 +529,11 @@ export function createLoopMode(map, mapReady, opts) {
   // ----- route info -----
   // A drawer above the route controls, opened from the tab on the panel's
   // top edge: what to know about the route before running it. Warnings are
-  // honest about what the map data can't promise. Every route has the tab,
-  // favourites too, as it will also hold the elevation profile and the
-  // route's name (the user, 2026-11-16). Favourites saved without path
-  // details (GPS art, and loops saved before 2026-11-08) say so.
+  // honest about what the map data can't promise. Only warnings show:
+  // nothing to flag, or no path details saved (GPS art favourites, loops
+  // saved before 2026-11-08), says nothing (the user, 2026-11-29; there
+  // were "Nothing to flag" and "No path details" lines). The tab shows
+  // whenever there's something in it, heights or a warning.
   const kmText = (m) => `${(m / 1000).toFixed(1)} km`;
   function warnings(info) {
     const out = [];
@@ -541,27 +542,15 @@ export function createLoopMode(map, mapReady, opts) {
     }
     return out;
   }
-  // A note under "Nothing to flag", true to the small amount under the
-  // warning threshold; none when there are no uncertain paths at all.
-  function nothingToFlag(info) {
-    return info.countryPaths > 0 ? "<span>Under 0.1 km on uncertain paths.</span>" : "";
-  }
   function renderInfo(r) {
     const list = $("info-list");
     const w = r.info ? warnings(r.info) : [];
-    body.classList.add("has-info");
+    body.classList.toggle("has-info", hasProfile(r) || w.length > 0);
     profileRoute = r;
     drawProfile();
     body.classList.toggle("has-warnings", w.length > 0);
     if (!list) return;
-    if (!r.info) {
-      list.innerHTML = `<li class="none"><span class="info-mark" aria-hidden="true">i</span><div><b>No path details</b><span>They weren't saved with this route, so there's nothing to check.</span></div></li>`;
-      if ($("info-legend")) $("info-legend").innerHTML = "";
-      return;
-    }
-    list.innerHTML = w.length
-      ? w.map((x) => `<li class="warn"><span class="info-mark" aria-hidden="true">!</span><div><b>${x.title}</b><span>${x.text}</span></div></li>`).join("")
-      : `<li class="ok"><span class="info-mark" aria-hidden="true">✓</span><div><b>Nothing to flag</b>${nothingToFlag(r.info)}</div></li>`;
+    list.innerHTML = w.map((x) => `<li class="warn"><span class="info-mark" aria-hidden="true">!</span><div><b>${x.title}</b><span>${x.text}</span></div></li>`).join("");
     // A key to how the map marks them.
     const legend = $("info-legend");
     if (legend) {

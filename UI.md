@@ -87,7 +87,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Map menu | `.map-menu` | `--float` card over the map with 48px rows, icon and words | Add a point here, Select this leg; Remove this point (A to B) |
 | Warning line | `.warn-line` | 36px amber-tinted pill, "!" mark, one line, chevron | Uncertain paths (A to B) |
 | Choice cards | `.route-item`, `.art-option`, `.art-shape`, `.icon-tile` | `--card` fill, radius 18. Selected: 2px lime edge, olive fill | Route rows (full width, 74px tall: 48px shape, 22px distance over 15px number and area, the climb with a hill icon (15px mono `--dim`, "117 m"; it was ± km until 2026-11-18), 44px heart; 2026-11-16). GPS art favourites keep their shape's name for Garmin courses but don't show it: the thumbnail shows the shape. The second line never wraps, so rows stay even: only the area name shortens with "…", its full name as a tooltip (2026-11-17, an exception to wrap-not-cut) · Short / Medium / Long · the chosen shape · icons in the picker. Icons and Draw are `--tone` tiles that open a picker |
-| Disclosure | `.info-tab` | 30px pill on the panel's top edge, `--float` fill. Open: `--ltone`, lime text | Route info, on every route, favourites included (amber dot: warnings) |
+| Disclosure | `.info-tab` | 30px pill on the panel's top edge, `--float` fill. Open: `--ltone`, lime text | Route info, on every route with something in it, favourites included: heights or a warning (amber dot: warnings). Only warnings are listed: nothing to flag, or no path details saved (GPS art favourites), says nothing (2026-11-29, the user) |
 | Field | `.drawer input`, `.sheet-head input`, `.readout input` | `--card` fill, radius 16, 2px lime edge when focused | Email · icon search · the distance |
 | Busy | `.go` + `body.loading` | Stays lime; a spinner and "Scanning…" / "Searching…" | Generate (both modes) |
 | Settings row | `.rows`, `.row-link` | 56px rows joined in a `--card` block: icon, name, count badge, chevron | Shared links (account menu) |
@@ -106,7 +106,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Distance `#distance` | loop planning | Field: at most two digits before the point and one after ("21.1"), trimmed as typed |
 | Presets `.chip` | loop planning | Choice chips |
 | Generate `#generate` | loop planning | Primary |
-| Route info `#info-tab` | routes | Disclosure |
+| Route info `#info-tab` | routes with heights or a warning | Disclosure |
 | Elevation profile `#profile` | route info, routes with heights | Elevation profile |
 | Previous / Next `#prev`, `#next` | routes; disabled with only one route (a shared link, the last favourite) | Icon buttons (chevrons) |
 | Export `#download`, `#art-download` | routes, GPS art found | Primary. Opens the export dialog everywhere (since Copy link, 2026-11-23; before, without a Garmin service it downloaded the GPX at once and said Export GPX) |
