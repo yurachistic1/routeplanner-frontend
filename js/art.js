@@ -332,15 +332,12 @@ export function createArtMode(map, mapReady, opts) {
   $("art-download").addEventListener("click", () => {
     const r = state.routes[state.index];
     if (!r) return;
-    const name = `${state.shape?.name ?? "art"} ${km(r.distance)} km`;
     opts.exportRoute?.({
       kind: "art",
       shape: state.shape?.name,
       distance: r.distance,
       points: r.path,
       share: { ...r, kind: "art", shape: state.shape?.name }, // for Copy link
-      gpxName: name,
-      fileName: `${name.replaceAll(" ", "-")}.gpx`,
     });
   });
 
