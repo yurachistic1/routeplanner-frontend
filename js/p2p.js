@@ -1425,9 +1425,11 @@ export function createP2PMode(map, mapReady, opts) {
   // still showing what it did until it's gone.
   const routeParts = () => [...document.querySelectorAll(".p2p-details, .p2p-actions")];
   let routeShown = body.classList.contains("p2p-has-route"); // where the panel is going
-  // Edit opening a route, or bringing one back: it stays where the map has
-  // it, without keepInView (set around the commit or Undo that shows it)
-  let holdView = false;
+  // Edit opening a route (one on screen, or a GPX file), or Back bringing
+  // one back: it's framed as Focus frames it, once the panel has grown to
+  // take it (the user, 2026-11-29: every new route framed, like Focus).
+  // Set around the commit or Undo that shows it.
+  let frameNext = false;
   function fillRoute() {
     if (route) $("p2p-distance").textContent = (route.distance / 1000).toFixed(2);
     renderWarning();
@@ -1444,18 +1446,19 @@ export function createP2PMode(map, mapReady, opts) {
   function showRoute() {
     if (!!route === routeShown) {
       if (route) fillRoute();
+      if (route && frameNext) focus(); // the panel already has its room
       return;
     }
     routeShown = !!route;
     if (route) {
-      const hold = holdView;
+      const place = frameNext ? focus : keepInView;
       // Where that would leave hardly any map (a small phone, 320×568: ~36 px;
       // 2026-11-26, the user), the panel folds instead; the grip opens it.
       smooth(routeParts(), true, () => { body.classList.add("p2p-has-route"); fillRoute(); })
         .then(() => {
-          if (!tooLittleMap()) return hold || keepInView();
+          if (!tooLittleMap()) return place();
           setFolded(true);
-          if (!hold) setTimeout(keepInView, 320); // once folded (280 ms), the route clear of what's left
+          setTimeout(place, 320); // once folded (280 ms), in what's left
         }, () => {});
     } else {
       smooth(routeParts(), false, () => { body.classList.remove("p2p-has-route"); fillRoute(); });
@@ -1772,24 +1775,14 @@ export function createP2PMode(map, mapReady, opts) {
     if (!o.places.start) ask("start", start);
     if (open && !o.places.finish) ask("finish", finish);
   }
-  // Whether any of pts is on the map's screen, under the panel or not.
-  function onScreen(pts) {
-    const box = map.getContainer(), w = box.clientWidth, h = box.clientHeight;
-    return pts.some((p) => {
-      const { x, y } = map.project(p);
-      return x >= 0 && x <= w && y >= 0 && y <= h;
-    });
-  }
   if (EDIT) {
     $("edit-this").addEventListener("click", own(() => offer && editRoute(offer)));
-    // Back, after a Clear: the route as it was (Undo), the map left where it
-    // is, as when it was opened, unless none of it is on screen
+    // Back, after a Clear: the route as it was (Undo), framed as when it was
+    // opened
     $("edit-back").addEventListener("click", own(() => {
-      holdView = true;
+      frameNext = true;
       undo();
-      holdView = false;
-      const pts = route ? route.raw : state.points;
-      if (pts.length && !onScreen(pts)) frameOnMap(map, pts, opts.padding());
+      frameNext = false;
     }));
     $("edit-upload").addEventListener("click", own(() => $("edit-file").click()));
     $("edit-file").addEventListener("change", own(async (e) => {
@@ -1880,17 +1873,16 @@ export function createP2PMode(map, mapReady, opts) {
       l.tap = { from: points[k], to: points[k + 1], join: k === 0 ? gpx || l.routing === "freehand" : endFree(legs[k - 1]), reach: reachAt(points[k + 1]) };
     });
     if (gpx) placedFree.add(points[0]);
-    // The map stays exactly where it is, even where the panel now covers
-    // some of the route (the user, 2026-11-29: it's the one you were looking
-    // at, and even a small slide read as the map moving; Focus frames it).
-    // A GPX file is framed, and a route with none of it on screen.
-    holdView = !gpx;
+    // Framed as Focus frames it, once the panel has grown (the user,
+    // 2026-11-29; that morning it had stayed put, framing only a GPX file
+    // or a route off screen, and those before the panel grew, so it covered
+    // some of the route)
+    frameNext = true;
     commit(points, legs, { link, kind, shape, ...(!heightAt && { noHeights: true }) });
-    holdView = false;
+    frameNext = false;
     // a favourite opened isn't saved again until it's changed
     clearTimeout(saveTimer);
     saveTimer = 0;
-    if (gpx || !onScreen(raw)) frameOnMap(map, raw, opts.padding());
   }
   // The waypoints a favourite kept (places along its line, wp, and its legs'
   // routings, legs), if they fit its line of n points; else null.
