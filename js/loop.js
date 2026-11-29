@@ -286,6 +286,12 @@ export function createLoopMode(map, mapReady, opts) {
     show(index);
   }
 
+  // A favourite given a new id (account.js moveFavourite): Favourites still
+  // come back on it, if it's the one they were left on.
+  function favouriteMoved(from, to) {
+    if (state.favouritesLeft?.id === from) state.favouritesLeft.id = to;
+  }
+
   // Back to loop mode as it was: the routes you were looking at, or the new
   // run you were planning (with its start, even if routes from before are
   // still there to go Back to). Tells the page (opts.onExitFavourites), so
@@ -799,5 +805,5 @@ export function createLoopMode(map, mapReady, opts) {
 
   // The route on screen (found routes, or favourites), for Edit; null while planning.
   const currentRoute = () => (viewingRoutes() ? state.routes[state.index] ?? null : null);
-  return { map, state, show, showRoutes, updateRoutes, exitFavourites, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, currentRoute };
+  return { map, state, show, showRoutes, updateRoutes, exitFavourites, favouriteMoved, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, currentRoute };
 }

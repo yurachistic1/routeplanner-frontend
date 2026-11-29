@@ -159,6 +159,7 @@ registerMode("favourites", {
 const favourites = {
   toggle: (r) => account.toggleFavourite(r), has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
+  madeFromLine: (id) => account.madeFromLine(id), move: (from, r) => account.moveFavourite(from, r), // Edit's, on a first change
 };
 
 // ----- GPS art mode -----

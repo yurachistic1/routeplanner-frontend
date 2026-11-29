@@ -1649,6 +1649,22 @@ export function createP2PMode(map, mapReady, opts) {
       return;
     }
     tooLongSaid = false;
+    // A favourite hearted in Loop, GPS art or the viewer has an id made from
+    // its line, so Loop would still find it by the line it no longer has
+    // (its heart filled, unhearting it there deleting the edited one): on its
+    // first change, it moves to an id of its own (the user, 2026-11-29), as
+    // A to B favourites have, keeping its place in the list. If that fails,
+    // it keeps its old id and the next change tries again.
+    if (opts.favourites.madeFromLine(session.link)) {
+      const s = session, from = s.link, to = newId();
+      s.link = to;
+      opts.favourites.move(from, favouriteOf(route)).then((ok) => {
+        if (ok || s.link !== to) return;
+        s.link = from;
+        syncHeart();
+      });
+      return;
+    }
     opts.favourites.update(favouriteOf(route));
   }
   document.addEventListener("visibilitychange", () => {
@@ -1682,7 +1698,6 @@ export function createP2PMode(map, mapReady, opts) {
   // changes); a loop, GPS art or a GPX file is a copy held here until
   // hearted, gone on reload, and never changes what Loop or GPS art show.
   let offer = null; // { route, kind: "loop" | "art" | "favourite" }
-  const ROUTINGS = { loop: "pleasant", art: "shortest", p2p: "shortest" }; // presumed: loops are Pleasant's; art hugs its shape
   const MAX_GPX_M = 100000; // the longest GPX taken, for now (the user)
   const MIN_GPX_M = 50; // and the shortest
   function renderOffer() {
@@ -1708,8 +1723,11 @@ export function createP2PMode(map, mapReady, opts) {
     const fav = kind === "favourite";
     // a favourite keeps its own kind; one saved before kinds were has none, and keeps none
     const k = fav ? r.kind ?? "unknown" : kind;
-    const routing = ROUTINGS[k] ?? (segLength(r.raw[0], r.raw.at(-1)) < 5 ? "pleasant" : "shortest");
-    load(r, { routing, kind: k, link: fav ? r.id : null, shape: r.shape ?? null });
+    // Every leg Shortest, so moving a point re-routes it as Shortest (the
+    // user, 2026-11-29): loops were Pleasant until then, and a nudge could
+    // change a 5 km loop by 3 km, as Pleasant between two points needn't
+    // follow the line the loop router drew. GPS art hugs its shape anyway.
+    load(r, { routing: "shortest", kind: k, link: fav ? r.id : null, shape: r.shape ?? null });
   }
   // A GPX file's track (or its route points), segments end to end, with
   // heights where every point has one; up to MAX_GPX_M. Read here, sent

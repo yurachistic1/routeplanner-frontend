@@ -417,12 +417,14 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   }
 
   // Keeps the favourites list right after a change, staying on the route on
-  // screen if it's still there.
-  function refreshFavourites() {
+  // screen if it's still there. moved: [from, to], a favourite's ids before
+  // and after a move.
+  function refreshFavourites(moved) {
     if (!app.state.favourites) return;
     if (!saved.size) return app.exitFavourites();
     const routes = favouriteRoutes();
-    const i = route ? routes.findIndex((r) => r.id === idOf(route)) : -1;
+    const shown = route && idOf(route), want = shown && moved?.[0] === shown ? moved[1] : shown;
+    const i = want ? routes.findIndex((r) => r.id === want) : -1;
     app.updateRoutes(routes, Math.max(i, 0), i < 0);
     namePlaces(routes);
   }
@@ -445,6 +447,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     const wasInFavourites = app.state.favourites;
     change(before ? null : { ...fav, savedAt: savedAt ?? { seconds: Date.now() / 1000 } });
     const write = (async () => {
+      await moving.get(id); // one just moved here is written first
       const { store, db } = await load();
       const ref = store.doc(db, favouritesPath(), id);
       if (before) return store.deleteDoc(ref);
@@ -477,6 +480,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     syncHeart();
     refreshFavourites();
     try {
+      await moving.get(id); // one just moved here is written first
       const { store, db } = await load();
       // savedAt is left as it is; fields the route no longer has go
       const gone = Object.fromEntries(OPTIONAL.filter((k) => !(k in fav)).map((k) => [k, store.deleteField()]));
@@ -484,6 +488,57 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     } catch (err) {
       console.error(err);
       toast("Couldn't save the changes to your favourite. They'll go with the next one.");
+    }
+  }
+
+  // Whether favourite id is made from its line (idOf), as one hearted in
+  // Loop, GPS art or the viewer is until it's changed.
+  const madeFromLine = (id) => saved.has(id) && lineId(saved.get(id).line) === id;
+
+  // Moves favourite from (one whose id is its line's) to r.id, an id of its
+  // own, with route r's line now (2026-11-29, the user: so Loop no longer
+  // takes it for the loop it was): made again and the old one deleted in
+  // one write, keeping when it was first saved, so its place and number in
+  // the list stay. Resolves false, with the old one back, if it fails.
+  const moving = new Map(); // id -> the move to it, until written
+  async function moveFavourite(from, r) {
+    const before = saved.get(from), id = r.id;
+    if (!user || !before) return false;
+    r.line = encodeLine(r.raw);
+    const fav = favouriteData(r);
+    saved.delete(from);
+    saved.set(id, { ...fav, savedAt: before.savedAt });
+    syncHeart();
+    refreshFavourites([from, id]); // staying on it
+    app.favouriteMoved(from, id); // Favourites come back on it
+    const write = (async () => {
+      const { store, db } = await load();
+      const t = before.savedAt;
+      const savedAt = t instanceof store.Timestamp ? t : store.Timestamp.fromMillis(t.seconds * 1000);
+      const batch = store.writeBatch(db);
+      batch.set(store.doc(db, favouritesPath(), id), { ...fav, savedAt });
+      batch.delete(store.doc(db, favouritesPath(), from));
+      await batch.commit();
+    })();
+    moving.set(id, write.catch(() => {}));
+    try {
+      await write;
+      return true;
+    } catch (err) {
+      console.error(err);
+      if (!saved.has(id)) { // removed meanwhile: the old one goes too
+        load().then(({ store, db }) => store.deleteDoc(store.doc(db, favouritesPath(), from))).catch(() => {});
+        return false;
+      }
+      saved.delete(id);
+      saved.set(from, before);
+      syncHeart();
+      refreshFavourites([id, from]);
+      app.favouriteMoved(id, from);
+      toast("Couldn't save the changes to your favourite. They'll go with the next one.");
+      return false;
+    } finally {
+      moving.delete(id);
     }
   }
 
@@ -595,6 +650,8 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     routeShown(r) { route = r; syncHeart(); },
     toggleFavourite,
     updateFavourite,
+    madeFromLine,
+    moveFavourite,
     // For other modes' hearts: r is { raw: [[lon, lat], ...], distance }.
     isFavourite: (r) => saved.has(idOf(r)),
     onFavouritesChange(tell) { watchers.push(tell); },
