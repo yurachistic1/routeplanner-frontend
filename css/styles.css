@@ -1077,7 +1077,7 @@ body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
   box-shadow: 0 0 0 calc(3px * var(--k)) rgba(255, 61, 139, .35), 0 0 calc(14px * var(--k)) rgba(255, 61, 139, .8);
 }
 .wp-via { width: 13px; height: 13px; background: #0b1004; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
-/* zoomed out to the whole route or further (js/p2p.js syncVias), the vias'
+/* zoomed out past the whole route (js/p2p.js syncVias), the vias'
    dots fade away; one being moved stays. A filter, as MapLibre sets each
    marker's opacity inline; .wp.wp-via to outrank .wp.wp-drag's transition. */
 .wp.wp-via { transition: filter .15s, visibility .15s, width .12s ease-out, height .12s ease-out; }

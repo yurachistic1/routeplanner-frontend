@@ -1089,18 +1089,30 @@ export function createP2PMode(map, mapReady, opts) {
   map.on("zoomend", () => {
     if (mine() && (held ? heldRuns : pieces).length && half(map.getZoom()) !== shownKey) drawLine();
   });
-  // Zoomed out to the whole route or further, the vias' dots hide, and they
-  // show again as soon as you zoom in past it (the user, 2026-11-29: they
-  // aren't much use then and hide the route, more so after fine editing).
-  // One being moved stays. Only for presentation: a tap still snaps to them.
+  // Zoomed out past the whole route, the vias' dots hide, and they show
+  // again once you're back at it or closer (the user, 2026-11-29: they
+  // aren't much use then and hide the route, more so after fine editing;
+  // at first they hid at the whole route too). A twentieth of a level's
+  // give, so framing (Focus) lands on them shown. One being moved stays.
+  // Only for presentation: a tap still snaps to them.
   function syncVias() {
     if (!mine()) return;
     const fit = routeBounds && fitZoom(map, routeBounds, opts.padding());
-    map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() <= fit + 0.05);
+    map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() < fit - 0.05);
   }
   map.on("zoom", syncVias);
   // and the start and finish shrink further out (js/map.js)
   shrinkMarkers(map, () => (mine() && route ? { raw: route.raw, padding: opts.padding() } : null));
+  // The panel growing, shrinking or folding moves where the whole route
+  // fits, with no zoom to say so: a route opened in Edit stays where the
+  // map was, and was judged against the panel half grown.
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => {
+      if (!mine()) return;
+      syncVias();
+      syncMarkerSize();
+    }).observe(document.querySelector(".deck"));
+  }
   // Start (pink), vias (dark beads) and finish (chequered). Passing the
   // start again keeps it the start, and a closed route has no finish on
   // top of it. A tap near one lands on it (snap). Each can be dragged
