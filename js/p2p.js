@@ -42,7 +42,7 @@
 import { LEGS_BASE } from "./api.js";
 import { keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
 import { routeFeatures, routePieces, samePoint } from "./lanes.js";
-import { frameOnMap, setSourceVisible } from "./map.js";
+import { boundsOf, fitZoom, frameOnMap, setSourceVisible } from "./map.js";
 import { attachGrip, createSmoother } from "./panel.js";
 import { createLongPress, createPointDrag } from "./pointdrag.js";
 import { climbOf, heightsAt, renderProfile, shrinkProfile, smoothHeights } from "./profile.js";
@@ -124,6 +124,7 @@ export function createP2PMode(map, mapReady, opts) {
   const waiting = []; // the numbers of taps not placed yet, oldest first
   const dropped = new Set(); // ones Undo or Clear took back before they were
   let route = null; // the whole route as one (whole()), for the profile, export and favourites
+  let routeBounds = null; // its bounds, for when the vias' dots hide (syncVias)
   let pieces = []; // the route split for drawing (js/lanes.js)
   let markers = [];
   let pointMarker = null; // where you are on the profile, on the map
@@ -1035,7 +1036,9 @@ export function createP2PMode(map, mapReady, opts) {
       info: { countryPaths: Math.round(uncertain), countryPathSpans: spans },
       marks: legEnds.map((m, i) => ({ m, kind: i === legEnds.length - 1 && !closed ? "finish" : "via" })),
     };
-    if (samples.length) Object.assign(r, profileOf(samples, distance));
+    // a route opened in Edit without heights stays without (the user,
+    // 2026-11-29: legs routed again would bring heights for bits of it)
+    if (samples.length && !session.noHeights) Object.assign(r, profileOf(samples, distance));
     return r;
   }
   // The route's heights every HEIGHT_STEP_M from the legs' heights: legs
@@ -1086,6 +1089,16 @@ export function createP2PMode(map, mapReady, opts) {
   map.on("zoomend", () => {
     if (mine() && (held ? heldRuns : pieces).length && half(map.getZoom()) !== shownKey) drawLine();
   });
+  // Zoomed out to the whole route or further, the vias' dots hide, and they
+  // show again as soon as you zoom in past it (the user, 2026-11-29: they
+  // aren't much use then and hide the route, more so after fine editing).
+  // One being moved stays. Only for presentation: a tap still snaps to them.
+  function syncVias() {
+    if (!mine()) return;
+    const fit = routeBounds && fitZoom(map, routeBounds, opts.padding());
+    map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() <= fit + 0.05);
+  }
+  map.on("zoom", syncVias);
   // Start (pink), vias (dark beads) and finish (chequered). Passing the
   // start again keeps it the start, and a closed route has no finish on
   // top of it. A tap near one lands on it (snap). Each can be dragged
@@ -1126,6 +1139,7 @@ export function createP2PMode(map, mapReady, opts) {
     if (held && held.j > 0 && held.j < n - 1 && !held.moving.has(0) && !held.moving.has(n - 1)) add(held.spot, "wp-via", `Via point ${held.j}`, held.j);
     if (n > 1 && !closed) add(at(n - 1), "wp-fin", "Finish", n - 1);
     add(at(0), "wp-start", "Start", 0); // last, so it's on top
+    syncVias();
   }
 
   // ----- the panel and top bar -----
@@ -1348,7 +1362,9 @@ export function createP2PMode(map, mapReady, opts) {
       if (was.over) hideToast();
       if (!was.id) drag.cancel();
     }
+    const was = route;
     route = whole();
+    if (route !== was) routeBounds = route ? boundsOf(route.raw) : null;
     pieces = routePieces(state.legs);
     scheduleSave(); // a hearted route's favourite follows it
     if (!mine()) return; // the panel and map are the other copy's
@@ -1700,18 +1716,65 @@ export function createP2PMode(map, mapReady, opts) {
   let offer = null; // { route, kind: "loop" | "art" | "favourite" }
   const MAX_GPX_M = 100000; // the longest GPX taken, for now (the user)
   const MIN_GPX_M = 50; // and the shortest
+  // Edit's choice says what you were looking at (the user, 2026-11-29):
+  // its name highlighted (Loop #03, Favourite #37, GPS art's shape) and a
+  // line with its distance and where it starts (and finishes, when that's
+  // elsewhere), places named as the route list and export dialog name them.
   function renderOffer() {
     const has = !!offer;
-    $("edit-this").hidden = !has;
-    $("edit-upload").classList.toggle("btn-primary", !has); // one primary on the panel
+    $("edit-this").hidden = $("edit-or").hidden = $("edit-name").hidden = !has;
+    $("edit-upload").classList.toggle("btn-primary", !has); // one primary in the card
     $("edit-upload").classList.toggle("btn-secondary", has);
-    const what = { loop: "the loop", art: "the GPS art", favourite: "the favourite" }[offer?.kind];
-    $("edit-note").textContent = has
-      ? `Edit ${what} you were looking at, or a GPX file of your own (up to ${MAX_GPX_M / 1000} km).`
-      : `Upload a GPX file (up to ${MAX_GPX_M / 1000} km), or come here from a loop, a favourite or GPS art to edit it.`;
+    $("edit-back").hidden = !undos.length; // after a Clear: back to the route
+    $("edit-title").textContent = has ? "You were looking at" : "Edit a route";
+    if (!has) {
+      $("edit-note").textContent = `Upload a GPX file (up to ${MAX_GPX_M / 1000} km), or come here from a loop, a favourite or GPS art to edit it.`;
+      return;
+    }
+    const { route: r, kind, number, places } = offer;
+    const k = kind === "favourite" ? r.kind ?? "unknown" : kind;
+    const shape = r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "";
+    $("edit-name").textContent = kind === "favourite" ? `Favourite #${number}` : kind === "art" ? shape || "GPS art" : `Loop #${number}`;
+    const dist = `${(r.distance / 1000).toFixed(2)} km`;
+    const what = k === "art" ? [kind === "favourite" && shape, "GPS art", dist].filter(Boolean).join(", ")
+      : kind === "loop" ? dist : `${dist} ${{ loop: "loop", p2p: "A to B route" }[k] ?? "route"}`;
+    const where = !places.start ? "" : places.open
+      ? `starting at ${places.start}${places.finish ? ` and finishing at ${places.finish}` : ""}`
+      : `starting from ${places.start}`;
+    $("edit-note").textContent = where ? `${what}, ${where}` : what;
+  }
+  // The places the route on offer starts and finishes, known at once if
+  // looked up before, else asked for (once per route on offer).
+  function lookUpPlaces(o) {
+    const raw = o.route.raw, start = raw[0], finish = raw.at(-1);
+    const open = segLength(start, finish) > 50;
+    o.places = { open, start: opts.knownPlace?.([start[1], start[0]]) || "", finish: open ? opts.knownPlace?.([finish[1], finish[0]]) || "" : "" };
+    const ask = (key, [lon, lat]) => opts.placeOf?.([lat, lon]).then((name) => {
+      if (!name || offer !== o) return;
+      o.places[key] = name;
+      if (mine() && !state.points.length) renderOffer();
+    });
+    if (!o.places.start) ask("start", start);
+    if (open && !o.places.finish) ask("finish", finish);
+  }
+  // Whether all of pts are in the part of the map you can see, clear of the
+  // panel and the top bar.
+  function inView(pts) {
+    const pad = opts.padding(), box = map.getContainer();
+    const w = box.clientWidth, h = box.clientHeight;
+    return pts.every((p) => {
+      const { x, y } = map.project(p);
+      return x >= pad.left && x <= w - pad.right && y >= pad.top && y <= h - pad.bottom;
+    });
   }
   if (EDIT) {
     $("edit-this").addEventListener("click", own(() => offer && editRoute(offer)));
+    // Back, after a Clear: the route as it was (Undo), shown if it's off screen
+    $("edit-back").addEventListener("click", own(() => {
+      undo();
+      const pts = route ? route.raw : state.points;
+      if (pts.length && !inView(pts)) frameOnMap(map, pts, opts.padding());
+    }));
     $("edit-upload").addEventListener("click", own(() => $("edit-file").click()));
     $("edit-file").addEventListener("change", own(async (e) => {
       const file = e.target.files?.[0];
@@ -1801,11 +1864,13 @@ export function createP2PMode(map, mapReady, opts) {
       l.tap = { from: points[k], to: points[k + 1], join: k === 0 ? gpx || l.routing === "freehand" : endFree(legs[k - 1]), reach: reachAt(points[k + 1]) };
     });
     if (gpx) placedFree.add(points[0]);
-    commit(points, legs, { link, kind, shape });
+    commit(points, legs, { link, kind, shape, ...(!heightAt && { noHeights: true }) });
     // a favourite opened isn't saved again until it's changed
     clearTimeout(saveTimer);
     saveTimer = 0;
-    frameOnMap(map, raw, opts.padding());
+    // the map stays where it is when the route's in view already (the
+    // user, 2026-11-29: it's the one you were looking at)
+    if (gpx || !inView(raw)) frameOnMap(map, raw, opts.padding());
   }
   // The waypoints a favourite kept (places along its line, wp, and its legs'
   // routings, legs), if they fit its line of n points; else null.
@@ -1861,7 +1926,9 @@ export function createP2PMode(map, mapReady, opts) {
   // Edit: what was on screen in the mode it's coming from, taken before
   // that mode leaves (js/modes.js prepare)
   function prepare(from) {
-    if (EDIT) offer = opts.routeOnScreen?.(from) ?? null;
+    if (!EDIT) return;
+    offer = opts.routeOnScreen?.(from) ?? null;
+    if (offer) lookUpPlaces(offer);
   }
   function enter() {
     warm();
@@ -1880,6 +1947,7 @@ export function createP2PMode(map, mapReady, opts) {
     });
     for (const m of markers) m.remove();
     markers = [];
+    map.getContainer().classList.remove("wp-vias-off");
     markPoint(null);
     closeMenu();
   }
@@ -1887,5 +1955,8 @@ export function createP2PMode(map, mapReady, opts) {
   renderChoices();
   render();
 
-  return { enter, leave, prepare, canFocus, focus };
+  // Edit empty (its choice showing) leaves the map where it is, rather than
+  // going back to where it was last (the user, 2026-11-29: it jumped away
+  // from the route you'd come to edit).
+  return { enter, leave, prepare, canFocus, focus, keepsView: EDIT ? () => state.points.length > 0 : true };
 }

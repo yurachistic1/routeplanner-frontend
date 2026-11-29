@@ -75,6 +75,9 @@ export function registerMode(id, {
   handlers.set(id, { canEnter, enter, leave, reselect, prepare, canGoBack, goBack, canFocus, focus, keepsView, restores });
 }
 
+// keepsView: true, false, or a function saying which for now (Edit's).
+const keeps = (h) => (typeof h.keepsView === "function" ? h.keepsView() : h.keepsView);
+
 export const currentMode = () => current;
 export const focusMode = () => current && handlers.get(current).focus();
 function syncFocus() {
@@ -91,7 +94,7 @@ export function setMode(id) {
   const from = current && handlers.get(current);
   const was = current; // where it came from (before leaving favourites passes through Loop)
   handlers.get(id).prepare(was);
-  if (from?.keepsView && map) views.set(current, { center: map.getCenter(), zoom: map.getZoom() });
+  if (from && keeps(from) && map) views.set(current, { center: map.getCenter(), zoom: map.getZoom() });
   from?.leave();
   current = id;
   document.body.dataset.mode = id;
@@ -103,7 +106,7 @@ export function setMode(id) {
   // Back where this mode's map was, at once. A mode seen for the first time
   // starts where the map is.
   const view = views.get(id);
-  if (view && handlers.get(id).keepsView && from?.restores !== id) map.jumpTo(view);
+  if (view && keeps(handlers.get(id)) && from?.restores !== id) map.jumpTo(view);
   handlers.get(id).enter(was);
 }
 

@@ -144,6 +144,15 @@ export function placeMapTools() {
 // closer than maxZoom, as a route is when it's shown. A lone point (a
 // start before there's a route) is centred in that room instead, at this
 // zoom or 15 if further out.
+// The zoom at which bounds b (maplibregl.LngLatBounds) just fits the map
+// clear of padding, as frameOnMap frames it, or null where it can't (the
+// padding fills the map). Markers use it to step back when zoomed out
+// further (2026-11-29).
+export function fitZoom(map, b, padding, maxZoom = 16) {
+  return map.cameraForBounds(b, { padding, maxZoom })?.zoom ?? null;
+}
+export const boundsOf = (pts) => pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+
 export function frameOnMap(map, pts, padding, maxZoom = 16) {
   if (!pts.length) return;
   const b = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));

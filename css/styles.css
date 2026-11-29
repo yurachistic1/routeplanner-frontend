@@ -980,16 +980,37 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
 }
 /* No heights (GPS art, some GPX): no chart, its header line stays. */
 .profile.no-heights .profile-chart { display: none; }
-/* Edit with nothing in it (UI.md, 2026-11-26): the choice of a route to
-   edit in the panel, instead of A to B's controls (Undo stays, to bring
-   back a route cleared). */
+/* Edit with nothing in it (UI.md "Edit's choice", 2026-11-29): a card in
+   the middle of the screen over the dimmed map, as the app's sheets are,
+   instead of the panel; the shelf stays above it, so you can always switch
+   mode. The dim takes taps, so none lands on the map behind. */
 .edit-start { display: none; }
-body[data-mode="edit"].edit-empty .edit-start { display: flex; flex-direction: column; gap: 10px; }
-body[data-mode="edit"].edit-empty :is(.p2p-head, #p2p-routing, .p2p-details, .p2p-actions, .deck-grip) { display: none !important; }
-.edit-title { font-size: 18px; font-weight: 700; color: var(--text); }
-.edit-note { font-size: 15px; color: var(--dim); margin-bottom: 4px; }
-.edit-start .btn { width: 100%; }
-.edit-start .btn[hidden] { display: none; }
+body[data-mode="edit"].edit-empty .edit-start {
+  display: grid; place-items: center; position: absolute; z-index: 4; left: 0; right: 0; top: 0;
+  bottom: calc(var(--modebar-h) + env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: rgba(7, 9, 13, .66);
+  transition: opacity .2s; overflow-y: auto;
+}
+@starting-style { body[data-mode="edit"].edit-empty .edit-start { opacity: 0; } }
+body[data-mode="edit"].edit-empty .deck { display: none; }
+.edit-card {
+  display: flex; flex-direction: column; gap: 10px; width: min(440px, 100%);
+  padding: 20px 16px 16px; border-radius: 26px; border: 1px solid var(--edge); background: var(--panel);
+}
+.edit-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -12px 0 -2px -8px; padding: 0 12px 0 4px; }
+.edit-back[hidden] { display: none; }
+.edit-title { margin: 0; font-size: 15px; color: var(--dim); }
+.edit-name { margin: -6px 0 0; font-size: 20px; font-weight: 700; color: var(--lime-ink); overflow-wrap: anywhere; }
+.edit-note { margin: 0 0 6px; font-size: 15px; color: var(--text); line-height: 1.45; }
+.edit-card:not(:has(.edit-name:not([hidden]))) .edit-title { font-size: 18px; font-weight: 700; color: var(--text); }
+.edit-card:not(:has(.edit-name:not([hidden]))) .edit-note { color: var(--dim); }
+.edit-card .btn { width: 100%; }
+.edit-card .btn.edit-back { width: auto; }
+.edit-card :is(.btn, .edit-or)[hidden] { display: none; }
+.edit-or { margin: -2px 0; text-align: center; font-size: 14px; color: var(--dim); }
+@media (prefers-reduced-motion: reduce) { body[data-mode="edit"].edit-empty .edit-start { transition: none; } }
+/* laptops: the shelf floats under where the panel was, so the dim covers it all */
+@media (min-width: 900px) { body[data-mode="edit"].edit-empty .edit-start { bottom: 0; } }
 /* Reverse route (UI.md, 2026-11-26): a small round icon button before
    "Elevation", 28px to see with a 44px target, its margins taken back so
    the header line doesn't grow (the map has little room on small phones). */
@@ -1048,6 +1069,10 @@ body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
   box-shadow: 0 0 0 3px rgba(255, 61, 139, .35), 0 0 14px rgba(255, 61, 139, .8);
 }
 .wp-via { width: 13px; height: 13px; background: #0b1004; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+/* zoomed out to the whole route or further (js/p2p.js syncVias), the vias'
+   dots fade away; one being moved stays */
+.wp-via { transition: opacity .15s, visibility .15s, width .12s ease-out, height .12s ease-out; }
+.wp-vias-off .wp-via:not(.wp-held) { opacity: 0; visibility: hidden; }
 .wp-fin {
   width: 19px; height: 19px; border: 2.5px solid #fff;
   background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 50% 50%; box-shadow: 0 1px 6px rgba(0, 0, 0, .8);

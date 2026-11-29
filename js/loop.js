@@ -805,5 +805,7 @@ export function createLoopMode(map, mapReady, opts) {
 
   // The route on screen (found routes, or favourites), for Edit; null while planning.
   const currentRoute = () => (viewingRoutes() ? state.routes[state.index] ?? null : null);
-  return { map, state, show, showRoutes, updateRoutes, exitFavourites, favouriteMoved, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, currentRoute };
+  // its number as the list shows it ("03"; a favourite's counts up from the oldest)
+  const currentNumber = () => number(state.index);
+  return { map, state, show, showRoutes, updateRoutes, exitFavourites, favouriteMoved, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, currentRoute, currentNumber };
 }

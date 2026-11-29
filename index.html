@@ -21,7 +21,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=93" rel="stylesheet" />
-  <link href="./css/styles.css?v=106" rel="stylesheet" />
+  <link href="./css/styles.css?v=107" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -154,15 +154,6 @@
          above the panel; on phones the grip folds it to the routing and
          Export. -->
     <div class="p2p">
-      <!-- Edit (js/p2p.js, its second copy): with nothing in it, the choice
-           of a route to edit (2026-11-26). The GPX file is read here, never sent. -->
-      <div class="edit-start">
-        <h3 class="edit-title">Edit a route</h3>
-        <p class="edit-note" id="edit-note"></p>
-        <button class="btn btn-primary" id="edit-this" hidden>Edit this route</button>
-        <button class="btn btn-secondary" id="edit-upload">Upload a GPX file</button>
-        <input type="file" id="edit-file" accept=".gpx,application/gpx+xml" hidden>
-      </div>
       <div class="p2p-history">
         <!-- Lap: while the route ends on a spot it came through before -->
         <button class="map-pill" id="p2p-lap" hidden>
@@ -212,6 +203,23 @@
       </div>
     </div>
   </section>
+
+  <!-- Edit (js/p2p.js, its second copy) with nothing in it: the choice of a
+       route to edit, a card in the middle over the dimmed map (2026-11-29;
+       in the panel before). The shelf stays above it. Back undoes a Clear.
+       The GPX file is read here, never sent. -->
+  <div class="edit-start" id="edit-start">
+    <div class="edit-card" role="group" aria-labelledby="edit-title">
+      <button class="btn btn-tertiary edit-back" id="edit-back" type="button" aria-label="Back to the route you cleared" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back</button>
+      <p class="edit-title" id="edit-title">Edit a route</p>
+      <p class="edit-name" id="edit-name" hidden></p>
+      <p class="edit-note" id="edit-note"></p>
+      <button class="btn btn-primary" id="edit-this" type="button" hidden>Edit this route</button>
+      <p class="edit-or" id="edit-or" aria-hidden="true" hidden>or</p>
+      <button class="btn btn-secondary" id="edit-upload" type="button">Upload a GPX file</button>
+      <input type="file" id="edit-file" accept=".gpx,application/gpx+xml" hidden>
+    </div>
+  </div>
 
   <!-- The shelf of modes along the bottom, filled in by js/modes.js. -->
   <nav class="modebar" id="modebar" aria-label="Modes"></nav>
@@ -402,32 +410,32 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=147",
-      "./js/api.js": "./js/api.js?v=147",
-      "./js/art.js": "./js/art.js?v=147",
-      "./js/export.js": "./js/export.js?v=147",
-      "./js/firebase.js": "./js/firebase.js?v=147",
-      "./js/garmin.js": "./js/garmin.js?v=147",
-      "./js/geometry.js": "./js/geometry.js?v=147",
-      "./js/lanes.js": "./js/lanes.js?v=147",
-      "./js/loop.js": "./js/loop.js?v=147",
-      "./js/main.js": "./js/main.js?v=147",
-      "./js/map.js": "./js/map.js?v=147",
-      "./js/mapicons.js": "./js/mapicons.js?v=147",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=147",
-      "./js/modes.js": "./js/modes.js?v=147",
-      "./js/p2p.js": "./js/p2p.js?v=147",
-      "./js/panel.js": "./js/panel.js?v=147",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=147",
-      "./js/polyline.js": "./js/polyline.js?v=147",
-      "./js/profile.js": "./js/profile.js?v=147",
-      "./js/share.js": "./js/share.js?v=147",
-      "./js/shapes.js": "./js/shapes.js?v=147",
-      "./js/spot.js": "./js/spot.js?v=147",
-      "./js/ui.js": "./js/ui.js?v=147"
+      "./js/account.js": "./js/account.js?v=149",
+      "./js/api.js": "./js/api.js?v=149",
+      "./js/art.js": "./js/art.js?v=149",
+      "./js/export.js": "./js/export.js?v=149",
+      "./js/firebase.js": "./js/firebase.js?v=149",
+      "./js/garmin.js": "./js/garmin.js?v=149",
+      "./js/geometry.js": "./js/geometry.js?v=149",
+      "./js/lanes.js": "./js/lanes.js?v=149",
+      "./js/loop.js": "./js/loop.js?v=149",
+      "./js/main.js": "./js/main.js?v=149",
+      "./js/map.js": "./js/map.js?v=149",
+      "./js/mapicons.js": "./js/mapicons.js?v=149",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=149",
+      "./js/modes.js": "./js/modes.js?v=149",
+      "./js/p2p.js": "./js/p2p.js?v=149",
+      "./js/panel.js": "./js/panel.js?v=149",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=149",
+      "./js/polyline.js": "./js/polyline.js?v=149",
+      "./js/profile.js": "./js/profile.js?v=149",
+      "./js/share.js": "./js/share.js?v=149",
+      "./js/shapes.js": "./js/shapes.js?v=149",
+      "./js/spot.js": "./js/spot.js?v=149",
+      "./js/ui.js": "./js/ui.js?v=149"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=147"></script>
+  <script type="module" src="./js/main.js?v=149"></script>
 </body>
 </html>
