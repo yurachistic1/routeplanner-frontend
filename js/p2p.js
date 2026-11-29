@@ -1402,7 +1402,14 @@ export function createP2PMode(map, mapReady, opts) {
     // still there after a lap), with how long the lap is, and after a Lap
     // how many times the route runs it, in the arrow
     const lap = lapAt(), lapLength = lap ? route.distance - lap.from : 0;
+    const lapWas = !$("p2p-lap").hidden;
     $("p2p-lap").hidden = lapLength < LAP_MIN_M;
+    // Lap appearing goes up a row on a narrow phone (under ~410 px), over
+    // the map, where it covered the route (a point under it couldn't be
+    // tapped or held; found testing, 2026-11-29): the map keeps the route
+    // clear of it, as when the panel grows. Not while a route opened is
+    // being framed (frameNext), which allows for it already.
+    if (!lapWas && lapLength >= LAP_MIN_M && routeShown && !frameNext) requestAnimationFrame(keepInView);
     if (lapLength >= LAP_MIN_M) {
       const count = state.lap?.count ?? 0;
       $("p2p-lap-km").textContent = `${km(lapLength)} km`;
@@ -1484,7 +1491,8 @@ export function createP2PMode(map, mapReady, opts) {
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
       y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
-    if (x0 >= room.left && x1 <= room.right && y0 >= room.top && y1 <= room.bottom) return;
+    // (a pixel's give: a route fitted just before sits exactly on the edge, and easing to where it already was ran an empty half-second move)
+    if (x0 >= room.left - 1 && x1 <= room.right + 1 && y0 >= room.top - 1 && y1 <= room.bottom + 1) return;
     if (x1 - x0 <= room.right - room.left && y1 - y0 <= room.bottom - room.top) {
       const dx = x0 < room.left ? x0 - room.left : x1 > room.right ? x1 - room.right : 0;
       const dy = y0 < room.top ? y0 - room.top : y1 > room.bottom ? y1 - room.bottom : 0;
