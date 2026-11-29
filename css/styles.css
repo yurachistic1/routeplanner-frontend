@@ -1032,11 +1032,14 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
    point (Undo also after a Clear, to bring the route back; Redo once
    something's undone), and Lap left of them while there is one. Laid out
    from the right (Redo, Undo, Clear, Lap) so that where the row has no
-   room, Lap goes up a row, still on the right, and the rest stay put. */
+   room, Lap goes up a row, still on the right, and the rest stay put.
+   Taps between and beside them reach the map: wrapped, the row is as wide
+   as it may be, and its empty end looked like map (2026-11-29, the user). */
 .p2p-history {
   position: absolute; right: 0; bottom: calc(100% + 10px); display: none; gap: 8px;
-  flex-direction: row-reverse; flex-wrap: wrap-reverse; max-width: 100%;
+  flex-direction: row-reverse; flex-wrap: wrap-reverse; max-width: 100%; pointer-events: none;
 }
+.p2p-history > * { pointer-events: auto; }
 #p2p-redo { order: 1; }
 #p2p-undo { order: 2; }
 #p2p-clear { order: 3; }

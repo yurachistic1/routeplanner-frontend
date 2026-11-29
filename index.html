@@ -21,7 +21,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=93" rel="stylesheet" />
-  <link href="./css/styles.css?v=109" rel="stylesheet" />
+  <link href="./css/styles.css?v=110" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -159,8 +159,11 @@
         <button class="map-pill" id="p2p-lap" hidden>
           <span class="lap-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span class="lap-count" id="p2p-lap-count" aria-hidden="true"></span></span>Lap<span class="map-pill-note" id="p2p-lap-km"></span>
         </button>
-        <button class="map-pill" id="p2p-clear">Clear</button>
-        <!-- Undo and Redo: round, icons only (2026-11-26) -->
+        <!-- Clear, Undo and Redo: round, icons only (Undo and Redo 2026-11-26;
+             Clear a bin since 2026-11-29, so Lap stays on their row) -->
+        <button class="map-pill map-pill-icon" id="p2p-clear" aria-label="Clear route" title="Clear route">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        </button>
         <button class="map-pill map-pill-icon" id="p2p-undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
         </button>
