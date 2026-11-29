@@ -21,7 +21,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=93" rel="stylesheet" />
-  <link href="./css/styles.css?v=112" rel="stylesheet" />
+  <link href="./css/styles.css?v=113" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -85,7 +85,10 @@
       </button>
       <section class="route-info" id="route-info" aria-label="Route info">
         <div class="profile" id="profile" hidden>
-          <div class="profile-head"><span class="profile-label">Elevation</span><span class="profile-value" aria-live="polite"></span></div>
+          <!-- Reverse route (2026-11-29), as in A to B: found routes only -->
+          <div class="profile-head"><span class="profile-title"><button class="icon-btn reverse-btn" id="loop-reverse" type="button" aria-label="Reverse route" title="Reverse route" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H10c-2.6 0-4.6 1-6 3"/><path d="m8 21-4-4 4-4"/><path d="M4 17h10c2.6 0 4.6-1 6-3"/></svg>
+          </button><span class="profile-label">Elevation</span></span><span class="profile-value" aria-live="polite"></span></div>
           <div class="profile-chart" tabindex="0" role="slider"></div>
         </div>
         <ul class="info-list" id="info-list"></ul>
@@ -413,32 +416,32 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=157",
-      "./js/api.js": "./js/api.js?v=157",
-      "./js/art.js": "./js/art.js?v=157",
-      "./js/export.js": "./js/export.js?v=157",
-      "./js/firebase.js": "./js/firebase.js?v=157",
-      "./js/garmin.js": "./js/garmin.js?v=157",
-      "./js/geometry.js": "./js/geometry.js?v=157",
-      "./js/lanes.js": "./js/lanes.js?v=157",
-      "./js/loop.js": "./js/loop.js?v=157",
-      "./js/main.js": "./js/main.js?v=157",
-      "./js/map.js": "./js/map.js?v=157",
-      "./js/mapicons.js": "./js/mapicons.js?v=157",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=157",
-      "./js/modes.js": "./js/modes.js?v=157",
-      "./js/p2p.js": "./js/p2p.js?v=157",
-      "./js/panel.js": "./js/panel.js?v=157",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=157",
-      "./js/polyline.js": "./js/polyline.js?v=157",
-      "./js/profile.js": "./js/profile.js?v=157",
-      "./js/share.js": "./js/share.js?v=157",
-      "./js/shapes.js": "./js/shapes.js?v=157",
-      "./js/spot.js": "./js/spot.js?v=157",
-      "./js/ui.js": "./js/ui.js?v=157"
+      "./js/account.js": "./js/account.js?v=159",
+      "./js/api.js": "./js/api.js?v=159",
+      "./js/art.js": "./js/art.js?v=159",
+      "./js/export.js": "./js/export.js?v=159",
+      "./js/firebase.js": "./js/firebase.js?v=159",
+      "./js/garmin.js": "./js/garmin.js?v=159",
+      "./js/geometry.js": "./js/geometry.js?v=159",
+      "./js/lanes.js": "./js/lanes.js?v=159",
+      "./js/loop.js": "./js/loop.js?v=159",
+      "./js/main.js": "./js/main.js?v=159",
+      "./js/map.js": "./js/map.js?v=159",
+      "./js/mapicons.js": "./js/mapicons.js?v=159",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=159",
+      "./js/modes.js": "./js/modes.js?v=159",
+      "./js/p2p.js": "./js/p2p.js?v=159",
+      "./js/panel.js": "./js/panel.js?v=159",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=159",
+      "./js/polyline.js": "./js/polyline.js?v=159",
+      "./js/profile.js": "./js/profile.js?v=159",
+      "./js/share.js": "./js/share.js?v=159",
+      "./js/shapes.js": "./js/shapes.js?v=159",
+      "./js/spot.js": "./js/spot.js?v=159",
+      "./js/ui.js": "./js/ui.js?v=159"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=157"></script>
+  <script type="module" src="./js/main.js?v=159"></script>
 </body>
 </html>

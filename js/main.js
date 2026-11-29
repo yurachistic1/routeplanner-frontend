@@ -19,6 +19,24 @@ const layout = { "line-cap": "round", "line-join": "round" };
 // path or street underneath shows (2026-11-11). Opacity by zoom:
 const FADE = ["interpolate", ["linear"], ["zoom"], 15, 1, 16.3, 0.35];
 const GLOW = ["interpolate", ["linear"], ["zoom"], 15, 1, 16, 0];
+// Which way the route runs (the user, 2026-11-29): small chevrons along
+// the line (js/mapicons.js "routearrow"), in every mode, fading in from
+// ARROWS_FROM, as zoomed out they'd only clutter it; faint, so the route
+// stays what you see. filter: the features to put them on; dimmed: the
+// features have a "dim" property (A to B), and dimmed lines get fainter
+// arrows. Drawn above the line, under the map's labels.
+const ARROWS_FROM = 14.8, ARROW_OPACITY = 0.75;
+function arrowLayer(id, source, filter = null, dimmed = false) {
+  const strength = dimmed ? ["case", ["get", "dim"], 0.25, ARROW_OPACITY] : ARROW_OPACITY;
+  return {
+    id, type: "symbol", source, minzoom: ARROWS_FROM, ...(filter && { filter }),
+    layout: {
+      "symbol-placement": "line", "symbol-spacing": 110, "icon-image": "routearrow@14",
+      "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-padding": 0,
+    },
+    paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], ARROWS_FROM, 0, ARROWS_FROM + 0.6, strength] },
+  };
+}
 
 const desktop = matchMedia("(min-width: 900px)");
 
@@ -132,6 +150,8 @@ const app = createLoopMode(map, ready, {
     add({ id: "route-country", type: "line", source: "route", filter: part("country"),
       layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": "#c8ff2e", "line-width": W(2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": FADE } });
+    // along the whole line, not its parts, so they keep their spacing where a dashed stretch starts
+    add(arrowLayer("route-arrows", "route", part("all")));
   },
 });
 
@@ -174,6 +194,7 @@ const artMode = createArtMode(map, ready, {
       paint: { "line-color": "#4f6328", "line-width": W(6, 13), "line-blur": W(1.5, 4), "line-opacity": GLOW } });
     add({ id: "art-route", type: "line", source: "art", layout,
       paint: { "line-color": "#c8ff2e", "line-width": W(2.2, 4.5), "line-opacity": FADE } });
+    add(arrowLayer("art-arrows", "art"));
   },
 });
 registerMode("art", artMode);
@@ -210,6 +231,9 @@ const p2pLayers = (src) => (map) => {
   add({ id: `${src}-country`, type: "line", source: src, filter: kind("country"),
     layout: { "line-cap": "butt", "line-join": "round" },
     paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": fade } });
+  // Arrows on single lines and counted-out lanes, each pass its own way;
+  // not on a band, one line for passes that may run either way
+  add(arrowLayer(`${src}-arrows`, src, ["any", ["!", ["get", "multi"]], ["get", "lanes"]], true));
   // While the last point is dragged, a faint dashed straight line from the
   // point before stands in for its leg; amber past the 20 km a leg can be
   // (2026-11-26, the user).

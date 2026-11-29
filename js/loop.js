@@ -547,6 +547,7 @@ export function createLoopMode(map, mapReady, opts) {
     const w = r.info ? warnings(r.info) : [];
     body.classList.toggle("has-info", hasProfile(r) || w.length > 0);
     profileRoute = r;
+    if ($("loop-reverse")) $("loop-reverse").hidden = !canReverse();
     drawProfile();
     body.classList.toggle("has-warnings", w.length > 0);
     if (!list) return;
@@ -751,6 +752,37 @@ export function createLoopMode(map, mapReady, opts) {
     };
     anim = requestAnimationFrame(step);
   }
+
+  // ----- reversing -----
+  // The route on screen the other way round (the user, 2026-11-29: the
+  // button before "Elevation", as in A to B): the same line run back,
+  // drawn in again from the start so you see which way it goes now; the
+  // map stays where it is. It stays reversed while you look at the others.
+  // Found routes only: a favourite is changed in Edit, and saved and shared
+  // routes carry their waypoints and finish, which this doesn't turn round.
+  const canReverse = () => !state.favourites && state.target !== null;
+  function reverseRoute() {
+    const r = viewingRoutes() && canReverse() && state.routes[state.index];
+    if (!r) return;
+    const last = r.raw.length - 1;
+    r.raw = [...r.raw].reverse();
+    if (r.elevation) r.elevation = [...r.elevation].reverse();
+    if (r.info?.countryPathSpans) {
+      r.info = { ...r.info, countryPathSpans: r.info.countryPathSpans.map(([a, b]) => [last - b, last - a]).reverse() };
+    }
+    if (r.descent != null) [r.climb, r.descent] = [r.descent, r.climb];
+    // what was made from the line: its smoothed shapes, its chart, and its
+    // line and id (account.js), as the other way round it's another favourite
+    delete r.cache; delete r._drawn; delete r.line; delete r.id;
+    cancelAnimationFrame(anim);
+    finish?.remove();
+    renderInfo(r);
+    const key = zoomKey();
+    if (o.animate) drawProgressively(r, key);
+    else { drawRoute(shapeAt(r, key)); shownKey = key; placeFinish(r); }
+    o.onShow?.(state.index, r); // the heart: saved this way round or not
+  }
+  $("loop-reverse")?.addEventListener("click", reverseRoute);
 
   $("prev")?.addEventListener("click", () => step(-1));
   $("next")?.addEventListener("click", () => step(1));

@@ -1018,13 +1018,15 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
 /* Reverse route (UI.md, 2026-11-26): a small round icon button before
    "Elevation", 28px to see with a 44px target, its margins taken back so
    the header line doesn't grow (the map has little room on small phones). */
-.p2p-details .profile-head { align-items: center; }
+.p2p-details .profile-head, .route-info .profile-head { align-items: center; }
 .profile-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 /* below the 360px phones are designed for, "Elevation" shortens with "…"
    rather than run into the climb and descent */
 .profile-title .profile-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.p2p-details .profile-value { flex: none; }
+.p2p-details .profile-value, .route-info .profile-value { flex: none; }
 .icon-btn.reverse-btn { position: relative; width: 28px; height: 28px; margin: -4px 0; flex: none; }
+/* Loop's (2026-11-29) shows only for found routes */
+.icon-btn.reverse-btn[hidden] { display: none; }
 .icon-btn.reverse-btn svg { width: 16px; height: 16px; }
 .icon-btn.reverse-btn::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .p2p-actions .fav { height: 52px; }

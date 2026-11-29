@@ -53,6 +53,7 @@ const DISC = {
   green: "#3d8050", plain: "#5a6270", sight: "#8f5aa8", track: "#c75f38", transport: "#2f6ccf", tube: "#1f4f9e", tram: "#2a8a8a",
 };
 const EDGE = "#0d1117", WHITE = "#ffffff", PALE = "#c4cbd6", PANEL = "#212630", STONE = "#cdbf9f";
+const LIME = "#c8ff2e"; // the route's line (js/main.js)
 
 // A w by h px picture at ratio device pixels to each, drawn by paint(g) in
 // px, as map.addImage wants it.
@@ -126,6 +127,14 @@ const OTHERS = {
     g.scale(size / 21, size / 21);
     g.fillStyle = PALE;
     g.fill(new Path2D("M10.5.3l4.7 5.3H5.8zM9.6 5h1.8v15.7H9.6z"));
+  }),
+  // which way a route runs (js/main.js, 2026-11-29): a small chevron in the
+  // route's lime on a dark edge, pointing right, the way the line goes
+  routearrow: (size, ratio) => picture(size, size, ratio, (g) => {
+    g.scale(size / 12, size / 12);
+    const p = new Path2D("M4.6 3.2L8 6l-3.4 2.8");
+    g.lineWidth = 3.4; g.strokeStyle = EDGE; g.stroke(p);
+    g.lineWidth = 1.6; g.strokeStyle = LIME; g.stroke(p);
   }),
   // an airport
   plane: (size, ratio) => picture(size, size, ratio, (g) => {
