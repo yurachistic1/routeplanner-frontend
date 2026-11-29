@@ -1671,11 +1671,9 @@ export function createP2PMode(map, mapReady, opts) {
     if (document.visibilityState === "hidden") flushSave();
   });
 
-  const KIND_NAMES = { loop: "Loop", art: "GPS art", p2p: "A to B", unknown: "Route" };
   $("p2p-export").addEventListener("click", own(() => {
     if (!route) return;
     const kind = kindNow();
-    const name = `${(kind === "art" && session.shape) || KIND_NAMES[kind]} ${km(route.distance)} km`;
     const points = route.raw.map(([lon, lat]) => [lat, lon]);
     opts.exportRoute?.({
       kind,
@@ -1684,8 +1682,6 @@ export function createP2PMode(map, mapReady, opts) {
       ...(session.shape && { shape: session.shape }),
       share: { kind, ...(session.shape && { shape: session.shape }), raw: route.raw, distance: route.distance, info: route.info, ...(route.elevation && { ...shrinkProfile(route.elevation, route.elevationStep), climb: route.climb }) }, // for Copy link, as favourites keep it
       ...(route.elevation && { heights: heightsAt(route, points), climb: route.climb }),
-      gpxName: name,
-      fileName: `${name.replaceAll(" ", "-")}.gpx`,
     });
   }));
 

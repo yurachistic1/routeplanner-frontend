@@ -775,24 +775,18 @@ export function createLoopMode(map, mapReady, opts) {
   $("download")?.addEventListener("click", () => {
     const r = state.routes[state.index];
     if (!r) return;
-    // Favourites can be any mode's, named as that mode names them, or just
-    // a route where it isn't known (kind, see account.js); a GPS art
-    // favourite remembers its shape (since 2026-11-17).
-    const kind = r.kind;
-    const name = kind === "art" ? `${r.shape ?? "GPS art"} ${(r.distance / 1000).toFixed(1)} km`
-      : kind === "p2p" ? `A to B ${km(r.distance)} km`
-      : `${km(r.distance)} km ${kind === "loop" ? "loop" : "route"}`;
+    // Favourites can be any mode's, or just a route where it isn't known
+    // (kind, see account.js); a GPS art favourite remembers its shape (since
+    // 2026-11-17), which its name in export.js includes.
     const points = r.raw.map(([lon, lat]) => [lat, lon]);
     o.exportRoute?.({
-      kind,
+      kind: r.kind,
       shape: r.shape,
       distance: r.distance,
       points,
       share: r, // for Copy link: the route as favourites keep it
       // heights for <ele> and Garmin courses, where the route has them
       ...(r.elevation && { heights: heightsAt(r, points), climb: r.climb }),
-      gpxName: name,
-      fileName: kind === "art" || kind === "p2p" ? `${name.replaceAll(" ", "-")}.gpx` : `${km(r.distance)}km.gpx`,
     });
   });
 
