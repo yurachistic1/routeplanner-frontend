@@ -42,7 +42,7 @@
 import { LEGS_BASE } from "./api.js";
 import { keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
 import { routeFeatures, routePieces, samePoint } from "./lanes.js";
-import { boundsOf, fitZoom, frameOnMap, setSourceVisible } from "./map.js";
+import { boundsOf, fitZoom, frameOnMap, setSourceVisible, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { attachGrip, createSmoother } from "./panel.js";
 import { createLongPress, createPointDrag } from "./pointdrag.js";
 import { climbOf, heightsAt, renderProfile, shrinkProfile, smoothHeights } from "./profile.js";
@@ -1099,6 +1099,8 @@ export function createP2PMode(map, mapReady, opts) {
     map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() <= fit + 0.05);
   }
   map.on("zoom", syncVias);
+  // and the start and finish shrink further out (js/map.js)
+  shrinkMarkers(map, () => (mine() && route ? { raw: route.raw, padding: opts.padding() } : null));
   // Start (pink), vias (dark beads) and finish (chequered). Passing the
   // start again keeps it the start, and a closed route has no finish on
   // top of it. A tap near one lands on it (snap). Each can be dragged
@@ -1140,6 +1142,7 @@ export function createP2PMode(map, mapReady, opts) {
     if (n > 1 && !closed) add(at(n - 1), "wp-fin", "Finish", n - 1);
     add(at(0), "wp-start", "Start", 0); // last, so it's on top
     syncVias();
+    syncMarkerSize();
   }
 
   // ----- the panel and top bar -----

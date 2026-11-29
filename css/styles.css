@@ -385,9 +385,13 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 @media (prefers-reduced-motion: reduce) { .route-info { animation: none !important; } }
 
 /* Start marker: pink with a radar pulse while searching */
+/* Its sizes (here, .wp-start's and .wp-fin's) times --mk: zoomed out past
+   the route on screen, they shrink with the map, to 40% (js/map.js
+   shrinkMarkers, 2026-11-29). */
 .start-marker {
-  width: 22px; height: 22px; border-radius: 50%; background: var(--pink);
-  border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(255,61,139,.35), 0 0 22px var(--pink);
+  --k: var(--mk, 1);
+  width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; background: var(--pink);
+  border: calc(3px * var(--k)) solid #fff; box-shadow: 0 0 0 calc(4px * var(--k)) rgba(255,61,139,.35), 0 0 calc(22px * var(--k)) var(--pink);
 }
 body:not(.show-results) .start-marker { cursor: grab; }
 /* While planning, a slow pulse makes the start easy to spot. */
@@ -1058,15 +1062,16 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-folded.p2p-warnings #p2p-grip
 }
 .wp.wp-drag::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; }
 .wp-via.wp-drag::after { inset: -18px; }
-.wp-start.wp-held { width: 24px; height: 24px; }
+.wp-start.wp-held { width: calc(24px * var(--mk, 1)); height: calc(24px * var(--mk, 1)); }
 .wp-via.wp-held { width: 17px; height: 17px; }
-.wp-fin.wp-held { width: 25px; height: 25px; }
+.wp-fin.wp-held { width: calc(25px * var(--mk, 1)); height: calc(25px * var(--mk, 1)); }
 @media (hover: hover) { .wp.wp-drag { cursor: grab; } }
 body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
 @media (prefers-reduced-motion: reduce) { .wp.wp-drag { transition: none; } }
 .wp-start {
-  width: 18px; height: 18px; background: var(--pink); border: 3px solid #fff;
-  box-shadow: 0 0 0 3px rgba(255, 61, 139, .35), 0 0 14px rgba(255, 61, 139, .8);
+  --k: var(--mk, 1);
+  width: calc(18px * var(--k)); height: calc(18px * var(--k)); background: var(--pink); border: calc(3px * var(--k)) solid #fff;
+  box-shadow: 0 0 0 calc(3px * var(--k)) rgba(255, 61, 139, .35), 0 0 calc(14px * var(--k)) rgba(255, 61, 139, .8);
 }
 .wp-via { width: 13px; height: 13px; background: #0b1004; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 /* zoomed out to the whole route or further (js/p2p.js syncVias), the vias'
@@ -1076,8 +1081,9 @@ body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
 .wp-vias-off .wp-via:not(.wp-held) { filter: opacity(0); visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .wp.wp-via { transition: none; } }
 .wp-fin {
-  width: 19px; height: 19px; border: 2.5px solid #fff;
-  background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 50% 50%; box-shadow: 0 1px 6px rgba(0, 0, 0, .8);
+  --k: var(--mk, 1);
+  width: calc(19px * var(--k)); height: calc(19px * var(--k)); border: calc(2.5px * var(--k)) solid #fff;
+  background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 50% 50%; box-shadow: 0 1px calc(6px * var(--k)) rgba(0, 0, 0, .8);
 }
 /* Map menu (UI.md, 2026-11-26): a small card over the map where a leg or
    a point was long-pressed (right-clicked on laptops); on a leg, the

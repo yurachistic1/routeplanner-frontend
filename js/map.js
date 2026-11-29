@@ -160,6 +160,37 @@ export function fitZoom(map, b, padding, maxZoom = 16) {
   return map.cameraForBounds(b, { padding, maxZoom })?.zoom ?? null;
 }
 
+// ----- start and finish zoomed out -----
+// Markers keep their size as the map zooms, so zoomed far out the start
+// and finish were all you could see (the user, 2026-11-29). From half a
+// zoom level past where the route on screen just fits, they shrink with
+// the map, down to 40%: --mk on the map's box, which their sizes in the
+// CSS are multiplied by. Each mode with markers adds onScreen(), giving
+// { raw, padding } for its route while it's on screen, else null (a start
+// alone, before there's a route, keeps its size); modes call
+// syncMarkerSize when their route changes.
+const SHRINK_FROM = 0.5, SHRINK_MIN = 0.4;
+const onScreens = [];
+const boundsFor = new WeakMap(); // raw → its bounds
+let markerMap = null;
+export function shrinkMarkers(map, onScreen) {
+  if (!markerMap) map.on("zoom", syncMarkerSize);
+  markerMap = map;
+  onScreens.push(onScreen);
+}
+export function syncMarkerSize() {
+  if (!markerMap) return;
+  let on = null;
+  for (const f of onScreens) if ((on = f())) break;
+  let k = 1;
+  if (on?.raw.length) {
+    if (!boundsFor.has(on.raw)) boundsFor.set(on.raw, boundsOf(on.raw));
+    const fit = fitZoom(markerMap, boundsFor.get(on.raw), on.padding);
+    if (fit != null) k = Math.min(1, Math.max(SHRINK_MIN, 2 ** (markerMap.getZoom() - fit + SHRINK_FROM)));
+  }
+  markerMap.getContainer().style.setProperty("--mk", k.toFixed(3));
+}
+
 // ----- my location -----
 // The #locate button centres the map on where you are and shows a dot
 // there; it doesn't move any start point. The browser asks for permission on

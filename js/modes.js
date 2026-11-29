@@ -25,6 +25,7 @@
 // user, 2026-11-11). Inside a mode, Back (and the phone's back button, see
 // below) undoes "new run" or "new search".
 
+import { syncMarkerSize } from "./map.js";
 import { $, toast } from "./ui.js";
 
 // One look for every mode, current and future (the user, 2026-11-13): each
@@ -108,6 +109,7 @@ export function setMode(id) {
   const view = views.get(id);
   if (view && keeps(handlers.get(id)) && from?.restores !== id) map.jumpTo(view);
   handlers.get(id).enter(was);
+  syncMarkerSize(); // the start and finish sized for this mode's route (js/map.js)
 }
 
 // ----- the phone's back button -----

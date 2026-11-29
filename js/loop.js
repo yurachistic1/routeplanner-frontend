@@ -18,7 +18,7 @@
 
 import { API_BASE } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet } from "./geometry.js";
-import { finishMarker, frameOnMap } from "./map.js";
+import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { heightsAt, renderProfile, sharedScale } from "./profile.js";
 import { $, toast } from "./ui.js";
@@ -164,6 +164,12 @@ export function createLoopMode(map, mapReady, opts) {
   const viewingRoutes = () => body.classList.contains("show-results");
   // Other planning modes (GPS art) take the map's taps and keys themselves.
   const mine = () => ["loop", "favourites"].includes(body.dataset.mode);
+  // The route's start and finish shrink zoomed out (js/map.js); the start
+  // alone, while planning, keeps its size.
+  shrinkMarkers(map, () => {
+    const r = mine() && viewingRoutes() && state.routes[state.index];
+    return r ? { raw: r.raw, padding: o.padding() } : null;
+  });
   map.on("click", (e) => {
     if (!mine()) return;
     if (state.favourites && viewingRoutes()) return;
@@ -379,6 +385,7 @@ export function createLoopMode(map, mapReady, opts) {
     drawRoute(null);
     body.classList.remove("show-results", "list-open");
     marker?.setDraggable(true);
+    syncMarkerSize();
   }
   // Back: return to the routes from before, as they were.
   function backToRoutes() {
@@ -708,6 +715,7 @@ export function createLoopMode(map, mapReady, opts) {
     if (target && mine()) map.easeTo({ ...target, duration: 700 });
 
     markCurrent(scroll);
+    syncMarkerSize();
     o.onShow?.(state.index, r);
   }
 

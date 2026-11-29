@@ -22,7 +22,7 @@
 
 import { API_BASE } from "./api.js";
 import { smoothLine, metresPerPixel, endsMeet } from "./geometry.js";
-import { setSourceVisible, finishMarker, frameOnMap } from "./map.js";
+import { setSourceVisible, finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { createSmoother, attachGrip } from "./panel.js";
 import { createIconPicker, createDrawPad, isTextIcon } from "./shapes.js";
@@ -180,6 +180,11 @@ export function createArtMode(map, mapReady, opts) {
   // redone when a zoom gesture ends.
   const viewing = () => body.classList.contains("art-results");
   const current = () => (viewing() ? state.routes[state.index] : null);
+  // its start and finish shrink zoomed out (js/map.js)
+  shrinkMarkers(map, () => {
+    const r = body.dataset.mode === "art" && current();
+    return r ? { raw: r.raw, padding: opts.padding() } : null;
+  });
   const camera = (r) => map.cameraForBounds(boundsOf(r.raw), { padding: opts.padding(), maxZoom: 16 });
   function lineAt(r, key) {
     r.fitKey ??= half(camera(r)?.zoom ?? 13);
@@ -255,6 +260,7 @@ export function createArtMode(map, mapReady, opts) {
     } else {
       start?.remove();
     }
+    syncMarkerSize();
   }
   function syncHeart() {
     const r = state.routes[state.index];
