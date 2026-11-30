@@ -253,17 +253,20 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
   opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .list-open .list { opacity: 1; pointer-events: auto; }
-.list-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
 .list-head h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
 /* Sort by climb (UI.md): the title, then the button and, when sorted, what
-   order it is, on the left, well away from the close button on phones. */
+   order it is, on the left, well away from the close button on phones.
+   The button says "Climb" beside its icon (2026-11-30: an icon alone said
+   nothing on phones, where there's no tooltip); the note wraps to two
+   lines rather than push the close button off a 320px phone. */
 .list-head-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.sort-btn { width: 44px; height: 44px; flex: none; }
+.sort-btn { display: flex; align-items: center; width: auto; height: 44px; flex: none; gap: 6px; padding: 0 16px 0 12px; border-radius: 22px; font-size: 15px; font-weight: 600; }
 .sort-btn[hidden] { display: none; }
 .sort-btn[aria-pressed="true"] { background: var(--ltone); color: var(--lime-ink); }
 @media (hover: hover) { .sort-btn[aria-pressed="true"]:hover { background: var(--ltone-2); } }
 .sort-btn[aria-pressed="true"]:active { background: var(--ltone-press); }
-.sort-note { font-size: 14px; color: var(--dim); white-space: nowrap; }
+.sort-note { font-size: 14px; line-height: 1.25; color: var(--dim); min-width: 0; }
 .sort-note:empty { display: none; }
 
 #route-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }

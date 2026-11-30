@@ -471,8 +471,8 @@ export function createLoopMode(map, mapReady, opts) {
   // favourites come newest first.
   const SORTS = {
     0: { label: "Sort by climb", note: "" },
-    1: { label: "Sorted by climb, lowest first. Sort highest first", note: "Lowest climb first" },
-    [-1]: { label: "Sorted by climb, highest first. Back to the usual order", note: "Highest climb first" },
+    1: { label: "Sorted by climb, lowest first. Sort highest first", note: "Lowest first" },
+    [-1]: { label: "Sorted by climb, highest first. Back to the usual order", note: "Highest first" },
   };
   const BARS = {
     0: ["M17.5 6h4", "M17.5 11.5h4", "M17.5 17h4"],
