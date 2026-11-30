@@ -1385,6 +1385,27 @@ export function createP2PMode(map, mapReady, opts) {
   }));
   $("p2p-climb").addEventListener("click", own(() => choose({ minimiseClimb: !state.minimiseClimb })));
 
+  // The "?" after the heading: a few lines on what the words mean (the
+  // user, 2026-11-30; UI.md "Help note"). A tap anywhere (the "?" too),
+  // Esc or leaving the mode closes it; it changes nothing else.
+  const helpBtn = $("p2p-help-btn"), help = $("p2p-help");
+  function showHelp(on) {
+    help.hidden = !on;
+    helpBtn.setAttribute("aria-expanded", on);
+  }
+  helpBtn.addEventListener("click", own(() => showHelp(help.hidden)));
+  document.addEventListener("pointerdown", (e) => {
+    if (help.hidden || helpBtn.contains(e.target)) return;
+    showHelp(false);
+    // on the map, closing it is all the tap does (as the map menu's)
+    if (mine() && map.getCanvasContainer().contains(e.target)) tapClosedMenu = true;
+  }, true);
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || help.hidden) return;
+    showHelp(false);
+    if (help.contains(document.activeElement) || document.activeElement === document.body) helpBtn.focus();
+  });
+
   function render() {
     closeMenu();
     // the route changed under a point being moved (Undo, Clear, a re-route): it goes back
@@ -2001,6 +2022,7 @@ export function createP2PMode(map, mapReady, opts) {
     render();
   }
   function leave() {
+    showHelp(false);
     flushSave();
     drag.cancel();
     ready.then(() => {

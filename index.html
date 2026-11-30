@@ -21,7 +21,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=93" rel="stylesheet" />
-  <link href="./css/styles.css?v=120" rel="stylesheet" />
+  <link href="./css/styles.css?v=121" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -178,10 +178,21 @@
       <button class="deck-grip" id="p2p-grip" aria-label="Show route details" aria-expanded="false" aria-controls="p2p-details"><i aria-hidden="true"></i></button>
       <div class="p2p-head">
         <!-- What the routing changes (js/p2p.js): Next leg; tap it for Last leg (UI.md "Scope heading"). -->
-        <h3 class="p2p-title"><button class="scope" id="p2p-scope" type="button" disabled>
-          <span id="p2p-title">Next leg</span><span class="scope-dots" id="p2p-scope-dots" aria-hidden="true"><i></i><i></i><i hidden></i></span>
-        </button></h3>
+        <div class="p2p-title-row">
+          <h3 class="p2p-title"><button class="scope" id="p2p-scope" type="button" disabled>
+            <span id="p2p-title">Next leg</span><span class="scope-dots" id="p2p-scope-dots" aria-hidden="true"><i></i><i></i><i hidden></i></span>
+          </button></h3>
+          <!-- What the words mean, in a few lines (UI.md "Help note"). -->
+          <button class="icon-btn help-btn" id="p2p-help-btn" type="button" aria-label="What these mean" title="What these mean" aria-expanded="false" aria-controls="p2p-help">?</button>
+        </div>
         <button class="switch-row" id="p2p-climb" role="switch" aria-checked="false">Minimise climb<span class="switch" aria-hidden="true"></span></button>
+      </div>
+      <div class="help-card" id="p2p-help" role="note" hidden>
+        <p><b>Pleasant</b> prefers parks and quiet streets.</p>
+        <p><b>Shortest</b> takes the most direct way.</p>
+        <p><b>Freehand</b> draws straight lines, anywhere.</p>
+        <p><b>Minimise climb</b> avoids hills where it can.</p>
+        <p>Tap <b>Next leg</b> to change the last leg instead.</p>
       </div>
       <div class="chips" id="p2p-routing" role="radiogroup" aria-label="Routing for the next leg">
         <button class="chip active" data-routing="pleasant" role="radio" aria-checked="true">Pleasant</button>
@@ -419,32 +430,32 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=173",
-      "./js/api.js": "./js/api.js?v=173",
-      "./js/art.js": "./js/art.js?v=173",
-      "./js/export.js": "./js/export.js?v=173",
-      "./js/firebase.js": "./js/firebase.js?v=173",
-      "./js/garmin.js": "./js/garmin.js?v=173",
-      "./js/geometry.js": "./js/geometry.js?v=173",
-      "./js/lanes.js": "./js/lanes.js?v=173",
-      "./js/loop.js": "./js/loop.js?v=173",
-      "./js/main.js": "./js/main.js?v=173",
-      "./js/map.js": "./js/map.js?v=173",
-      "./js/mapicons.js": "./js/mapicons.js?v=173",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=173",
-      "./js/modes.js": "./js/modes.js?v=173",
-      "./js/p2p.js": "./js/p2p.js?v=173",
-      "./js/panel.js": "./js/panel.js?v=173",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=173",
-      "./js/polyline.js": "./js/polyline.js?v=173",
-      "./js/profile.js": "./js/profile.js?v=173",
-      "./js/share.js": "./js/share.js?v=173",
-      "./js/shapes.js": "./js/shapes.js?v=173",
-      "./js/spot.js": "./js/spot.js?v=173",
-      "./js/ui.js": "./js/ui.js?v=173"
+      "./js/account.js": "./js/account.js?v=175",
+      "./js/api.js": "./js/api.js?v=175",
+      "./js/art.js": "./js/art.js?v=175",
+      "./js/export.js": "./js/export.js?v=175",
+      "./js/firebase.js": "./js/firebase.js?v=175",
+      "./js/garmin.js": "./js/garmin.js?v=175",
+      "./js/geometry.js": "./js/geometry.js?v=175",
+      "./js/lanes.js": "./js/lanes.js?v=175",
+      "./js/loop.js": "./js/loop.js?v=175",
+      "./js/main.js": "./js/main.js?v=175",
+      "./js/map.js": "./js/map.js?v=175",
+      "./js/mapicons.js": "./js/mapicons.js?v=175",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=175",
+      "./js/modes.js": "./js/modes.js?v=175",
+      "./js/p2p.js": "./js/p2p.js?v=175",
+      "./js/panel.js": "./js/panel.js?v=175",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=175",
+      "./js/polyline.js": "./js/polyline.js?v=175",
+      "./js/profile.js": "./js/profile.js?v=175",
+      "./js/share.js": "./js/share.js?v=175",
+      "./js/shapes.js": "./js/shapes.js?v=175",
+      "./js/spot.js": "./js/spot.js?v=175",
+      "./js/ui.js": "./js/ui.js?v=175"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=173"></script>
+  <script type="module" src="./js/main.js?v=175"></script>
 </body>
 </html>
