@@ -406,8 +406,8 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 
 /* Start marker: pink with a radar pulse while searching */
 /* Its sizes (here, .wp-start's and .wp-fin's) times --mk: zoomed out past
-   12, with a route on screen, they shrink with the map, to 40% (js/map.js
-   shrinkMarkers, 2026-11-29; by the zoom alone since 2026-11-30). */
+   12 and past the whole route on screen, they shrink with the map, to 40%
+   (js/map.js shrinkMarkers, 2026-11-29/30). */
 .start-marker {
   --k: var(--mk, 1);
   width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; background: var(--pink);

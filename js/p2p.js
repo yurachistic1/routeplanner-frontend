@@ -1235,8 +1235,8 @@ export function createP2PMode(map, mapReady, opts) {
     }
   }
   map.on("zoom", syncVias);
-  // and the start and finish shrink far out, by the zoom alone (js/map.js)
-  shrinkMarkers(map, () => !!(mine() && route));
+  // and the start and finish shrink further out than zoom 12 and the whole route (js/map.js)
+  shrinkMarkers(map, () => (mine() && route ? { raw: route.raw, padding: opts.padding() } : null));
   // The panel growing, shrinking or folding moves where the whole route
   // fits, with no zoom to say so: a route opened in Edit stays where the
   // map was, and was judged against the panel half grown.

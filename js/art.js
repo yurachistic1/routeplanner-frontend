@@ -189,7 +189,10 @@ export function createArtMode(map, mapReady, opts) {
   const viewing = () => body.classList.contains("art-results");
   const current = () => (viewing() ? state.routes[state.index] : null);
   // its start and finish shrink zoomed out (js/map.js)
-  shrinkMarkers(map, () => !!(body.dataset.mode === "art" && current()));
+  shrinkMarkers(map, () => {
+    const r = body.dataset.mode === "art" && current();
+    return r ? { raw: r.raw, padding: opts.padding() } : null;
+  });
   const camera = (r) => map.cameraForBounds(boundsOf(r.raw), { padding: opts.padding(), maxZoom: 16 });
   function lineAt(r, key) {
     r.fitKey ??= half(camera(r)?.zoom ?? 13);
