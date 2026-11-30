@@ -27,6 +27,8 @@ jobs:
         working-directory: site
         run: |
           echo staging.runthe.uk > CNAME
+          # the live site's sitemap and robots.txt name rnthe.com; staging has none
+          rm -f sitemap.xml robots.txt
           # keep staging out of search results
           find . -name '*.html' -not -path './.git/*' -exec \
             sed -i 's|<head>|<head>\n  <meta name="robots" content="noindex">|' {} +
