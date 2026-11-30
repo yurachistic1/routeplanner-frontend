@@ -208,6 +208,9 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .export-pair { display: grid; gap: 10px; }
 .export-pair.two { grid-template-columns: 1fr 1fr; }
 .export-pair.two .btn { padding-inline: 12px; }
+/* under the 360 px phones are designed for, side by side "Download GPX" was
+   cut off (a flex button can't show "…"): one above the other instead */
+@media (max-width: 359px) { .export-pair.two { grid-template-columns: 1fr; } }
 .export-pair .btn[hidden] { display: none; }
 /* Link box (UI.md): the link just made, and what it means. */
 .link-box { display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--card); }
@@ -766,6 +769,10 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 .sheet-card {
   display: grid; gap: 12px; padding: 16px; border-radius: 26px; border: 1px solid var(--edge);
   background: var(--panel); max-height: calc(100dvh - 24px); grid-template-rows: auto minmax(0, 1fr);
+  /* one column no wider than the dialog: sized by its content, the icon
+     grid pushed the card past a 320 px screen (close button and a column
+     of icons cut off, sideways scrolling; found testing, 2026-11-29) */
+  grid-template-columns: minmax(0, 1fr);
 }
 .sheet-head { display: flex; align-items: center; gap: 10px; }
 .sheet-head h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 700; }
