@@ -19,6 +19,7 @@
 import { LEGS_BASE } from "./api.js";
 import { segLength } from "./geometry.js";
 import { encodeLine } from "./polyline.js";
+import { fitCard } from "./ui.js";
 
 export const KINDS = ["unknown", "paved", "firm", "soft", "probablySoft"];
 export const isSoft = (g) => g === 3 || g === 4;
@@ -137,6 +138,7 @@ export function attachSurfaceHelp(btn, card) {
   const show = (on) => {
     card.hidden = !on;
     btn.setAttribute("aria-expanded", on);
+    fitCard(card);
   };
   btn.addEventListener("click", () => show(card.hidden));
   document.addEventListener("pointerdown", (e) => {

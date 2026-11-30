@@ -1044,6 +1044,12 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
   font-size: 15px; line-height: 1.4; color: var(--dim); animation: map-menu-in .12s ease-out;
 }
 .help-card[hidden] { display: none; }
+/* Laptops: beside the panel, level with its foot (so a short panel's card
+   can't run off the bottom), as above it a tall panel's card ran off the
+   top (2026-11-30). Too tall for the room, it scrolls (js/ui.js fitCard). */
+@media (min-width: 900px) {
+  .help-card, .settings-menu { left: calc(100% + 12px); right: auto; bottom: 0; top: auto; width: 340px; }
+}
 .help-card p { margin: 0; }
 .help-card p + p { margin-top: 6px; }
 .help-card b { font-weight: 600; color: var(--text); }

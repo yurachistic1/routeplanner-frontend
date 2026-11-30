@@ -50,7 +50,7 @@ import { createLongPress, createPointDrag } from "./pointdrag.js";
 import { climbOf, heightsAt, renderProfile, shrinkProfile, smoothHeights } from "./profile.js";
 import { whyNotHere } from "./spot.js";
 import { attachSurfaceHelp, renderSurface, runsOf, surfaceAlong, totalsOf } from "./surface.js";
-import { $, hideToast, toast } from "./ui.js";
+import { $, fitCard, hideToast, toast } from "./ui.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 const body = document.body;
@@ -1535,6 +1535,7 @@ export function createP2PMode(map, mapReady, opts) {
     if (on) showHelp(false);
     setMenu.hidden = !on;
     setBtn.setAttribute("aria-expanded", on);
+    fitCard(setMenu);
   }
   setBtn.addEventListener("click", own(() => showSettings(setMenu.hidden)));
   document.addEventListener("pointerdown", (e) => {
@@ -1557,6 +1558,7 @@ export function createP2PMode(map, mapReady, opts) {
     if (on && !setMenu.hidden) showSettings(false);
     help.hidden = !on;
     helpBtn.setAttribute("aria-expanded", on);
+    fitCard(help);
   }
   helpBtn.addEventListener("click", own(() => showHelp(help.hidden)));
   document.addEventListener("pointerdown", (e) => {
