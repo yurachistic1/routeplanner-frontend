@@ -116,6 +116,18 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
 .in-favourites .list { animation: page-in .3s cubic-bezier(.2, .8, .2, 1); }
 .in-favourites #edit { display: none; }
 .in-favourites .row2 { grid-template-columns: 52px 1fr; }
+/* A shared link's route (js/share.js, 2026-11-30): named in the top bar
+   ("Loop from Regent's Park") instead of "Route 01 / 1", and one route has
+   nothing to step to or list, so no previous, next, All routes or list. */
+.shared-tag { display: none; }
+.shared-route .hud-top .route-tag { display: none; }
+.shared-route .hud-top .info { min-width: 0; }
+/* a long name wraps to a second line (the bar has room for two over the
+   distance), and only past that ends with "…" */
+.shared-route .hud-top .shared-tag { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.2; overflow-wrap: anywhere; }
+.shared-route :is(#prev, #next, #list-toggle) { display: none; }
+.shared-route .nav { grid-template-columns: minmax(0, 1fr); }
+.shared-route .row2 { grid-template-columns: 52px minmax(0, 1fr); }
 @keyframes page-in { from { opacity: 0; transform: translateX(32px); } }
 @media (prefers-reduced-motion: reduce) {
   .in-favourites .list { animation: none; }
@@ -614,7 +626,8 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
     position: absolute; z-index: 3; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
     transition: right .35s cubic-bezier(.2, .8, .2, 1);
   }
-  body.show-results:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])) .map-tools { right: calc(12px + var(--list-w) + 12px); }
+  body.show-results:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])):not(.shared-route) .map-tools { right: calc(12px + var(--list-w) + 12px); }
+  .shared-route .list { display: none; }
   .map-tools .locate-btn { position: static; }
   .map-tools .credits { position: relative; flex-direction: row; align-items: center; }
   .map-tools .credits-btn { width: 46px; height: 32px; margin: 0; }
@@ -625,6 +638,7 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
      New run on its own row below (none in favourites), so no gap beside
      the heart (2026-11-14). GPS art the same: Export GPX ♥, New search. */
   .show-results .results { grid-template-columns: 52px minmax(0, 1fr) 52px 52px; }
+  .shared-route.show-results .results { grid-template-columns: minmax(0, 1fr) 52px; }
   .results > * { grid-column: 1 / -1; }
   .results .nav, .results .row2 { display: contents; }
   .nav > *, .row2 > * { grid-column: auto; }

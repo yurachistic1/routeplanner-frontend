@@ -134,7 +134,7 @@ export function createLoopMode(map, mapReady, opts) {
   // renumbering the rest (the user, 2026-11-16; names will come later).
   const number = (i) => o.formatIndex(state.favourites ? state.routes.length - 1 - i : i);
 
-  const state = { start: null, routes: [], index: 0, target: 0, sort: 0 }; // sort: 0 the router's order, 1 lowest climb first, -1 highest
+  const state = { start: null, routes: [], index: 0, target: 0, sort: 0, shared: null }; // shared: a shared link's route's name (showRoutes); sort: 0 the router's order, 1 lowest climb first, -1 highest
   let marker = null;
   let anim = 0;
 
@@ -260,11 +260,14 @@ export function createLoopMode(map, mapReady, opts) {
   // mode was (its routes, which one, and whether you were looking at them or
   // planning a new run), so exitFavourites can put it all back.
   // camera: where to put the map instead of framing the route (leaving
-  // favourites: back to the view you left)
-  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0, camera = null }) {
+  // favourites: back to the view you left). shared: a shared link's route
+  // (one), named so in the top bar ("Loop from Regent's Park"), with no
+  // previous, next or route list (2026-11-30, the user: it looked like a
+  // results page of one, "Route 01 / 1").
+  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0, camera = null, shared = null }) {
     if (favourites && !state.favourites) {
       state.before = {
-        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort,
+        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort, shared: state.shared,
         start: state.start, camera: { center: map.getCenter(), zoom: map.getZoom() },
         viewing: viewingRoutes(), listOpen: body.classList.contains("list-open"),
       };
@@ -278,6 +281,7 @@ export function createLoopMode(map, mapReady, opts) {
       if (k >= 0) { index = k; start = routes[k].start ?? start; }
     }
     state.favourites = favourites;
+    state.shared = favourites ? null : shared;
     body.classList.toggle("in-favourites", favourites);
     cancelAnimationFrame(anim);
     setStart(start);
@@ -313,7 +317,7 @@ export function createLoopMode(map, mapReady, opts) {
       // the routes as you were looking at them, the map where you left it
       // (it re-framed the route until 2026-11-29: even after a small pan, it
       // came back elsewhere, unlike planning, which came back exactly)
-      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0, camera: b.camera });
+      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0, camera: b.camera, shared: b.shared });
       o.onExitFavourites?.();
       if (b.viewing) {
         if (b.listOpen) body.classList.add("list-open");
@@ -452,6 +456,10 @@ export function createLoopMode(map, mapReady, opts) {
       });
     }
     if ($("route-count")) $("route-count").textContent = state.routes.length;
+    // a shared link's route: its name instead of "Route 01 / 1" (CSS hides
+    // previous, next, All routes and the list)
+    body.classList.toggle("shared-route", !!state.shared);
+    if ($("shared-tag")) $("shared-tag").textContent = $("shared-tag").title = state.shared ?? "";
     // One route (a shared link, or the last favourite) has nothing to step
     // to, so previous and next are disabled (2026-11-26, the user).
     for (const id of ["prev", "next"]) if ($(id)) $(id).disabled = state.routes.length < 2;

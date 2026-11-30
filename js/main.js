@@ -76,7 +76,8 @@ function routePadding({ list = false, over = null } = {}) {
     const deck = document.querySelector(".deck").getBoundingClientRect();
     if (desktop.matches) {
       const out = list && document.body.classList.contains("show-results");
-      return { top: 60, bottom: 60, left: deck.right + 40, right: out ? document.querySelector(".list").offsetWidth + 40 : 60 };
+      const listW = out ? document.querySelector(".list").offsetWidth : 0; // none for a shared link's route
+      return { top: 60, bottom: 60, left: deck.right + 40, right: listW ? listW + 40 : 60 };
     }
     const floor = floorOf(deck, over);
     // Clear of the round buttons standing above the panel on the left

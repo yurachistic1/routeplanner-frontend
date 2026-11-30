@@ -21,7 +21,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=93" rel="stylesheet" />
-  <link href="./css/styles.css?v=117" rel="stylesheet" />
+  <link href="./css/styles.css?v=119" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -31,7 +31,8 @@
     <div class="logo"><img src="./assets/logo-runthe.svg?v=1" alt="Runthe" /></div>
     <div class="hint"><span class="h1">Tap to set start</span><span class="h2">Start set<span class="h2-more"> · tap to move</span></span></div>
     <div class="info">
-      <div class="tag">Route <span class="mono" id="route-title">01</span> / <span class="mono" id="route-count">00</span></div>
+      <div class="tag route-tag">Route <span class="mono" id="route-title">01</span> / <span class="mono" id="route-count">00</span></div>
+      <div class="tag shared-tag" id="shared-tag"></div>
       <div class="now mono"><span id="route-distance">0.00</span><small> KM</small></div>
     </div>
     <!-- A to B (js/p2p.js): what a tap does next, then, from the second
@@ -418,32 +419,32 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=169",
-      "./js/api.js": "./js/api.js?v=169",
-      "./js/art.js": "./js/art.js?v=169",
-      "./js/export.js": "./js/export.js?v=169",
-      "./js/firebase.js": "./js/firebase.js?v=169",
-      "./js/garmin.js": "./js/garmin.js?v=169",
-      "./js/geometry.js": "./js/geometry.js?v=169",
-      "./js/lanes.js": "./js/lanes.js?v=169",
-      "./js/loop.js": "./js/loop.js?v=169",
-      "./js/main.js": "./js/main.js?v=169",
-      "./js/map.js": "./js/map.js?v=169",
-      "./js/mapicons.js": "./js/mapicons.js?v=169",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=169",
-      "./js/modes.js": "./js/modes.js?v=169",
-      "./js/p2p.js": "./js/p2p.js?v=169",
-      "./js/panel.js": "./js/panel.js?v=169",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=169",
-      "./js/polyline.js": "./js/polyline.js?v=169",
-      "./js/profile.js": "./js/profile.js?v=169",
-      "./js/share.js": "./js/share.js?v=169",
-      "./js/shapes.js": "./js/shapes.js?v=169",
-      "./js/spot.js": "./js/spot.js?v=169",
-      "./js/ui.js": "./js/ui.js?v=169"
+      "./js/account.js": "./js/account.js?v=170",
+      "./js/api.js": "./js/api.js?v=170",
+      "./js/art.js": "./js/art.js?v=170",
+      "./js/export.js": "./js/export.js?v=170",
+      "./js/firebase.js": "./js/firebase.js?v=170",
+      "./js/garmin.js": "./js/garmin.js?v=170",
+      "./js/geometry.js": "./js/geometry.js?v=170",
+      "./js/lanes.js": "./js/lanes.js?v=170",
+      "./js/loop.js": "./js/loop.js?v=170",
+      "./js/main.js": "./js/main.js?v=170",
+      "./js/map.js": "./js/map.js?v=170",
+      "./js/mapicons.js": "./js/mapicons.js?v=170",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=170",
+      "./js/modes.js": "./js/modes.js?v=170",
+      "./js/p2p.js": "./js/p2p.js?v=170",
+      "./js/panel.js": "./js/panel.js?v=170",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=170",
+      "./js/polyline.js": "./js/polyline.js?v=170",
+      "./js/profile.js": "./js/profile.js?v=170",
+      "./js/share.js": "./js/share.js?v=170",
+      "./js/shapes.js": "./js/shapes.js?v=170",
+      "./js/spot.js": "./js/spot.js?v=170",
+      "./js/ui.js": "./js/ui.js?v=170"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=169"></script>
+  <script type="module" src="./js/main.js?v=170"></script>
 </body>
 </html>
