@@ -41,6 +41,7 @@
 // these (see "Edit").
 
 import { LEGS_BASE } from "./api.js";
+import { encodeLine } from "./polyline.js";
 import { keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
 import { routeFeatures, routePieces, samePoint } from "./lanes.js";
 import { boundsOf, fitZoom, frameOnMap, setSourceVisible, shrinkMarkers, syncMarkerSize } from "./map.js";
@@ -69,7 +70,7 @@ const NOWHERE_M = 10;
 // nowhere to walk, would jump to some other path nearby. In metres, kept
 // between 15 and 300 (as the server keeps it).
 const TAP_PX = 24;
-const MAX_SAVED_M = 250000; // the longest route favourites take (firestore.rules; 60 km until 2026-11-21)
+const MAX_SAVED_M = 1050000; // the longest route favourites take (firestore.rules; 60 km until 2026-11-21, 250 km until 2026-11-30)
 const PROFILE_POINTS = 600; // at most this many heights in the profile
 const HEIGHT_STEP_M = 5; // the route's heights are worked on this far apart, as the backend's
 // A leg is at most this long in a straight line (the user, 2026-11-20), so
@@ -1060,7 +1061,17 @@ export function createP2PMode(map, mapReady, opts) {
   // The legs as one route: its line, length, heights (evenly spaced, as
   // js/profile.js wants them), climb and descent, uncertain paths and where
   // the waypoints are along it.
+  // Worked out again only when the route changes (render runs for much
+  // else; 2026-11-30: a 1,000 km file's heights are 200,000 samples).
+  let wholeOf = null; // { legs, points, session, route }
   function whole() {
+    const { legs, points } = state;
+    if (wholeOf?.legs === legs && wholeOf.points === points && wholeOf.session === session) return wholeOf.route;
+    const route = wholeRoute();
+    wholeOf = { legs, points, session, route };
+    return route;
+  }
+  function wholeRoute() {
     const { legs, points } = state;
     if (!legs.length) return null;
     const raw = [points[0]], spans = [];
@@ -1129,12 +1140,63 @@ export function createP2PMode(map, mapReady, opts) {
       shownKey = half(map.getZoom());
       const src = map.getSource(SRC);
       // while a point is moved, without its legs: the runs between them
-      if (held) return src.setData({ type: "FeatureCollection", features: heldRuns.flatMap((run) => routeFeatures(run, shownKey).features) });
-      if (!pieces.length) return src.setData(EMPTY);
+      const runs = held ? heldRuns : pieces.length ? [pieces] : [];
+      drawnArea = viewArea(runs);
+      if (!runs.length) return src.setData(EMPTY);
       // Last leg lights up the last leg, a selected leg itself and its Lap copies, the rest dimmed
-      src.setData(routeFeatures(pieces, shownKey, state.scope === "last" ? state.legs.length - 1 : state.scope === "leg" ? new Set(copiesOf(state.pick)) : -1));
+      const focus = held ? -1 : state.scope === "last" ? state.legs.length - 1 : state.scope === "leg" ? new Set(copiesOf(state.pick)) : -1;
+      const drawn = drawnArea ? runs.flatMap((run) => clipRun(run, drawnArea)) : runs;
+      src.setData({ type: "FeatureCollection", features: drawn.flatMap((run) => routeFeatures(run, shownKey, focus).features) });
     });
   }
+  // A long route (a GPX file up to 1,000 km) zoomed in on a part is drawn
+  // only round what's on screen, a screen's width and height further each
+  // way, and again once the map moves past that: its lanes and corners are
+  // worked out in screen pixels at every zoom, which for the whole 1,000 km
+  // took ~0.1 s on a laptop (several times that on a phone) for the few km
+  // in view (2026-11-30). The area drawn ({ w, e, s, n }), or null: all.
+  const CLIP_FROM_POINTS = 4000;
+  let drawnArea = null;
+  function viewArea(runs) {
+    if (runs.reduce((sum, run) => sum + run.reduce((m, p) => m + p.coords.length, 0), 0) < CLIP_FROM_POINTS) return null;
+    const b = map.getBounds(), w = b.getEast() - b.getWest(), h = b.getNorth() - b.getSouth();
+    const area = { w: b.getWest() - w, e: b.getEast() + w, s: b.getSouth() - h, n: b.getNorth() + h };
+    const all = routeBounds && routeBounds.getWest() >= area.w && routeBounds.getEast() <= area.e && routeBounds.getSouth() >= area.s && routeBounds.getNorth() <= area.n;
+    return all ? null : area;
+  }
+  // The parts of a run of pieces in area, as runs that each join up: a
+  // point is kept where a segment from it crosses the area's box.
+  function clipRun(run, area) {
+    const out = [];
+    let cur = null, open = false; // cur: the run being made; open: its last piece reached its piece's end
+    const off = ([ax, ay], [bx, by]) => (ax < area.w && bx < area.w) || (ax > area.e && bx > area.e) || (ay < area.s && by < area.s) || (ay > area.n && by > area.n);
+    for (const p of run) {
+      const c = p.coords;
+      let part = null;
+      for (let i = 0; i < c.length; i++) {
+        const on = (i > 0 && !off(c[i - 1], c[i])) || (i < c.length - 1 && !off(c[i], c[i + 1]));
+        if (on) {
+          if (!part) {
+            part = { ...p, coords: [] };
+            if (!(i === 0 && open && cur)) out.push((cur = []));
+            cur.push(part);
+          }
+          part.coords.push(c[i]);
+          open = i === c.length - 1;
+        } else if (part) {
+          part = null;
+          open = false;
+        }
+      }
+      if (!part) open = false;
+    }
+    return out.filter((r) => r.some((q) => q.coords.length > 1)).map((r) => r.filter((q) => q.coords.length > 1));
+  }
+  map.on("moveend", () => {
+    if (!mine() || !drawnArea) return;
+    const b = map.getBounds();
+    if (b.getWest() < drawnArea.w || b.getEast() > drawnArea.e || b.getSouth() < drawnArea.s || b.getNorth() > drawnArea.n) drawLine();
+  });
   // Smoothing and the lanes are set in screen pixels, so they're redone
   // when a zoom ends (lanes bunch up zoomed out and spread out zoomed in).
   map.on("zoomend", () => {
@@ -1146,14 +1208,35 @@ export function createP2PMode(map, mapReady, opts) {
   // at first they hid at the whole route too). A twentieth of a level's
   // give, so framing (Focus) lands on them shown. One being moved stays.
   // Only for presentation: a tap still snaps to them.
+  // On a route with many vias (a long GPX file's dozens), one closer than
+  // VIA_GAP_PX on screen to the last one shown (or the start or finish)
+  // hides too, so the whole route isn't a string of beads; zooming in
+  // spreads them out and they come back (2026-11-30, the user).
+  const VIA_GAP_PX = 24, THIN_FROM_VIAS = 12;
   function syncVias() {
     if (!mine()) return;
     const fit = routeBounds && fitZoom(map, routeBounds, opts.padding());
     map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() < fit - 0.05);
+    const vias = markers.filter((m) => m.getElement().classList.contains("wp-via"));
+    const thin = vias.length > THIN_FROM_VIAS;
+    const pts = state.points, n = pts.length;
+    let last = thin && n ? map.project(pts[0]) : null;
+    const end = thin && n > 1 && !samePoint(pts[n - 1], pts[0]) ? map.project(pts[n - 1]) : null;
+    vias.sort((a, b) => a.getElement().dataset.at - b.getElement().dataset.at);
+    for (const mk of vias) {
+      const el = mk.getElement();
+      let show = true;
+      if (thin && !el.classList.contains("wp-held")) {
+        const p = map.project(mk.getLngLat());
+        show = p.dist(last) >= VIA_GAP_PX && (!end || p.dist(end) >= VIA_GAP_PX);
+        if (show) last = p;
+      }
+      el.classList.toggle("wp-thin", !show);
+    }
   }
   map.on("zoom", syncVias);
-  // and the start and finish shrink far out, by the zoom alone (js/map.js)
-  shrinkMarkers(map, () => !!(mine() && route));
+  // and the start and finish shrink further out than zoom 12 and the whole route (js/map.js)
+  shrinkMarkers(map, () => (mine() && route ? { raw: route.raw, padding: opts.padding() } : null));
   // The panel growing, shrinking or folding moves where the whole route
   // fits, with no zoom to say so: a route opened in Edit stays where the
   // map was, and was judged against the panel half grown.
@@ -1774,13 +1857,13 @@ export function createP2PMode(map, mapReady, opts) {
       session.link = null;
       return opts.favourites.toggle(fav); // removes it
     }
-    // favourites hold routes up to 250 km (firestore.rules); A to B can go further
+    // favourites hold routes up to 1,050 km (firestore.rules); A to B can go further
     if (route.distance > MAX_SAVED_M) return toast(TOO_LONG);
     session.link = newId();
     tooLongSaid = false;
     opts.favourites.toggle(favouriteOf(route));
   }));
-  const TOO_LONG = `Favourites hold routes up to ${MAX_SAVED_M / 1000} km for now. Export it as a GPX instead?`;
+  const TOO_LONG = `Favourites hold routes up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km for now. Export it as a GPX instead?`;
 
   // Changes reach the favourite SAVE_AFTER_MS after the last, so quick taps
   // make one write; before Clear, leaving the mode or the page, at once.
@@ -1799,7 +1882,7 @@ export function createP2PMode(map, mapReady, opts) {
     saveTimer = 0;
     if (!isSaved()) return;
     if (route.distance > MAX_SAVED_M) {
-      if (!tooLongSaid) toast(`Favourites hold routes up to ${MAX_SAVED_M / 1000} km, so yours stays as it was. Export this one as a GPX?`);
+      if (!tooLongSaid) toast(`Favourites hold routes up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km, so yours stays as it was. Export this one as a GPX?`);
       tooLongSaid = true;
       return;
     }
@@ -1849,7 +1932,10 @@ export function createP2PMode(map, mapReady, opts) {
   // changes); a loop, GPS art or a GPX file is a copy held here until
   // hearted, gone on reload, and never changes what Loop or GPS art show.
   let offer = null; // { route, kind: "loop" | "art" | "favourite" }
-  const MAX_GPX_M = 100000; // the longest GPX taken, for now (the user)
+  const MAX_GPX_M = 1000000; // the longest GPX taken (2026-11-30, the user: trying 1,000 km; it was 100)
+  const MAX_GPX_BYTES = 50e6; // and the biggest file (a 1,000 km recording, a point a second: ~31 MB)
+  const MAX_GPX_POINTS = 20000; // a file's line is simplified to at most this many points, to draw quickly
+  const HEIGHTS_WAIT_MS = 8000; // how long a file without heights waits for ours
   const MIN_GPX_M = 50; // and the shortest
   // Edit's choice says what you were looking at (the user, 2026-11-29):
   // its name highlighted (Loop #03, Favourite #37, GPS art's shape) and a
@@ -1863,7 +1949,7 @@ export function createP2PMode(map, mapReady, opts) {
     $("edit-back").hidden = !undos.length; // after a Clear: back to the route
     $("edit-title").textContent = has ? "You were looking at" : "Edit a route";
     if (!has) {
-      $("edit-note").textContent = `Upload a GPX file (up to ${MAX_GPX_M / 1000} km), or come here from a loop, a favourite or GPS art to edit it.`;
+      $("edit-note").textContent = `Upload a GPX file (up to ${(MAX_GPX_M / 1000).toLocaleString("en-GB")} km), or come here from a loop, a favourite or GPS art to edit it.`;
       return;
     }
     const { route: r, kind, number, places } = offer;
@@ -1921,36 +2007,120 @@ export function createP2PMode(map, mapReady, opts) {
   // A GPX file's track (or its route points), segments end to end, with
   // heights where every point has one; up to MAX_GPX_M. Read here, sent
   // nowhere.
+  // A GPX file, read in the browser: its track (or route), at most
+  // MAX_GPX_M long, simplified as little as it can be to MAX_GPX_POINTS,
+  // with the file's own heights where every point has one, or else ours
+  // along it (/heights), if they come within HEIGHTS_WAIT_MS (2026-11-30,
+  // the user: up to 1,000 km, heights fetched when the file has none).
   async function openGpx(file) {
-    if (file.size > 20e6) return toast("That file's too big for a GPX route.");
-    let text;
+    if (file.size > MAX_GPX_BYTES) return toast("That file's too big for a GPX route.");
+    const btn = $("edit-upload"), label = btn.innerHTML;
+    btn.setAttribute("aria-busy", "true");
+    btn.innerHTML = `<span class="spin" aria-hidden="true"></span>Opening…`;
     try {
-      text = await file.text();
-    } catch {
-      return toast("Couldn't read that file.");
+      let text;
+      try {
+        text = await file.text();
+      } catch {
+        return toast("Couldn't read that file.");
+      }
+      const { raw, ele } = readGpx(text);
+      text = null;
+      if (raw.length < 2) return toast("No route in that file: it needs a GPX track or route.");
+      // a watch's track has a point every second or so, and wanders a few
+      // metres: kept to those that shape it, within 2 m, or more where that
+      // leaves too many to draw quickly (a long recording: 5 m or more)
+      let kept;
+      for (const tol of [2, 5, 10, 20, 40]) {
+        kept = keptIndices(raw, tol);
+        if (kept.length <= MAX_GPX_POINTS) break;
+      }
+      const line = kept.map((i) => raw[i]);
+      // measured as Edit will show it: a track's wandering point to point
+      // adds length that isn't run (a test recording read 1,237 km for 994)
+      const length = lineLength(line);
+      if (length > MAX_GPX_M) return toast(`That route is ${Math.round(length / 1000)} km, and Edit takes routes up to ${(MAX_GPX_M / 1000).toLocaleString("en-GB")} km.`, 6000);
+      // a few points on one spot isn't a route (2026-11-26: it came in as 0.00 km)
+      if (length < MIN_GPX_M) return toast(`That route is only ${Math.round(length)} m long, too short to edit.`);
+      // heights only where every point has one that could be on Earth (a 99,999 m spike would flatten the chart)
+      const fileHeights = ele.every((h) => Number.isFinite(h) && h > -450 && h < 9000) ? kept.map((i) => ele[i]) : null;
+      const ours = fileHeights ? null : await heightsAlong(line);
+      if (!mine()) return; // left Edit meanwhile
+      load({ raw: line, ...(fileHeights ? { ele: fileHeights } : ours ?? {}) }, { routing: "shortest", kind: "p2p", gpx: true });
+    } finally {
+      btn.removeAttribute("aria-busy");
+      btn.innerHTML = label;
     }
-    const doc = new DOMParser().parseFromString(text, "application/xml");
-    let found = [...doc.getElementsByTagNameNS("*", "trkpt")];
-    if (!found.length) found = [...doc.getElementsByTagNameNS("*", "rtept")];
+  }
+  // The points of a GPX file's tracks (or, without any, its routes) as
+  // [lon, lat], and each one's height (NaN where it has none). Scanned as
+  // text rather than parsed as a document: a 31 MB recording (a point a
+  // second for 1,000 km) took 3 s to parse as XML, and a lot of memory.
+  // Tags with a namespace prefix (<gpx:trkpt>, rare) are read by a slower
+  // pattern, if the plain scan finds none.
+  function readGpx(text) {
+    const num = (attrs, name) => parseFloat(attrs.match(name === "lat" ? /\blat\s*=\s*["']([^"']*)/ : /\blon\s*=\s*["']([^"']*)/)?.[1]);
+    for (const tag of ["trkpt", "rtept"]) {
+      const raw = [], ele = [], open = `<${tag}`, close = `</${tag}`;
+      for (let i = text.indexOf(open); i >= 0; i = text.indexOf(open, i + 1)) {
+        const c = text.charCodeAt(i + open.length); // "<trkpt " or "<trkpt>", not "<trkptx"
+        if (!(c === 32 || c === 9 || c === 10 || c === 13 || c === 47 || c === 62)) continue;
+        const end = text.indexOf(">", i);
+        if (end < 0) break;
+        const attrs = text.slice(i + open.length, end);
+        const lat = num(attrs, "lat"), lon = num(attrs, "lon");
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+        let h = NaN;
+        if (text.charCodeAt(end - 1) !== 47) { // not <trkpt … />: its height, if it has one, before its end
+          const stop = text.indexOf(close, end);
+          // looked for inside the point only: searching on from it, a file
+          // without heights was searched to its end for every point (a
+          // 26 MB one never finished; 2026-11-30)
+          const inner = stop > 0 ? text.slice(end, stop) : "", e = inner.indexOf("<ele");
+          if (e >= 0) {
+            const from = inner.indexOf(">", e) + 1;
+            h = parseFloat(inner.slice(from, inner.indexOf("<", from)));
+          }
+          if (stop > 0) i = stop;
+        }
+        raw.push([lon, lat]);
+        ele.push(h);
+      }
+      if (raw.length) return { raw, ele };
+    }
+    // with a namespace prefix
     const raw = [], ele = [];
-    for (const p of found) {
-      const lat = parseFloat(p.getAttribute("lat")), lon = parseFloat(p.getAttribute("lon"));
-      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
-      const e = p.getElementsByTagNameNS("*", "ele")[0];
-      raw.push([lon, lat]);
-      ele.push(e ? parseFloat(e.textContent) : NaN);
+    for (const tag of ["trkpt", "rtept"]) {
+      const re = new RegExp(`<[\\w-]+:${tag}\\b([^>]*?)(?:/>|>([\\s\\S]*?)</[\\w-]+:${tag}\\s*>)`, "g");
+      for (const m of text.matchAll(re)) {
+        const lat = num(m[1], "lat"), lon = num(m[1], "lon");
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+        const e = m[2] && m[2].match(/<(?:[\w-]+:)?ele\s*>([^<]*)</);
+        raw.push([lon, lat]);
+        ele.push(e ? parseFloat(e[1]) : NaN);
+      }
+      if (raw.length) break;
     }
-    if (doc.getElementsByTagName("parsererror").length || raw.length < 2) return toast("No route in that file: it needs a GPX track or route.");
-    const length = lineLength(raw);
-    if (length > MAX_GPX_M) return toast(`That route is ${Math.round(length / 1000)} km, and Edit takes routes up to ${MAX_GPX_M / 1000} km for now.`, 6000);
-    // a few points on one spot isn't a route (2026-11-26: it came in as 0.00 km)
-    if (length < MIN_GPX_M) return toast(`That route is only ${Math.round(length)} m long, too short to edit.`);
-    // a watch's track has a point every second or so: kept to those that shape it (within 2 m)
-    const kept = keptIndices(raw, 2);
-    // heights only where every point has one that could be on Earth (a 99,999 m spike would flatten the chart)
-    const heights = ele.every((h) => Number.isFinite(h) && h > -450 && h < 9000) ? kept.map((i) => ele[i]) : null;
-    load({ raw: kept.map((i) => raw[i]), ele: heights },
-      { routing: "shortest", kind: "p2p", gpx: true });
+    return { raw, ele };
+  }
+  // Our heights along line ([lon, lat]), as { elevation, elevationStep }
+  // (evenly spaced along it, as a favourite's), or null: none known there
+  // (outside the map), no answer, or not within HEIGHTS_WAIT_MS.
+  async function heightsAlong(line) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), HEIGHTS_WAIT_MS);
+    try {
+      const res = await fetch(`${LEGS_BASE}/heights`, {
+        method: "POST", headers: { "Content-Type": "text/plain" }, signal: ctrl.signal,
+        body: JSON.stringify({ line: encodeLine(line) }),
+      });
+      if (!res.ok) return null;
+      const { elevation, elevationStep } = await res.json();
+      return Array.isArray(elevation) && elevation.length > 1 ? { elevation, elevationStep } : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
   // Route r ({ raw, and maybe elevation and elevationStep, or ele, a
   // height for each point; info's uncertain stretches; wp and legs, the
@@ -2011,10 +2181,14 @@ export function createP2PMode(map, mapReady, opts) {
   }
   // A few waypoints evenly along a line (cum: metres to each point): about
   // one every 2 km, at least 3 legs round a loop (2 otherwise), at most 10
-  // (the user: it's the user's job to add the precise ones they want).
+  // (the user: it's the user's job to add the precise ones they want); but
+  // on a long one (a GPX file up to 1,000 km) enough that no leg is longer
+  // than SPREAD_MAX_LEG_M, so each can still be routed again (legs go up
+  // to MAX_LEG_M in a straight line).
+  const SPREAD_MAX_LEG_M = 15000;
   function spread(cum, closed) {
     const total = cum.at(-1), n = cum.length;
-    const count = Math.max(closed ? 3 : 2, Math.min(10, Math.round(total / 2000)));
+    const count = Math.max(closed ? 3 : 2, Math.min(10, Math.round(total / 2000)), Math.ceil(total / SPREAD_MAX_LEG_M));
     const idx = [0];
     let i = 0;
     for (let k = 1; k < count; k++) {

@@ -17,7 +17,7 @@ service cloud.firestore {
         return i is map
           && i.keys().hasOnly(['countryPaths', 'countryPathSpans', 'noPavement', 'back', 'noPavementSpans'])
           && i.keys().hasAll(['countryPaths', 'countryPathSpans'])
-          && i.countryPaths is number && i.countryPaths >= 0 && i.countryPaths <= 250000
+          && i.countryPaths is number && i.countryPaths >= 0 && i.countryPaths <= 1050000
           && i.countryPathSpans is list && i.countryPathSpans.size() <= 4000
           && (!('noPavement' in i) || (i.noPavement is number && i.noPavement >= 0 && i.noPavement <= 60000))
           && (!('back' in i) || i.back is bool)
@@ -26,10 +26,12 @@ service cloud.firestore {
       // Heights (2026-11-18), optional: the climb in metres, and the height
       // profile, evenly spaced elevationStep metres apart (about 200
       // numbers). Favourites saved before, and GPS art, don't have them.
+      // Up to 100 km of climb and 10 km apart since routes may be 1,050 km
+      // (2026-11-30; 20 km and 2 km before).
       function isValidHeights(d) {
-        return (!('climb' in d) || (d.climb is number && d.climb >= 0 && d.climb <= 20000))
+        return (!('climb' in d) || (d.climb is number && d.climb >= 0 && d.climb <= 100000))
           && (!('elevation' in d) || (d.elevation is list && d.elevation.size() >= 2 && d.elevation.size() <= 400))
-          && (!('elevationStep' in d) || (d.elevationStep is number && d.elevationStep > 0 && d.elevationStep <= 2000))
+          && (!('elevationStep' in d) || (d.elevationStep is number && d.elevationStep > 0 && d.elevationStep <= 10000))
           && (('elevation' in d) == ('elevationStep' in d));
       }
       function isValid() {
@@ -37,7 +39,8 @@ service cloud.firestore {
         return d.keys().hasOnly(['line', 'distance', 'savedAt', 'info', 'shape', 'kind', 'climb', 'elevation', 'elevationStep', 'wp', 'legs'])
           && d.keys().hasAll(['line', 'distance', 'savedAt'])
           && d.line is string && d.line.size() > 0 && d.line.size() <= 200000
-          && d.distance is number && d.distance > 0 && d.distance <= 250000
+          // up to 1,050 km: Edit takes GPX files up to 1,000 km (2026-11-30; 250 km before)
+          && d.distance is number && d.distance > 0 && d.distance <= 1050000
           && d.savedAt is timestamp && d.savedAt <= request.time
           && (!('info' in d) || isValidInfo(d.info))
           // GPS art: the shape's name (an icon's, or "My shape"), from 2026-11-17.

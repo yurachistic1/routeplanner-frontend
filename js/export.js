@@ -11,6 +11,7 @@
 // #export-dialog and its #export-* parts.
 
 import { GARMIN_BASE } from "./garmin.js";
+import { keptIndices } from "./geometry.js";
 import { shapeLabel } from "./loop.js";
 import { encodeLine, lineId } from "./polyline.js";
 
@@ -21,7 +22,7 @@ const COURSES_OFF = "Turn Courses on in Garmin Connect's settings for Runthe, or
 
 // heights: one per point, in metres (see heightsAt in profile.js), or none.
 // name: the route's name as Garmin courses get it (courseName below), for
-// the GPX's <name> and the file's: "Runthe Paddington 10.2 km 48 m 30.11.gpx".
+// the GPX's <name> and the file's: "Runthe Paddington 10.2 km 48 m 30 November.gpx".
 export function downloadGPX({ points, heights }, name) {
   const ele = (i) => (heights ? `<ele>${heights[i]}</ele>` : "");
   const pts = points.map(([lat, lon], i) => `<trkpt lat="${lat}" lon="${lon}">${ele(i)}</trkpt>`).join("");
@@ -35,6 +36,35 @@ export function downloadGPX({ points, heights }, name) {
   a.download = `${file || "Runthe"}.gpx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Why a send failed, and what to do, in one or two sentences (2026-11-30,
+// the user: every failure said "check your connection", even a route the
+// service had refused as too long). err: from js/garmin.js, with the
+// service's reason and the HTTP status, or neither where it never answered.
+function sendFailed(err) {
+  switch (err.reason) {
+    case "rate_limited": return "Garmin's limit for today is reached. Try again tomorrow, or download the GPX.";
+    case "too_long": return "That's longer than Garmin Connect takes in one course (about 1,000 km, in 10,000 points). Download the GPX instead?";
+    case "bad_course": return "Runthe couldn't turn this route into a Garmin course. Download the GPX and import it in Garmin Connect instead?";
+    case "garmin_refused": return "Garmin Connect turned this route down. Try again, or download the GPX and import it there.";
+    case "garmin_down": return "Garmin Connect isn't answering just now. Try again in a few minutes, or download the GPX.";
+  }
+  if (!err.status) return "Couldn't reach Runthe's Garmin service. Check your connection and try again.";
+  if (err.status === 401) return "You've been signed out. Sign in again to send routes to your watch.";
+  return "Something went wrong on our side. Try again in a moment, or download the GPX.";
+}
+
+// Garmin takes courses of up to GARMIN_MAX_POINTS points: a longer line (a
+// GPX file of hundreds of km) is simplified until it fits, its heights
+// kept with the points that stay (2026-11-30).
+const GARMIN_MAX_POINTS = 10000;
+function forGarmin({ points, heights }) {
+  if (points.length <= GARMIN_MAX_POINTS) return { points, heights };
+  const lonLat = points.map(([lat, lon]) => [lon, lat]);
+  let kept = null;
+  for (let tol = 2; !kept || kept.length > GARMIN_MAX_POINTS; tol *= 2) kept = keptIndices(lonLat, tol);
+  return { points: kept.map((i) => points[i]), heights: heights && kept.map((i) => heights[i]) };
 }
 
 // account: from createAccount, for sign-in, the Garmin connection and place
@@ -73,17 +103,18 @@ export function createExport({ account, share }) {
   $("export-garmin").hidden = !GARMIN_BASE;
 
   const say = (text) => { msg.textContent = text; };
-  // "Runthe Paddington 10.2 km 48 m 30.11"; GPS art adds its shape:
-  // "Runthe Heart, Paddington 29.0 km 30.11". The climb (where it has
-  // heights) and the day, dd.mm, tell apart routes from the same place of
-  // the same length in Garmin Connect (2026-11-30, the user: two loops sent
-  // were both "Runthe St Pancras 3.0 km"). The GPX file is named the same.
+  // "Runthe Paddington 10.2 km 48 m 30 November"; GPS art adds its shape:
+  // "Runthe Heart, Paddington 29.0 km 30 November". The climb (where it has
+  // heights) and the day tell apart routes from the same place of the same
+  // length in Garmin Connect (2026-11-30, the user: two loops sent were both
+  // "Runthe St Pancras 3.0 km"; the day was dd.mm until later that day). The
+  // GPX file is named the same.
   function courseName() {
     const shape = route.kind === "art" && route.shape ? shapeLabel(route.shape) : "";
     const where = shape && place ? `${shape}, ${place}` : shape || place;
     const climb = route.heights && route.climb != null ? `${Math.round(route.climb)} m` : "";
-    const now = new Date(), two = (n) => String(n).padStart(2, "0");
-    return ["Runthe", where, `${km(route.distance)} km`, climb, `${two(now.getDate())}.${two(now.getMonth() + 1)}`].filter(Boolean).join(" ");
+    const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    return ["Runthe", where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
   }
   function routeLine() {
     const shape = route.shape ? shapeLabel(route.shape) : "GPS art";
@@ -214,9 +245,10 @@ export function createExport({ account, share }) {
       // Tapped before the check for an earlier send came back: wait for it.
       if (lookup && await lookup) return;
       const name = courseName();
+      const { points, heights } = forGarmin(route);
       await garmin.sendCourse({
-        name, distance: route.distance, points: route.points, line,
-        ...(route.heights && { heights: route.heights, climb: route.climb ?? 0 }),
+        name, distance: route.distance, points, line,
+        ...(heights && { heights, climb: route.climb ?? 0 }),
       });
       sentHere.set(line, name);
       sent = true;
@@ -227,10 +259,8 @@ export function createExport({ account, share }) {
         say("Garmin isn't connected any more. Connect again to send this route.");
       } else if (err.reason === "courses_off") {
         status = { connected: true, canSendCourses: false };
-      } else if (err.reason === "rate_limited") {
-        say("Garmin's limit for today is reached. Try again tomorrow, or download the GPX.");
       } else {
-        say("Garmin didn't take the route. Check your connection and try again.");
+        say(sendFailed(err));
       }
     } finally {
       send.removeAttribute("aria-busy");

@@ -40,7 +40,7 @@ const CHAR = 8; // width of a 13px JetBrains Mono digit, roughly, px
 
 // Round steps for gridlines (metres) and distance marks (km).
 const Y_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
-const X_STEPS = [0.5, 1, 2, 2.5, 5, 10, 20];
+const X_STEPS = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500]; // up to 20 km until 2026-11-30: a 600 km GPX file got 30 marks run together
 
 export const hasProfile = (r) => Array.isArray(r?.elevation) && r.elevation.length > 1 && r.elevationStep > 0;
 
@@ -205,11 +205,20 @@ const kmLabel = (km) => String(Math.round(km * 10) / 10);
 
 // The waypoints on the chart: a dashed line and a dot (dark with a white
 // ring, like the via markers on the map) at each via, the finish as a
-// white dot with a dark ring.
+// white dot with a dark ring. A via closer than MARK_GAP_PX to the last
+// one drawn (or the start, or the finish) is left out: a 600 km GPX
+// file's ~40 strung the line with beads (2026-11-30).
+const MARK_GAP_PX = 14;
 function marksSVG(marks, hs, step, X, Y, y0, y1) {
   if (!marks?.length) return "";
   const at = (m) => Y(hs[Math.max(0, Math.min(hs.length - 1, Math.round(m / step)))]).toFixed(1);
+  const fin = marks.find((k) => k.kind === "finish"), finX = fin ? X(fin.m) : Infinity;
+  let last = X(0);
   return marks.map(({ m, kind }) => {
+    if (kind !== "finish") {
+      if (X(m) - last < MARK_GAP_PX || finX - X(m) < MARK_GAP_PX) return "";
+      last = X(m);
+    }
     const x = X(m).toFixed(1);
     return kind === "finish"
       ? `<circle class="pf-fin" cx="${x}" cy="${at(m)}" r="4.5"/>`

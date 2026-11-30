@@ -406,8 +406,8 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 
 /* Start marker: pink with a radar pulse while searching */
 /* Its sizes (here, .wp-start's and .wp-fin's) times --mk: zoomed out past
-   12, with a route on screen, they shrink with the map, to 40% (js/map.js
-   shrinkMarkers, 2026-11-29; by the zoom alone since 2026-11-30). */
+   12 and past the whole route on screen, they shrink with the map, to 40%
+   (js/map.js shrinkMarkers, 2026-11-29/30). */
 .start-marker {
   --k: var(--mk, 1);
   width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; background: var(--pink);
@@ -1136,7 +1136,7 @@ body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
    dots fade away; one being moved stays. A filter, as MapLibre sets each
    marker's opacity inline; .wp.wp-via to outrank .wp.wp-drag's transition. */
 .wp.wp-via { transition: filter .15s, visibility .15s, width .12s ease-out, height .12s ease-out; }
-.wp-vias-off .wp-via:not(.wp-held) { filter: opacity(0); visibility: hidden; }
+.wp-vias-off .wp-via:not(.wp-held), .wp-via.wp-thin:not(.wp-held) { filter: opacity(0); visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .wp.wp-via { transition: none; } }
 .wp-fin {
   --k: var(--mk, 1);
