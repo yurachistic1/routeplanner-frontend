@@ -18,9 +18,9 @@
 
 import { API_BASE } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet } from "./geometry.js";
-import { finishMarker, frameOnMap } from "./map.js";
+import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
-import { heightsAt, renderProfile, sharedScale } from "./profile.js";
+import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
 import { $, toast } from "./ui.js";
 
 const API_URL = `${API_BASE}/routes`;
@@ -134,7 +134,7 @@ export function createLoopMode(map, mapReady, opts) {
   // renumbering the rest (the user, 2026-11-16; names will come later).
   const number = (i) => o.formatIndex(state.favourites ? state.routes.length - 1 - i : i);
 
-  const state = { start: null, routes: [], index: 0, target: 0, sort: 0 }; // sort: 0 the router's order, 1 lowest climb first, -1 highest
+  const state = { start: null, routes: [], index: 0, target: 0, sort: 0, shared: null }; // shared: a shared link's route's name (showRoutes); sort: 0 the router's order, 1 lowest climb first, -1 highest
   let marker = null;
   let anim = 0;
 
@@ -164,6 +164,9 @@ export function createLoopMode(map, mapReady, opts) {
   const viewingRoutes = () => body.classList.contains("show-results");
   // Other planning modes (GPS art) take the map's taps and keys themselves.
   const mine = () => ["loop", "favourites"].includes(body.dataset.mode);
+  // The route's start and finish shrink zoomed out (js/map.js); the start
+  // alone, while planning, keeps its size.
+  shrinkMarkers(map, () => !!(mine() && viewingRoutes() && state.routes[state.index]));
   map.on("click", (e) => {
     if (!mine()) return;
     if (state.favourites && viewingRoutes()) return;
@@ -214,7 +217,10 @@ export function createLoopMode(map, mapReady, opts) {
       return null; // backend unreachable
     }
     if (res.status === 422) throw new UserError("No map data here yet. Only the UK for now.");
-    if (!res.ok) throw new UserError(`Something went wrong (${res.status}). Try again?`);
+    if (!res.ok) {
+      console.warn(`routes: ${res.status}`); // the code for us; people get words
+      throw new UserError("Something went wrong on our side. Try again in a moment?");
+    }
     return res.json();
   }
 
@@ -253,10 +259,15 @@ export function createLoopMode(map, mapReady, opts) {
   // have no target distance. Opening favourites remembers exactly where loop
   // mode was (its routes, which one, and whether you were looking at them or
   // planning a new run), so exitFavourites can put it all back.
-  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0 }) {
+  // camera: where to put the map instead of framing the route (leaving
+  // favourites: back to the view you left). shared: a shared link's route
+  // (one), named so in the top bar ("Loop from Regent's Park"), with no
+  // previous, next or route list (2026-11-30, the user: it looked like a
+  // results page of one, "Route 01 / 1").
+  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0, camera = null, shared = null }) {
     if (favourites && !state.favourites) {
       state.before = {
-        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort,
+        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort, shared: state.shared,
         start: state.start, camera: { center: map.getCenter(), zoom: map.getZoom() },
         viewing: viewingRoutes(), listOpen: body.classList.contains("list-open"),
       };
@@ -264,12 +275,16 @@ export function createLoopMode(map, mapReady, opts) {
     if (!favourites) state.before = null;
     // Favourites, like every mode, come back as they were left: the same
     // route (if it's still saved) and the list open or closed as it was.
+    // But one saved since then comes first: the newest of those, as just
+    // after saving a route you expect to see it (2026-11-30, the user).
     const left = favourites ? state.favouritesLeft : null;
     if (left) {
-      const k = routes.findIndex((r) => r.id === left.id);
+      const fresh = routes.findIndex((r) => !left.known.has(r.id)); // newest first
+      const k = fresh >= 0 ? fresh : routes.findIndex((r) => r.id === left.id);
       if (k >= 0) { index = k; start = routes[k].start ?? start; }
     }
     state.favourites = favourites;
+    state.shared = favourites ? null : shared;
     body.classList.toggle("in-favourites", favourites);
     cancelAnimationFrame(anim);
     setStart(start);
@@ -283,7 +298,15 @@ export function createLoopMode(map, mapReady, opts) {
     if (favourites && (left?.listOpen ?? true) && matchMedia("(max-width: 899px)").matches) body.classList.add("list-open");
     marker?.setDraggable(false);
     await ready;
-    show(index);
+    show(index, true, camera);
+  }
+
+  // A favourite given a new id (account.js moveFavourite): Favourites still
+  // come back on it, if it's the one they were left on.
+  function favouriteMoved(from, to) {
+    const left = state.favouritesLeft;
+    if (left?.id === from) left.id = to;
+    if (left?.known.has(from)) left.known.add(to); // the same favourite, not a new one
   }
 
   // Back to loop mode as it was: the routes you were looking at, or the new
@@ -293,10 +316,13 @@ export function createLoopMode(map, mapReady, opts) {
   async function exitFavourites() {
     if (!state.favourites) return;
     const b = state.before;
-    state.favouritesLeft = { id: state.routes[state.index]?.id, listOpen: body.classList.contains("list-open") };
+    state.favouritesLeft = { id: state.routes[state.index]?.id, listOpen: body.classList.contains("list-open"), known: new Set(state.routes.map((r) => r.id)) };
     body.classList.remove("list-open");
     if (b.routes.length) {
-      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0 });
+      // the routes as you were looking at them, the map where you left it
+      // (it re-framed the route until 2026-11-29: even after a small pan, it
+      // came back elsewhere, unlike planning, which came back exactly)
+      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0, camera: b.camera, shared: b.shared });
       o.onExitFavourites?.();
       if (b.viewing) {
         if (b.listOpen) body.classList.add("list-open");
@@ -365,7 +391,9 @@ export function createLoopMode(map, mapReady, opts) {
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ----- views: planning a new run vs viewing routes -----
-  // New run: clear the route and list, leaving just the map and the start pin.
+  // New search (called New run until 2026-11-30: one name in Loop and GPS
+  // art, and "New run" could read as recording one): clear the route and
+  // list, leaving just the map and the start pin.
   function newRun() {
     cancelAnimationFrame(anim);
     drawing = false;
@@ -373,6 +401,7 @@ export function createLoopMode(map, mapReady, opts) {
     drawRoute(null);
     body.classList.remove("show-results", "list-open");
     marker?.setDraggable(true);
+    syncMarkerSize();
   }
   // Back: return to the routes from before, as they were.
   function backToRoutes() {
@@ -383,7 +412,7 @@ export function createLoopMode(map, mapReady, opts) {
     marker?.setDraggable(false);
     show(state.index);
   }
-  // New run from favourites (desktop shows the button there) leaves them
+  // New search from favourites (desktop shows the button there) leaves them
   // first, so the shelf goes back to Loop.
   $("edit")?.addEventListener("click", async () => {
     if (state.favourites) await exitFavourites();
@@ -432,6 +461,13 @@ export function createLoopMode(map, mapReady, opts) {
       });
     }
     if ($("route-count")) $("route-count").textContent = state.routes.length;
+    // a shared link's route: its name instead of "Route 01 / 1" (CSS hides
+    // previous, next, All routes and the list)
+    body.classList.toggle("shared-route", !!state.shared);
+    if ($("shared-tag")) $("shared-tag").textContent = $("shared-tag").title = state.shared ?? "";
+    // One route (a shared link, or the last favourite) has nothing to step
+    // to, so previous and next are disabled (2026-11-26, the user).
+    for (const id of ["prev", "next"]) if ($(id)) $(id).disabled = state.routes.length < 2;
     renderSort();
     const name = state.favourites ? "favourites" : "routes";
     if ($("list-title")) $("list-title").textContent = state.favourites ? `${state.routes.length} saved` : "Routes";
@@ -448,8 +484,8 @@ export function createLoopMode(map, mapReady, opts) {
   // favourites come newest first.
   const SORTS = {
     0: { label: "Sort by climb", note: "" },
-    1: { label: "Sorted by climb, lowest first. Sort highest first", note: "Lowest climb first" },
-    [-1]: { label: "Sorted by climb, highest first. Back to the usual order", note: "Highest climb first" },
+    1: { label: "Sorted by climb, lowest first. Sort highest first", note: "Lowest first" },
+    [-1]: { label: "Sorted by climb, highest first. Back to the usual order", note: "Highest first" },
   };
   const BARS = {
     0: ["M17.5 6h4", "M17.5 11.5h4", "M17.5 17h4"],
@@ -471,8 +507,12 @@ export function createLoopMode(map, mapReady, opts) {
     const btn = $("list-sort");
     if (!btn) return;
     const can = !state.favourites && state.routes.some((r) => r.climb != null);
+    // and one route has nothing to sort: shown but disabled, like previous
+    // and next, in the usual order
+    const one = state.routes.length < 2;
     btn.hidden = !can;
-    if (!can) state.sort = 0;
+    btn.disabled = one;
+    if (!can || one) state.sort = 0;
     btn.dataset.sort = state.sort === 1 ? "asc" : state.sort === -1 ? "desc" : "none";
     // the bars beside the hill: equal unsorted, growing for lowest first,
     // shrinking for highest first (set here, as Safari can't style a path)
@@ -481,7 +521,7 @@ export function createLoopMode(map, mapReady, opts) {
     btn.setAttribute("aria-pressed", String(!!state.sort));
     btn.setAttribute("aria-label", SORTS[state.sort].label);
     btn.title = SORTS[state.sort].label;
-    if ($("list-sort-note")) $("list-sort-note").textContent = can ? SORTS[state.sort].note : "";
+    if ($("list-sort-note")) $("list-sort-note").textContent = can && !one ? SORTS[state.sort].note : "";
   }
   // Each tap selects the list's new first route (the flattest, the
   // hilliest, or the router's first), 2026-11-18, the user.
@@ -494,6 +534,7 @@ export function createLoopMode(map, mapReady, opts) {
   // The next or previous route in the list's order.
   function step(by) {
     const o = order();
+    if (o.length < 2) return; // the arrow keys too
     const at = o.indexOf(state.index);
     show(o[(at + by + o.length) % o.length]);
   }
@@ -508,10 +549,11 @@ export function createLoopMode(map, mapReady, opts) {
   // ----- route info -----
   // A drawer above the route controls, opened from the tab on the panel's
   // top edge: what to know about the route before running it. Warnings are
-  // honest about what the map data can't promise. Every route has the tab,
-  // favourites too, as it will also hold the elevation profile and the
-  // route's name (the user, 2026-11-16). Favourites saved without path
-  // details (GPS art, and loops saved before 2026-11-08) say so.
+  // honest about what the map data can't promise. Only warnings show:
+  // nothing to flag, or no path details saved (GPS art favourites, loops
+  // saved before 2026-11-08), says nothing (the user, 2026-11-29; there
+  // were "Nothing to flag" and "No path details" lines). The tab shows
+  // whenever there's something in it, heights or a warning.
   const kmText = (m) => `${(m / 1000).toFixed(1)} km`;
   function warnings(info) {
     const out = [];
@@ -520,27 +562,16 @@ export function createLoopMode(map, mapReady, opts) {
     }
     return out;
   }
-  // A note under "Nothing to flag", true to the small amount under the
-  // warning threshold; none when there are no uncertain paths at all.
-  function nothingToFlag(info) {
-    return info.countryPaths > 0 ? "<span>Under 0.1 km on uncertain paths.</span>" : "";
-  }
   function renderInfo(r) {
     const list = $("info-list");
     const w = r.info ? warnings(r.info) : [];
-    body.classList.add("has-info");
+    body.classList.toggle("has-info", hasProfile(r) || w.length > 0);
     profileRoute = r;
+    if ($("loop-reverse")) $("loop-reverse").hidden = !canReverse();
     drawProfile();
     body.classList.toggle("has-warnings", w.length > 0);
     if (!list) return;
-    if (!r.info) {
-      list.innerHTML = `<li class="none"><span class="info-mark" aria-hidden="true">i</span><div><b>No path details</b><span>They weren't saved with this route, so there's nothing to check.</span></div></li>`;
-      if ($("info-legend")) $("info-legend").innerHTML = "";
-      return;
-    }
-    list.innerHTML = w.length
-      ? w.map((x) => `<li class="warn"><span class="info-mark" aria-hidden="true">!</span><div><b>${x.title}</b><span>${x.text}</span></div></li>`).join("")
-      : `<li class="ok"><span class="info-mark" aria-hidden="true">✓</span><div><b>Nothing to flag</b>${nothingToFlag(r.info)}</div></li>`;
+    list.innerHTML = w.map((x) => `<li class="warn"><span class="info-mark" aria-hidden="true">!</span><div><b>${x.title}</b><span>${x.text}</span></div></li>`).join("");
     // A key to how the map marks them.
     const legend = $("info-legend");
     if (legend) {
@@ -657,7 +688,7 @@ export function createLoopMode(map, mapReady, opts) {
   map.on("zoomend", () => {
     const r = state.routes[state.index];
     const key = zoomKey();
-    // Only while routes are on screen: after "New run" the map is blank.
+    // Only while routes are on screen: after New search the map is blank.
     if (!r || drawing || !viewingRoutes() || key === shownKey) return;
     shownKey = key;
     drawRoute(shapeAt(r, key));
@@ -674,7 +705,8 @@ export function createLoopMode(map, mapReady, opts) {
   }
 
   // scroll: whether the list scrolls to the route (not when it changes under you)
-  function show(i, scroll = true) {
+  // camera: where the map goes instead of framing the route
+  function show(i, scroll = true, camera = null) {
     if (!state.routes.length) return;
     state.index = (i + state.routes.length) % state.routes.length;
     const r = state.routes[state.index];
@@ -691,9 +723,10 @@ export function createLoopMode(map, mapReady, opts) {
 
     // Not once another mode has the map: leaving favourites for GPS art
     // shows loop's routes again, but art puts its own view back.
-    if (target && mine()) map.easeTo({ ...target, duration: 700 });
+    if (mine() && (camera || target)) map.easeTo({ ...(camera ?? target), duration: 700 });
 
     markCurrent(scroll);
+    syncMarkerSize();
     o.onShow?.(state.index, r);
   }
 
@@ -741,6 +774,37 @@ export function createLoopMode(map, mapReady, opts) {
     anim = requestAnimationFrame(step);
   }
 
+  // ----- reversing -----
+  // The route on screen the other way round (the user, 2026-11-29: the
+  // button before "Elevation", as in A to B): the same line run back,
+  // drawn in again from the start so you see which way it goes now; the
+  // map stays where it is. It stays reversed while you look at the others.
+  // Found routes only: a favourite is changed in Edit, and saved and shared
+  // routes carry their waypoints and finish, which this doesn't turn round.
+  const canReverse = () => !state.favourites && state.target !== null;
+  function reverseRoute() {
+    const r = viewingRoutes() && canReverse() && state.routes[state.index];
+    if (!r) return;
+    const last = r.raw.length - 1;
+    r.raw = [...r.raw].reverse();
+    if (r.elevation) r.elevation = [...r.elevation].reverse();
+    if (r.info?.countryPathSpans) {
+      r.info = { ...r.info, countryPathSpans: r.info.countryPathSpans.map(([a, b]) => [last - b, last - a]).reverse() };
+    }
+    if (r.descent != null) [r.climb, r.descent] = [r.descent, r.climb];
+    // what was made from the line: its smoothed shapes, its chart, and its
+    // line and id (account.js), as the other way round it's another favourite
+    delete r.cache; delete r._drawn; delete r.line; delete r.id;
+    cancelAnimationFrame(anim);
+    finish?.remove();
+    renderInfo(r);
+    const key = zoomKey();
+    if (o.animate) drawProgressively(r, key);
+    else { drawRoute(shapeAt(r, key)); shownKey = key; placeFinish(r); }
+    o.onShow?.(state.index, r); // the heart: saved this way round or not
+  }
+  $("loop-reverse")?.addEventListener("click", reverseRoute);
+
   $("prev")?.addEventListener("click", () => step(-1));
   $("next")?.addEventListener("click", () => step(1));
   addEventListener("keydown", (e) => {
@@ -761,24 +825,18 @@ export function createLoopMode(map, mapReady, opts) {
   $("download")?.addEventListener("click", () => {
     const r = state.routes[state.index];
     if (!r) return;
-    // Favourites can be any mode's, named as that mode names them, or just
-    // a route where it isn't known (kind, see account.js); a GPS art
-    // favourite remembers its shape (since 2026-11-17).
-    const kind = r.kind;
-    const name = kind === "art" ? `${r.shape ?? "GPS art"} ${(r.distance / 1000).toFixed(1)} km`
-      : kind === "p2p" ? `A to B ${km(r.distance)} km`
-      : `${km(r.distance)} km ${kind === "loop" ? "loop" : "route"}`;
+    // Favourites can be any mode's, or just a route where it isn't known
+    // (kind, see account.js); a GPS art favourite remembers its shape (since
+    // 2026-11-17), which its name in export.js includes.
     const points = r.raw.map(([lon, lat]) => [lat, lon]);
     o.exportRoute?.({
-      kind,
+      kind: r.kind,
       shape: r.shape,
       distance: r.distance,
       points,
       share: r, // for Copy link: the route as favourites keep it
       // heights for <ele> and Garmin courses, where the route has them
       ...(r.elevation && { heights: heightsAt(r, points), climb: r.climb }),
-      gpxName: name,
-      fileName: kind === "art" || kind === "p2p" ? `${name.replaceAll(" ", "-")}.gpx` : `${km(r.distance)}km.gpx`,
     });
   });
 
@@ -789,5 +847,9 @@ export function createLoopMode(map, mapReady, opts) {
   const enter = () => {};
   const leave = () => {};
 
-  return { map, state, show, showRoutes, updateRoutes, exitFavourites, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus };
+  // The route on screen (found routes, or favourites), for Edit; null while planning.
+  const currentRoute = () => (viewingRoutes() ? state.routes[state.index] ?? null : null);
+  // its number as the list shows it ("03"; a favourite's counts up from the oldest)
+  const currentNumber = () => number(state.index);
+  return { map, state, show, showRoutes, updateRoutes, exitFavourites, favouriteMoved, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, currentRoute, currentNumber };
 }

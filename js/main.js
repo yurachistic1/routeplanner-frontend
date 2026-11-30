@@ -19,6 +19,24 @@ const layout = { "line-cap": "round", "line-join": "round" };
 // path or street underneath shows (2026-11-11). Opacity by zoom:
 const FADE = ["interpolate", ["linear"], ["zoom"], 15, 1, 16.3, 0.35];
 const GLOW = ["interpolate", ["linear"], ["zoom"], 15, 1, 16, 0];
+// Which way the route runs (the user, 2026-11-29): small chevrons along
+// the line (js/mapicons.js "routearrow"), in every mode, fading in from
+// ARROWS_FROM, as zoomed out they'd only clutter it; faint, so the route
+// stays what you see. filter: the features to put them on; dimmed: the
+// features have a "dim" property (A to B), and dimmed lines get fainter
+// arrows. Drawn above the line, under the map's labels.
+const ARROWS_FROM = 14.8, ARROW_OPACITY = 0.75;
+function arrowLayer(id, source, filter = null, dimmed = false) {
+  const strength = dimmed ? ["case", ["get", "dim"], 0.25, ARROW_OPACITY] : ARROW_OPACITY;
+  return {
+    id, type: "symbol", source, minzoom: ARROWS_FROM, ...(filter && { filter }),
+    layout: {
+      "symbol-placement": "line", "symbol-spacing": 110, "icon-image": "routearrow@14",
+      "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-padding": 0,
+    },
+    paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], ARROWS_FROM, 0, ARROWS_FROM + 0.6, strength] },
+  };
+}
 
 const desktop = matchMedia("(min-width: 900px)");
 
@@ -58,14 +76,46 @@ function routePadding({ list = false, over = null } = {}) {
     const deck = document.querySelector(".deck").getBoundingClientRect();
     if (desktop.matches) {
       const out = list && document.body.classList.contains("show-results");
-      return { top: 60, bottom: 60, left: deck.right + 40, right: out ? document.querySelector(".list").offsetWidth + 40 : 60 };
+      const listW = out ? document.querySelector(".list").offsetWidth : 0; // none for a shared link's route
+      return { top: 60, bottom: 60, left: deck.right + 40, right: listW ? listW + 40 : 60 };
     }
-    let floor = deck.top;
-    for (const el of over ? document.querySelectorAll(over) : []) {
-      const r = el.getBoundingClientRect();
-      if (r.height) floor = Math.min(floor, r.top);
+    const floor = floorOf(deck, over);
+    // Clear of the round buttons standing above the panel on the left
+    // (Satellite, My location, Focus), so a start there isn't hidden under
+    // them (2026-11-26, the user); 16px leaves room for the start's dot.
+    // Ones hidden for want of room on a short screen (js/map.js
+    // placeMapTools) don't count. Ones hidden under the open route list
+    // do: picking a route frames it before the list closes and they return.
+    const NO_ROOM = { satellite: "no-sat-btn", locate: "no-locate-btn", focus: "no-focus-btn" };
+    let left = 30;
+    for (const b of document.querySelectorAll(".deck .locate-btn")) {
+      if (!document.body.classList.contains(NO_ROOM[b.id])) left = Math.max(left, b.getBoundingClientRect().right + 16);
     }
-    return { top: top.bottom + 30, left: 30, right: 30, bottom: innerHeight - floor + 30 };
+    return { top: top.bottom + 30, left, right: 30, bottom: innerHeight - floor + 30 };
+  };
+}
+
+// On phones, the top of the panel, or of whatever floats above it (over).
+function floorOf(deck, over) {
+  let floor = deck.top;
+  for (const el of over ? document.querySelectorAll(over) : []) {
+    const r = el.getBoundingClientRect();
+    if (r.height) floor = Math.min(floor, r.top);
+  }
+  return floor;
+}
+
+// The part of the map that can be seen, in its own px: not under the top
+// bar or the panel (on laptops, beside it), nor on phones under over, the
+// things floating above the panel. A point being dragged stays in it, and
+// the map moves along near its edges (js/pointdrag.js).
+function mapRoom({ over = null } = {}) {
+  return () => {
+    const box = map.getContainer().getBoundingClientRect();
+    const deck = document.querySelector(".deck").getBoundingClientRect();
+    if (desktop.matches) return { left: deck.right - box.left, top: 0, right: box.width, bottom: box.height };
+    const top = document.querySelector(".hud-top").getBoundingClientRect();
+    return { left: 0, top: top.bottom - box.top, right: box.width, bottom: floorOf(deck, over) - box.top };
   };
 }
 
@@ -101,6 +151,8 @@ const app = createLoopMode(map, ready, {
     add({ id: "route-country", type: "line", source: "route", filter: part("country"),
       layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": "#c8ff2e", "line-width": W(2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": FADE } });
+    // along the whole line, not its parts, so they keep their spacing where a dashed stretch starts
+    add(arrowLayer("route-arrows", "route", part("all")));
   },
 });
 
@@ -128,11 +180,12 @@ registerMode("favourites", {
 const favourites = {
   toggle: (r) => account.toggleFavourite(r), has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
+  madeFromLine: (id) => account.madeFromLine(id), move: (from, r) => account.moveFavourite(from, r), // Edit's, on a first change
 };
 
 // ----- GPS art mode -----
 // The route in lime like a loop. Its heart saves to the same favourites.
-registerMode("art", createArtMode(map, ready, {
+const artMode = createArtMode(map, ready, {
   favourites,
   exportRoute: (r) => exporter.open(r),
   padding: routePadding(),
@@ -142,8 +195,10 @@ registerMode("art", createArtMode(map, ready, {
       paint: { "line-color": "#4f6328", "line-width": W(6, 13), "line-blur": W(1.5, 4), "line-opacity": GLOW } });
     add({ id: "art-route", type: "line", source: "art", layout,
       paint: { "line-color": "#c8ff2e", "line-width": W(2.2, 4.5), "line-opacity": FADE } });
+    add(arrowLayer("art-arrows", "art"));
   },
-}));
+});
+registerMode("art", artMode);
 
 // ----- A to B mode -----
 // The route drawn like a loop's, from js/lanes.js: one line, moved sideways
@@ -152,42 +207,88 @@ registerMode("art", createArtMode(map, ready, {
 // Features with more than one pass ("multi") carry their widths (w, and h
 // for the halo) for the zoom they were drawn at; uncertain paths are
 // dashed, as in loops.
-registerMode("p2p", createP2PMode(map, ready, {
+// src: the copy's own map sources (A to B's "p2p", Edit's "edit"), and
+// its layers' names start with it.
+const p2pLayers = (src) => (map) => {
+  const add = (layer) => map.addLayer(layer, FIRST_LABEL);
+  // multi: the feature's own width at every zoom (it's redrawn when a zoom ends)
+  const width = (k, lo, hi) => ["interpolate", ["linear"], ["zoom"],
+    11, ["case", ["get", "multi"], ["get", k], lo], 16, ["case", ["get", "multi"], ["get", k], hi]];
+  const kind = (k) => ["==", ["get", "kind"], k];
+  // Zoomed right in, counted-out lanes stay nearly solid: they're thin, so
+  // the street shows between them, and faded they'd be hard to count.
+  // dim: the legs that aren't the last one, while Last leg lights it up
+  // (2026-11-22), at about a third of their usual strength.
+  const dimmed = (on, off) => ["case", ["get", "dim"], off, on];
+  const fade = ["interpolate", ["linear"], ["zoom"], 15, dimmed(1, 0.35),
+    16.3, ["case", ["get", "lanes"], dimmed(0.85, 0.3), dimmed(0.35, 0.15)]];
+  const glow = ["interpolate", ["linear"], ["zoom"], 15, dimmed(1, 0.25), 16, 0];
+  add({ id: `${src}-halo`, type: "line", source: src, layout,
+    paint: { "line-color": "#4f6328", "line-width": width("h", 6, 13), "line-blur": W(1.5, 4), "line-opacity": glow } });
+  add({ id: `${src}-route`, type: "line", source: src, layout, filter: kind("plain"),
+    paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-opacity": fade } });
+  add({ id: `${src}-country-gaps`, type: "line", source: src, layout, filter: kind("country"),
+    paint: { "line-color": "#151a22", "line-width": width("w", 2.2, 4.5), "line-opacity": glow } });
+  add({ id: `${src}-country`, type: "line", source: src, filter: kind("country"),
+    layout: { "line-cap": "butt", "line-join": "round" },
+    paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": fade } });
+  // Arrows on single lines and counted-out lanes, each pass its own way;
+  // not on a band, one line for passes that may run either way
+  add(arrowLayer(`${src}-arrows`, src, ["any", ["!", ["get", "multi"]], ["get", "lanes"]], true));
+  // While the last point is dragged, a faint dashed straight line from the
+  // point before stands in for its leg; amber past the 20 km a leg can be
+  // (2026-11-26, the user).
+  add({ id: `${src}-drag`, type: "line", source: `${src}-drag`, layout: { "line-cap": "butt" },
+    paint: { "line-color": ["case", ["get", "over"], "#ffb547", "#c8ff2e"], "line-width": 2.5,
+      "line-dasharray": [2, 2], "line-opacity": ["case", ["get", "over"], 0.95, 0.6] } });
+};
+const p2pOptions = {
   favourites,
   exportRoute: (r) => exporter.open(r),
   padding: routePadding({ over: ".p2p-history" }),
-  addP2PLayers(map) {
-    const add = (layer) => map.addLayer(layer, FIRST_LABEL);
-    // multi: the feature's own width at every zoom (it's redrawn when a zoom ends)
-    const width = (k, lo, hi) => ["interpolate", ["linear"], ["zoom"],
-      11, ["case", ["get", "multi"], ["get", k], lo], 16, ["case", ["get", "multi"], ["get", k], hi]];
-    const kind = (k) => ["==", ["get", "kind"], k];
-    // Zoomed right in, counted-out lanes stay nearly solid: they're thin, so
-    // the street shows between them, and faded they'd be hard to count.
-    // dim: the legs that aren't the last one, while Last leg lights it up
-    // (2026-11-22), at about a third of their usual strength.
-    const dimmed = (on, off) => ["case", ["get", "dim"], off, on];
-    const fade = ["interpolate", ["linear"], ["zoom"], 15, dimmed(1, 0.35),
-      16.3, ["case", ["get", "lanes"], dimmed(0.85, 0.3), dimmed(0.35, 0.15)]];
-    const glow = ["interpolate", ["linear"], ["zoom"], 15, dimmed(1, 0.25), 16, 0];
-    add({ id: "p2p-halo", type: "line", source: "p2p", layout,
-      paint: { "line-color": "#4f6328", "line-width": width("h", 6, 13), "line-blur": W(1.5, 4), "line-opacity": glow } });
-    add({ id: "p2p-route", type: "line", source: "p2p", layout, filter: kind("plain"),
-      paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-opacity": fade } });
-    add({ id: "p2p-country-gaps", type: "line", source: "p2p", layout, filter: kind("country"),
-      paint: { "line-color": "#151a22", "line-width": width("w", 2.2, 4.5), "line-opacity": glow } });
-    add({ id: "p2p-country", type: "line", source: "p2p", filter: kind("country"),
-      layout: { "line-cap": "butt", "line-join": "round" },
-      paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": fade } });
+  room: mapRoom({ over: ".p2p-history" }),
+  knownPlace: (p) => account.knownPlace(p), placeOf: (p) => account.placeOf(p), // Edit's choice names places
+};
+registerMode("p2p", createP2PMode(map, ready, { ...p2pOptions, addP2PLayers: p2pLayers("p2p") }));
+
+// ----- Edit mode -----
+// A second copy of A to B (2026-11-26, the user: Edit mirrors it), with its
+// own route, Undo and map layers, for a route it's given: the one on
+// screen in the mode it came from (a found loop, a favourite, GPS art), or
+// a GPX file.
+registerMode("edit", createP2PMode(map, ready, {
+  ...p2pOptions, mode: "edit", source: "edit", addP2PLayers: p2pLayers("edit"),
+  routeOnScreen(from) {
+    if (from === "loop" || from === "favourites") {
+      const route = app.currentRoute();
+      return route && { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber() };
+    }
+    if (from === "art") {
+      const route = artMode.currentRoute();
+      return route && { route, kind: "art" };
+    }
+    return null;
   },
 }));
 
 // ----- the shelf of modes along the bottom -----
-// Edit is a placeholder for now (see modes.js).
 // The favourites heart sits in the middle.
 createModeBar("loop", map);
 // Focus, over the map: frames the current mode's route (js/modes.js)
 document.getElementById("focus").addEventListener("click", focusMode);
+// Turning a phone or tablet round (portrait and landscape) changes the
+// room round the panel completely, so whatever the mode has on the map is
+// framed again in it, as Focus frames it (2026-11-30: a route on screen was
+// left 70% hidden after turning). Once the layout has settled; not on other
+// resizes. Not onto a short screen (a phone on its side, under 500px tall):
+// above its panel there's only a strip, and framing in it zoomed out to the
+// whole county; the map stays as it was there.
+let turned = null;
+const short = matchMedia("(max-width: 899px) and (max-height: 500px)");
+matchMedia("(orientation: portrait)").addEventListener("change", () => {
+  clearTimeout(turned);
+  turned = setTimeout(() => { if (!short.matches && !document.getElementById("focus").disabled) focusMode(); }, 400);
+});
 
 // A shared link (https://r.rnthe.com/<id>) comes here as #s=<id>: its route
 // opens in loop mode's route viewer (js/share.js).

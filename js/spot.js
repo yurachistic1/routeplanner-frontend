@@ -74,16 +74,21 @@ function inWater(map, [x, y]) {
     g.type === "Polygon" ? inPolygon(g.coordinates) : g.type === "MultiPolygon" && g.coordinates.some(inPolygon));
 }
 
-const NEARBY = "Tap a path or street nearby, or use Freehand.";
+// what to do instead: after a tap, or after a point was dragged there
+// and dropped (2026-11-30: it said "Tap" after a drag; Freehand isn't a
+// choice a drop has)
+const NEARBY = "Tap a path or street nearby, or use Freehand.", DROP_NEARBY = "Drop it on a path or street nearby.";
 
 /**
  * whyNotHere(map, ll, px, start): what to say about a Pleasant or Shortest
  * tap at ll ([lon, lat]) that landed on nothing routing can use, as one
  * message for the toast: the road or path the map draws within px of it,
  * or the water it's in, and why. start: the tap was for a route's start.
+ * drop: it was a point dragged there and let go, not a tap.
  * Null when the map shows nothing there to explain.
  */
-export function whyNotHere(map, ll, px, start) {
+export function whyNotHere(map, ll, px, start, drop = false) {
+  const nearby = drop ? DROP_NEARBY : NEARBY;
   const p = map.project(ll);
   const road = nearest(map, "transportation", p, px, (r) => !NOT_WAYS.has(r.class));
   if (!road) {
@@ -91,7 +96,7 @@ export function whyNotHere(map, ll, px, start) {
     // a river or canal by its line; a lake or the sea by its label's point
     const river = nearest(map, "waterway", p, px * 6, (w) => !!w.name)?.name ?? nearestPoint(map, "water_name", p, px * 12)?.name;
     const what = river ? (/^the /i.test(river) ? river.replace(/^The /, "the ") : `the ${river}`) : "water";
-    return `That's ${what}. Pleasant and Shortest follow paths and streets, so a route can't ${start ? "start" : "go"} there. ${NEARBY}`;
+    return `That's ${what}. Pleasant and Shortest follow paths and streets, so a route can't ${start ? "start" : "go"} there. ${nearby}`;
   }
 
   // its name, from the names layer: the same kind of way, a little further
@@ -103,7 +108,7 @@ export function whyNotHere(map, ll, px, start) {
   // "Lewes Road (A22)", "the M25", "Kingsway"; an unnamed way goes by
   // what it is ("That path")
   const full = name && ref ? `${name} (${ref})` : name || (ref ? `the ${ref}` : null);
-  const say = (why) => `${why[0].toUpperCase()}${why.slice(1)} ${NEARBY}`;
+  const say = (why) => `${why[0].toUpperCase()}${why.slice(1)} ${nearby}`;
   const It = full ?? `That ${noun}`;
 
   if (road.class !== cls) return say(`${It} is still being built on the map, so routing leaves it out.`);

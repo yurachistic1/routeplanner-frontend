@@ -75,13 +75,18 @@ export function createShare({ account }) {
     return m?.[1] ?? null;
   }
 
-  // Opens a shared route in loop mode's route viewer (app: createLoopMode's).
+  // Opens a shared route in loop mode's route viewer (app: createLoopMode's),
+  // named in the top bar as the Export dialog and Shared links name it,
+  // without the distance, which shows under it: "Loop from Regent's Park",
+  // "Route from King's Cross" (A to B), "Heart from Paddington" (GPS art).
   async function openShared(id, app) {
     try {
       const kept = await fetchShared(id);
       const route = account.viewerRoute(kept);
       if (kept.place) account.rememberPlace([route.start[1], route.start[0]], kept.place);
-      await app.showRoutes([route], { start: route.start });
+      const what = route.kind === "loop" ? "Loop" : route.kind === "art" ? (route.shape ? route.shape[0].toUpperCase() + route.shape.slice(1) : "GPS art") : "Route";
+      const name = kept.place ? `${what} from ${kept.place}` : `Shared ${what === "Loop" || what === "Route" ? what.toLowerCase() : `${what} route`}`;
+      await app.showRoutes([route], { start: route.start, shared: name });
     } catch (err) {
       console.error(err);
       app.toast(err.status === 410 ? "The person who shared this route has deleted its link."

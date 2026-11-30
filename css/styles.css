@@ -74,7 +74,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .show-results .setup { display: none; }
 /* The route info tab sits on the panel's top edge: the panel leaves room
    under it, so it never touches Export GPX. */
-body:not([data-mode="art"]):not([data-mode="p2p"]).show-results.has-info .deck { padding-top: 26px; }
+body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show-results.has-info .deck { padding-top: 26px; }
 /* minmax(0, …): the column is the panel's width, whatever is inside (the
    profile chart is drawn to it, so mustn't widen it, 2026-11-18) */
 .show-results .results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -105,7 +105,9 @@ body:not([data-mode="art"]):not([data-mode="p2p"]).show-results.has-info .deck {
 
 .nav { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
 .nav-btn { width: 100%; height: 52px; border-radius: 999px; }
-.row2 { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 10px; }
+/* Equal halves, except that neither is cut: on a 320px phone "New search"
+   needs a few px more than half (2026-11-30). */
+.row2 { display: grid; grid-template-columns: 52px repeat(2, minmax(max-content, 1fr)); gap: 10px; }
 :is(.row2, .art-row, .draw-row) .btn { padding-inline: 8px; }
 
 /* Viewing favourites, a mode left from the shelf: the top bar gets a pink
@@ -114,6 +116,18 @@ body:not([data-mode="art"]):not([data-mode="p2p"]).show-results.has-info .deck {
 .in-favourites .list { animation: page-in .3s cubic-bezier(.2, .8, .2, 1); }
 .in-favourites #edit { display: none; }
 .in-favourites .row2 { grid-template-columns: 52px 1fr; }
+/* A shared link's route (js/share.js, 2026-11-30): named in the top bar
+   ("Loop from Regent's Park") instead of "Route 01 / 1", and one route has
+   nothing to step to or list, so no previous, next, All routes or list. */
+.shared-tag { display: none; }
+.shared-route .hud-top .route-tag { display: none; }
+.shared-route .hud-top .info { min-width: 0; }
+/* a long name wraps to a second line (the bar has room for two over the
+   distance), and only past that ends with "…" */
+.shared-route .hud-top .shared-tag { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.2; overflow-wrap: anywhere; }
+.shared-route :is(#prev, #next, #list-toggle) { display: none; }
+.shared-route .nav { grid-template-columns: minmax(0, 1fr); }
+.shared-route .row2 { grid-template-columns: 52px minmax(0, 1fr); }
 @keyframes page-in { from { opacity: 0; transform: translateX(32px); } }
 @media (prefers-reduced-motion: reduce) {
   .in-favourites .list { animation: none; }
@@ -208,6 +222,9 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .export-pair { display: grid; gap: 10px; }
 .export-pair.two { grid-template-columns: 1fr 1fr; }
 .export-pair.two .btn { padding-inline: 12px; }
+/* under the 360 px phones are designed for, side by side "Download GPX" was
+   cut off (a flex button can't show "…"): one above the other instead */
+@media (max-width: 359px) { .export-pair.two { grid-template-columns: 1fr; } }
 .export-pair .btn[hidden] { display: none; }
 /* Link box (UI.md): the link just made, and what it means. */
 .link-box { display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--card); }
@@ -248,17 +265,20 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
   opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .list-open .list { opacity: 1; pointer-events: auto; }
-.list-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
 .list-head h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
 /* Sort by climb (UI.md): the title, then the button and, when sorted, what
-   order it is, on the left, well away from the close button on phones. */
+   order it is, on the left, well away from the close button on phones.
+   The button says "Climb" beside its icon (2026-11-30: an icon alone said
+   nothing on phones, where there's no tooltip); the note wraps to two
+   lines rather than push the close button off a 320px phone. */
 .list-head-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.sort-btn { width: 44px; height: 44px; flex: none; }
+.sort-btn { display: flex; align-items: center; width: auto; height: 44px; flex: none; gap: 6px; padding: 0 16px 0 12px; border-radius: 22px; font-size: 15px; font-weight: 600; }
 .sort-btn[hidden] { display: none; }
 .sort-btn[aria-pressed="true"] { background: var(--ltone); color: var(--lime-ink); }
 @media (hover: hover) { .sort-btn[aria-pressed="true"]:hover { background: var(--ltone-2); } }
 .sort-btn[aria-pressed="true"]:active { background: var(--ltone-press); }
-.sort-note { font-size: 14px; color: var(--dim); white-space: nowrap; }
+.sort-note { font-size: 14px; line-height: 1.25; color: var(--dim); min-width: 0; }
 .sort-note:empty { display: none; }
 
 #route-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -366,6 +386,8 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .profile-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--neon); border: 3px solid #0b1004; box-shadow: 0 0 10px rgba(var(--neon-rgb), .8); pointer-events: none; }
 .profile:not([hidden]) + .info-list { padding-top: 10px; border-top: 1px solid var(--edge); }
 .info-list { list-style: none; margin: 0; padding: 6px 0 0; display: grid; gap: 10px; }
+/* only warnings are listed, so with none there's no list (2026-11-29) */
+.info-list:empty { display: none; }
 .info-list li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; }
 .info-list b { display: block; font-size: 15px; font-weight: 600; color: var(--text); }
 .info-list li span:not(.info-mark) { display: block; font-size: 14px; line-height: 1.4; color: var(--dim); margin-top: 1px; }
@@ -374,8 +396,6 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
   font: 700 12px "JetBrains Mono", monospace; margin-top: 1px;
 }
 .warn .info-mark { color: var(--bg); background: var(--amber); }
-.ok .info-mark { color: var(--neon); border: 1.5px solid var(--neon); }
-.none .info-mark { color: var(--dim); border: 1.5px solid var(--dim); }
 /* Map key: how the map marks what's listed above (see main.js). */
 .info-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge); font-size: 13px; color: var(--dim); }
 .info-legend:empty { display: none; }
@@ -385,9 +405,13 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 @media (prefers-reduced-motion: reduce) { .route-info { animation: none !important; } }
 
 /* Start marker: pink with a radar pulse while searching */
+/* Its sizes (here, .wp-start's and .wp-fin's) times --mk: zoomed out past
+   12, with a route on screen, they shrink with the map, to 40% (js/map.js
+   shrinkMarkers, 2026-11-29; by the zoom alone since 2026-11-30). */
 .start-marker {
-  width: 22px; height: 22px; border-radius: 50%; background: var(--pink);
-  border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(255,61,139,.35), 0 0 22px var(--pink);
+  --k: var(--mk, 1);
+  width: calc(22px * var(--k)); height: calc(22px * var(--k)); border-radius: 50%; background: var(--pink);
+  border: calc(3px * var(--k)) solid #fff; box-shadow: 0 0 0 calc(4px * var(--k)) rgba(255,61,139,.35), 0 0 calc(22px * var(--k)) var(--pink);
 }
 body:not(.show-results) .start-marker { cursor: grab; }
 /* While planning, a slow pulse makes the start easy to spot. */
@@ -497,7 +521,9 @@ body:not(.show-results):not(.loading) .start-marker::before { animation: pulse 2
 .modebar {
   position: absolute; z-index: 4; left: 0; right: 0; bottom: 0;
   height: calc(var(--modebar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  /* minmax(0, ...): five modes fit a 320px phone (2026-11-26: 1fr kept each
+     as wide as "Favourites", 8px too many, and the page scrolled sideways) */
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
   background: #0b0e14; border-top: 1px solid var(--edge);
 }
 /* The favourites heart only shows while signed in. Every mode looks the
@@ -534,6 +560,11 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
   .vignette { display: none; }
 
   .deck { padding: 12px; border-radius: 24px; }
+  /* Tablets and phones turned sideways (600-899px wide): the phone's panel,
+     no wider than 480px and centred, rather than stretched edge to edge
+     (an Export button 430px wide at 899px; 2026-11-30). What floats above
+     it (Satellite, My location, Focus; Undo and Clear) goes with it. */
+  @media (min-width: 600px) { .deck { left: max(12px, calc(50% - 240px)); right: max(12px, calc(50% - 240px)); } }
   /* Planning a run, kept compact so the map shows (2026-11-11): the
      distance on one line with "km" beside it, and Back beside Generate
      rather than a row of its own. */
@@ -600,7 +631,8 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
     position: absolute; z-index: 3; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
     transition: right .35s cubic-bezier(.2, .8, .2, 1);
   }
-  body.show-results:not([data-mode="art"]):not([data-mode="p2p"]) .map-tools { right: calc(12px + var(--list-w) + 12px); }
+  body.show-results:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])):not(.shared-route) .map-tools { right: calc(12px + var(--list-w) + 12px); }
+  .shared-route .list { display: none; }
   .map-tools .locate-btn { position: static; }
   .map-tools .credits { position: relative; flex-direction: row; align-items: center; }
   .map-tools .credits-btn { width: 46px; height: 32px; margin: 0; }
@@ -611,6 +643,7 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
      New run on its own row below (none in favourites), so no gap beside
      the heart (2026-11-14). GPS art the same: Export GPX ♥, New search. */
   .show-results .results { grid-template-columns: 52px minmax(0, 1fr) 52px 52px; }
+  .shared-route.show-results .results { grid-template-columns: minmax(0, 1fr) 52px; }
   .results > * { grid-column: 1 / -1; }
   .results .nav, .results .row2 { display: contents; }
   .nav > *, .row2 > * { grid-column: auto; }
@@ -760,6 +793,10 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 .sheet-card {
   display: grid; gap: 12px; padding: 16px; border-radius: 26px; border: 1px solid var(--edge);
   background: var(--panel); max-height: calc(100dvh - 24px); grid-template-rows: auto minmax(0, 1fr);
+  /* one column no wider than the dialog: sized by its content, the icon
+     grid pushed the card past a 320 px screen (close button and a column
+     of icons cut off, sideways scrolling; found testing, 2026-11-29) */
+  grid-template-columns: minmax(0, 1fr);
 }
 .sheet-head { display: flex; align-items: center; gap: 10px; }
 .sheet-head h2 { flex: 1; margin: 0; font-size: 18px; font-weight: 700; }
@@ -809,7 +846,7 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    routing and Export; js/panel.js). */
 @media (max-width: 899px) {
   body[data-mode="art"]:not(.art-results) .deck { padding-top: 28px; }
-  body[data-mode="art"]:not(.art-results) #art-grip, body[data-mode="p2p"].p2p-has-leg #p2p-grip {
+  body[data-mode="art"]:not(.art-results) #art-grip, body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg #p2p-grip {
     display: block; position: absolute; top: -14px; left: 0; right: 0; height: 44px; padding: 0;
     background: none; border: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
   }
@@ -860,8 +897,8 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 @media (hover: hover) { .map-pill:hover:not(:disabled) { background: var(--tone-2); } }
 .map-pill:active:not(:disabled) { transform: scale(.94); background: var(--tone-press); }
 .map-pill:disabled { background: #1a2029; color: #566070; box-shadow: none; cursor: not-allowed; }
-.map-pill kbd { font: 500 11px "JetBrains Mono", monospace; color: var(--dim); border: 1px solid var(--edge); border-radius: 6px; padding: 2px 6px; }
-.map-pill kbd:empty { display: none; }
+/* Icons only (Undo, Redo): a round map button. */
+.map-pill.map-pill-icon { width: 46px; padding: 0; justify-content: center; }
 /* Lap's count, inside its arrow once the route runs a lap more than once
    (2026-11-23): bold, in the icon's colour, smaller for two digits */
 .lap-icon { position: relative; display: inline-flex; flex: none; }
@@ -870,7 +907,6 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 .lap-count:empty { display: none; }
 /* a detail after the words, as Lap's length: quieter, numbers in mono */
 .map-pill-note { margin-left: -2px; color: var(--dim); font: 500 14px "JetBrains Mono", monospace; }
-@media (hover: none) { .map-pill kbd { display: none; } }
 
 /* ----- Warning line (UI.md; 2026-11-20, A to B's route info) -----
    Route info's warning card made small: an amber mark, what it is in one
@@ -901,26 +937,44 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    It shares the deck with the other modes: here loop's and GPS art's panels,
    loop's start marker, list and top-bar text are hidden, and A to B's own
    show. Its body classes (p2p-*) only count in this mode. */
-body:not([data-mode="p2p"]) :is(.p2p-hint, .p2p-info) { display: none !important; }
+body:not(:is([data-mode="p2p"], [data-mode="edit"])) :is(.p2p-hint, .p2p-info) { display: none !important; }
 .p2p { display: none; }
-[data-mode="p2p"] .setup, [data-mode="p2p"] .results, [data-mode="p2p"] .list, [data-mode="p2p"] .info-tab,
-[data-mode="p2p"] .route-info, [data-mode="p2p"] .hud-top .hint:not(.p2p-hint), [data-mode="p2p"] .hud-top .info:not(.p2p-info),
-[data-mode="p2p"] .start-marker { display: none !important; }
+:is([data-mode="p2p"], [data-mode="edit"]) .setup, :is([data-mode="p2p"], [data-mode="edit"]) .results, :is([data-mode="p2p"], [data-mode="edit"]) .list, :is([data-mode="p2p"], [data-mode="edit"]) .info-tab,
+:is([data-mode="p2p"], [data-mode="edit"]) .route-info, :is([data-mode="p2p"], [data-mode="edit"]) .hud-top .hint:not(.p2p-hint), :is([data-mode="p2p"], [data-mode="edit"]) .hud-top .info:not(.p2p-info),
+:is([data-mode="p2p"], [data-mode="edit"]) .start-marker { display: none !important; }
 /* A column, like GPS art's: the parts that grow in and shrink away take
    the gap above them with them (a negative margin, js/panel.js), which a
    grid's gaps won't do. */
-[data-mode="p2p"] .p2p { display: flex; flex-direction: column; gap: 10px; }
-[data-mode="p2p"] .p2p > * { min-width: 0; }
+:is([data-mode="p2p"], [data-mode="edit"]) .p2p { display: flex; flex-direction: column; gap: 10px; }
+:is([data-mode="p2p"], [data-mode="edit"]) .p2p > * { min-width: 0; }
 /* The top bar: loop's hint (what a tap does next) until there's a leg,
    then the distance, as in loop mode. */
-body[data-mode="p2p"] .hud-top .p2p-hint { display: block; }
-body[data-mode="p2p"] .hud-top .p2p-info { display: none; }
-body[data-mode="p2p"].p2p-has-leg .hud-top .p2p-hint { display: none; }
-body[data-mode="p2p"].p2p-has-leg .hud-top .p2p-info { display: block; }
+body:is([data-mode="p2p"], [data-mode="edit"]) .hud-top .p2p-hint { display: block; }
+body:is([data-mode="p2p"], [data-mode="edit"]) .hud-top .p2p-info { display: none; }
+body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-hint { display: none; }
+body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { display: block; }
 /* The heading heads all four controls (the chips and the switch) and says
    what they change: Next leg, or Last leg (a Scope heading). */
 .p2p-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .p2p-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
+/* Help note (UI.md, 2026-11-30, the user: a newcomer had no word on what
+   Pleasant, Freehand or Next leg mean): a small "?" after the heading
+   opens a few lines over the map, just above the panel, as a map menu's
+   card; a tap anywhere, Esc or the "?" again closes it. */
+.p2p-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.icon-btn.help-btn { position: relative; width: 24px; height: 24px; flex: none; font-size: 14px; font-weight: 700; color: var(--dim); }
+.icon-btn.help-btn::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; } /* a 44px target */
+.icon-btn.help-btn[aria-expanded="true"] { background: var(--ltone); color: var(--lime-ink); }
+.help-card {
+  position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(100% + 10px); padding: 14px 16px; border-radius: 18px;
+  background: var(--float); border: 1px solid var(--edge); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+  font-size: 15px; line-height: 1.4; color: var(--dim); animation: map-menu-in .12s ease-out;
+}
+.help-card[hidden] { display: none; }
+.help-card p { margin: 0; }
+.help-card p + p { margin-top: 6px; }
+.help-card b { font-weight: 600; color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .help-card { animation: none; } }
 
 /* ----- Scope heading (UI.md; 2026-11-22, A to B's Next leg / Last leg) -----
    A heading that's also a button: each tap moves on to the next of a few
@@ -956,61 +1010,176 @@ body[data-mode="p2p"].p2p-has-leg .hud-top .p2p-info { display: block; }
    comes off once they're gone); p2p-has-leg, for everything else that
    comes with a route, changes at once, so it all moves together. */
 .p2p-details, .p2p-actions { display: none; }
-[data-mode="p2p"].p2p-has-route .p2p-details {
+:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-details {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 10px; border-top: 1px solid var(--edge);
 }
-[data-mode="p2p"].p2p-has-route .p2p-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 10px; }
-[data-mode="p2p"].p2p-no-details .p2p-details, .p2p-folded .p2p-fold { display: none !important; }
+:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 10px; }
+/* Folded (the grip, phones only: a short screen has no grip, and laptops
+   always show it all) */
+@media (max-width: 899px) and (min-height: 501px) { .p2p-folded .p2p-fold { display: none !important; } }
 .p2p-details .profile { padding-top: 0; margin-bottom: 0; }
+/* Short screens (a landscape phone; 2026-11-26, the user: not designed
+   for, but presentable at a glance): A to B and Edit's chart goes (its
+   header line stays, with Reverse), and so does the grip; the panel never
+   reaches above the top bar, scrolling inside instead, with Undo, Redo
+   and Clear as its first row rather than floating above it (where its
+   scrolling would cut them off). */
+@media (max-width: 899px) and (max-height: 500px) {
+  body:is([data-mode="p2p"], [data-mode="edit"]) .deck {
+    max-height: calc(100dvh - var(--above-modebar) - max(12px, env(safe-area-inset-top)) - var(--hud-h) - 8px);
+    overflow-y: auto; overscroll-behavior: contain; padding-top: 16px !important;
+  }
+  body:is([data-mode="p2p"], [data-mode="edit"]) .p2p .profile-chart,
+  body:is([data-mode="p2p"], [data-mode="edit"]) .deck-grip { display: none !important; }
+  body:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history { position: static; max-width: none; margin-bottom: 10px; }
+  /* the panel scrolls inside, so the help note opens in it, under the heading */
+  .help-card { position: static; margin-top: 10px; box-shadow: none; }
+}
+/* No heights (GPS art, some GPX): no chart, its header line stays. */
+.profile.no-heights .profile-chart { display: none; }
+/* Edit with nothing in it (UI.md "Edit's choice", 2026-11-29): a card in
+   the middle of the screen over the dimmed map, as the app's sheets are,
+   instead of the panel; the shelf stays above it, so you can always switch
+   mode. The dim takes taps, so none lands on the map behind. */
+.edit-start { display: none; }
+body[data-mode="edit"].edit-empty .edit-start {
+  display: grid; place-items: center; position: absolute; z-index: 4; left: 0; right: 0; top: 0;
+  bottom: calc(var(--modebar-h) + env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: rgba(7, 9, 13, .66);
+  transition: opacity .2s; overflow-y: auto;
+}
+@starting-style { body[data-mode="edit"].edit-empty .edit-start { opacity: 0; } }
+body[data-mode="edit"].edit-empty .deck { display: none; }
+.edit-card {
+  display: flex; flex-direction: column; gap: 10px; width: min(440px, 100%);
+  padding: 20px 16px 16px; border-radius: 26px; border: 1px solid var(--edge); background: var(--panel);
+}
+.edit-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -12px 0 -2px -8px; padding: 0 12px 0 4px; }
+.edit-back[hidden] { display: none; }
+.edit-title { margin: 0; font-size: 15px; color: var(--dim); }
+.edit-name { margin: -6px 0 0; font-size: 20px; font-weight: 700; color: var(--lime-ink); overflow-wrap: anywhere; }
+.edit-note { margin: 0 0 6px; font-size: 15px; color: var(--text); line-height: 1.45; }
+.edit-card:not(:has(.edit-name:not([hidden]))) .edit-title { font-size: 18px; font-weight: 700; color: var(--text); }
+.edit-card:not(:has(.edit-name:not([hidden]))) .edit-note { color: var(--dim); }
+.edit-card .btn { width: 100%; }
+.edit-card .btn.edit-back { width: auto; }
+.edit-card :is(.btn, .edit-or)[hidden] { display: none; }
+.edit-or { margin: -2px 0; text-align: center; font-size: 14px; color: var(--dim); }
+@media (prefers-reduced-motion: reduce) { body[data-mode="edit"].edit-empty .edit-start { transition: none; } }
+/* laptops: the shelf floats under where the panel was, so the dim covers it all */
+@media (min-width: 900px) { body[data-mode="edit"].edit-empty .edit-start { bottom: 0; } }
+/* Reverse route (UI.md, 2026-11-26): a small round icon button before
+   "Elevation", 28px to see with a 44px target, its margins taken back so
+   the header line doesn't grow (the map has little room on small phones). */
+.p2p-details .profile-head, .route-info .profile-head { align-items: center; }
+.profile-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* below the 360px phones are designed for, "Elevation" shortens with "…"
+   rather than run into the climb and descent */
+.profile-title .profile-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.p2p-details .profile-value, .route-info .profile-value { flex: none; }
+.icon-btn.reverse-btn { position: relative; width: 28px; height: 28px; margin: -4px 0; flex: none; }
+/* Loop's (2026-11-29) shows only for found routes */
+.icon-btn.reverse-btn[hidden] { display: none; }
+.icon-btn.reverse-btn svg { width: 16px; height: 16px; }
+.icon-btn.reverse-btn::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .p2p-actions .fav { height: 52px; }
-/* Undo and Clear float above the panel's right end, from the first point
-   (Undo also after a Clear, to bring the route back), and Lap left of
-   them while there is one. Laid out from the right (Undo, Clear, Lap) so
-   that where the row has no room, Lap goes up a row, still on the right,
-   and Undo and Clear stay put. */
+/* Undo, Redo and Clear float above the panel's right end, from the first
+   point (Undo also after a Clear, to bring the route back; Redo once
+   something's undone), and Lap left of them while there is one. Laid out
+   from the right (Redo, Undo, Clear, Lap) so that where the row has no
+   room, Lap goes up a row, still on the right, and the rest stay put.
+   Taps between and beside them reach the map: wrapped, the row is as wide
+   as it may be, and its empty end looked like map (2026-11-29, the user). */
 .p2p-history {
   position: absolute; right: 0; bottom: calc(100% + 10px); display: none; gap: 8px;
-  flex-direction: row-reverse; flex-wrap: wrap-reverse; max-width: 100%;
+  flex-direction: row-reverse; flex-wrap: wrap-reverse; max-width: 100%; pointer-events: none;
 }
-#p2p-undo { order: 1; }
-#p2p-clear { order: 2; }
-#p2p-lap { order: 3; }
-[data-mode="p2p"]:is(.p2p-has-point, .p2p-can-undo) .p2p-history { display: flex; }
+.p2p-history > * { pointer-events: auto; }
+#p2p-redo { order: 1; }
+#p2p-undo { order: 2; }
+#p2p-clear { order: 3; }
+#p2p-lap { order: 4; }
+:is([data-mode="p2p"], [data-mode="edit"]):is(.p2p-has-point, .p2p-can-undo, .p2p-can-redo) .p2p-history { display: flex; }
 /* Folded with a warning hidden: the grip's pill turns amber, so it says
    there's something to see where you'd tap to see it (was a dot beside
    it, which floated on the panel's edge, 2026-11-21). */
-body[data-mode="p2p"].p2p-folded.p2p-warnings #p2p-grip i { background: var(--amber); }
-body[data-mode="p2p"].p2p-folded.p2p-warnings #p2p-grip:active i { background: var(--text); }
+body:is([data-mode="p2p"], [data-mode="edit"]).p2p-folded.p2p-warnings #p2p-grip i { background: var(--amber); }
+body:is([data-mode="p2p"], [data-mode="edit"]).p2p-folded.p2p-warnings #p2p-grip:active i { background: var(--text); }
 /* Waypoints (UI.md): the start keeps loop's pink, vias are dark beads,
    the finish is chequered. Small, and they take no taps: a tap near one
-   lands on it (moving them is the Edit mode's job). */
+   lands on it. */
 .wp { border-radius: 50%; pointer-events: none; }
+/* Except in A to B, where every point can be dragged (UI.md "Moving a
+   point", 2026-11-26): a 44px target round it, no browser menu or selection on a
+   long press, and held it grows by about a third (its size: the map
+   positions markers with transform, which scale would multiply, sending it
+   off). Taps on it still go to the map (js/pointdrag.js). */
+.wp.wp-drag {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: width .12s ease-out, height .12s ease-out;
+}
+.wp.wp-drag::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; }
+.wp-via.wp-drag::after { inset: -18px; }
+.wp-start.wp-held { width: calc(24px * var(--mk, 1)); height: calc(24px * var(--mk, 1)); }
+.wp-via.wp-held { width: 17px; height: 17px; }
+.wp-fin.wp-held { width: calc(25px * var(--mk, 1)); height: calc(25px * var(--mk, 1)); }
+@media (hover: hover) { .wp.wp-drag { cursor: grab; } }
+body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
+@media (prefers-reduced-motion: reduce) { .wp.wp-drag { transition: none; } }
 .wp-start {
-  width: 18px; height: 18px; background: var(--pink); border: 3px solid #fff;
-  box-shadow: 0 0 0 3px rgba(255, 61, 139, .35), 0 0 14px rgba(255, 61, 139, .8);
+  --k: var(--mk, 1);
+  width: calc(18px * var(--k)); height: calc(18px * var(--k)); background: var(--pink); border: calc(3px * var(--k)) solid #fff;
+  box-shadow: 0 0 0 calc(3px * var(--k)) rgba(255, 61, 139, .35), 0 0 calc(14px * var(--k)) rgba(255, 61, 139, .8);
 }
 .wp-via { width: 13px; height: 13px; background: #0b1004; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+/* zoomed out past the whole route (js/p2p.js syncVias), the vias'
+   dots fade away; one being moved stays. A filter, as MapLibre sets each
+   marker's opacity inline; .wp.wp-via to outrank .wp.wp-drag's transition. */
+.wp.wp-via { transition: filter .15s, visibility .15s, width .12s ease-out, height .12s ease-out; }
+.wp-vias-off .wp-via:not(.wp-held) { filter: opacity(0); visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .wp.wp-via { transition: none; } }
 .wp-fin {
-  width: 19px; height: 19px; border: 2.5px solid #fff;
-  background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 7px 7px; box-shadow: 0 1px 6px rgba(0, 0, 0, .8);
+  --k: var(--mk, 1);
+  width: calc(19px * var(--k)); height: calc(19px * var(--k)); border: calc(2.5px * var(--k)) solid #fff;
+  background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 50% 50%; box-shadow: 0 1px calc(6px * var(--k)) rgba(0, 0, 0, .8);
 }
+/* Map menu (UI.md, 2026-11-26): a small card over the map where a leg or
+   a point was long-pressed (right-clicked on laptops); on a leg, the
+   profile's lime dot marks the spot. A map button's fill and shadow; rows are 48px, the icon dim.
+   It fades in (opacity only: the map positions markers with transform). */
+.map-menu {
+  display: flex; flex-direction: column; padding: 6px; border-radius: 18px; min-width: 196px;
+  background: var(--float); border: 1px solid var(--edge); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+  animation: map-menu-in .12s ease-out;
+}
+.map-menu button {
+  display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px 0 12px; border-radius: 12px;
+  font-size: 15px; font-weight: 600; color: var(--text); text-align: left; white-space: nowrap;
+  transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
+}
+.map-menu svg { width: 20px; height: 20px; flex: none; color: var(--dim); }
+@media (hover: hover) { .map-menu button:hover { background: var(--tone-2); } }
+.map-menu button:active { transform: scale(.97); background: var(--tone-press); }
+.map-menu button:focus-visible { outline: 3px solid var(--neon); outline-offset: -3px; }
+@keyframes map-menu-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .map-menu { animation: none; } .map-menu button { transition: none; } }
 /* The same finish on routes that end away from their start in the route
    viewer (favourites) and GPS art (2026-11-21). The viewer's goes with
    its routes, and out of sight in other modes, as loop's start does. */
-body:not(.show-results) .loop-finish, :is([data-mode="art"], [data-mode="p2p"]) .loop-finish { display: none !important; }
+body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p"], [data-mode="edit"])) .loop-finish { display: none !important; }
 /* It comes when the line has drawn in to it, fading in (opacity only: the
    map positions markers with transform). */
 .loop-finish, .art-finish { animation: finish-in .25s ease-out; }
 @keyframes finish-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .loop-finish, .art-finish { animation: none; } }
 @media (max-width: 899px) {
-  /* the panel is always open, so a shorter chart leaves more map */
+  /* a shorter chart leaves more map when the panel is opened */
   .p2p .profile-chart { height: 84px; }
   /* room for the grip: the panel, and everything floating above it, moves up */
-  body[data-mode="p2p"].p2p-has-leg .deck { padding-top: 28px; }
-  body[data-mode="p2p"].p2p-has-leg .locate-btn { bottom: calc(100% + 72px); }
-  body[data-mode="p2p"].p2p-has-leg :is(.p2p-history, .focus-btn) { bottom: calc(100% + 18px); }
-  body[data-mode="p2p"].p2p-has-leg .sat-btn { bottom: calc(100% + 126px); }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { padding-top: 28px; }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .locate-btn { bottom: calc(100% + 72px); }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg :is(.p2p-history, .focus-btn) { bottom: calc(100% + 18px); }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .sat-btn { bottom: calc(100% + 126px); }
   /* clear of Focus, at the panel's left end */
   .p2p-history { max-width: calc(100% - 54px); }
 }
@@ -1018,9 +1187,9 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], [data-mode="p2p"]) 
    createSmoother); the grip's room and the buttons over the map glide
    with it rather than jump. */
 @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-  body[data-mode="p2p"] .deck { transition: padding-top .28s cubic-bezier(.2, .8, .2, 1); }
-  body[data-mode="p2p"] .p2p-history { transition: bottom .28s cubic-bezier(.2, .8, .2, 1); }
-  body[data-mode="p2p"] .locate-btn {
+  body:is([data-mode="p2p"], [data-mode="edit"]) .deck { transition: padding-top .28s cubic-bezier(.2, .8, .2, 1); }
+  body:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history { transition: bottom .28s cubic-bezier(.2, .8, .2, 1); }
+  body:is([data-mode="p2p"], [data-mode="edit"]) .locate-btn {
     transition: bottom .28s cubic-bezier(.2, .8, .2, 1), transform .12s, background-color .15s, color .15s, box-shadow .15s, opacity .18s, visibility .18s;
   }
 }

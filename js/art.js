@@ -22,7 +22,7 @@
 
 import { API_BASE } from "./api.js";
 import { smoothLine, metresPerPixel, endsMeet } from "./geometry.js";
-import { setSourceVisible, finishMarker, frameOnMap } from "./map.js";
+import { setSourceVisible, finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { createSmoother, attachGrip } from "./panel.js";
 import { createIconPicker, createDrawPad, isTextIcon } from "./shapes.js";
@@ -109,9 +109,14 @@ export function createArtMode(map, mapReady, opts) {
   // ----- search -----
   async function find() {
     if (!state.shape) return toast("Pick an icon or draw a shape first");
-    const centre = map.getCenter();
+    // The middle of the map you can see (clear of the top bar and the
+    // panel), as the note says and Free placement does: on phones the map's
+    // own middle is under the panel, a kilometre or two away at the usual
+    // zooms (found testing, 2026-11-29).
+    const pad = opts.padding(), el = map.getContainer();
+    const centre = map.unproject([(pad.left + el.clientWidth - pad.right) / 2, (pad.top + el.clientHeight - pad.bottom) / 2]);
     // where the map was, for New search to go back to
-    const from = { center: centre, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+    const from = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
     body.classList.add("loading");
     $("art-find").setAttribute("disabled", "");
     try {
@@ -130,7 +135,10 @@ export function createArtMode(map, mapReady, opts) {
         return toast("Can't reach the server. Check your connection and try again.");
       }
       if (res.status === 422) return toast("No map data here yet. Only the UK for now.");
-      if (!res.ok) return toast(`Something went wrong (${res.status}). Try again?`);
+      if (!res.ok) {
+        console.warn(`art: ${res.status}`); // the code for us; people get words
+        return toast("Something went wrong on our side. Try again in a moment?");
+      }
       const { routes } = await res.json();
       const custom = state.where === "custom";
       if (!routes.length) {
@@ -180,6 +188,8 @@ export function createArtMode(map, mapReady, opts) {
   // redone when a zoom gesture ends.
   const viewing = () => body.classList.contains("art-results");
   const current = () => (viewing() ? state.routes[state.index] : null);
+  // its start and finish shrink zoomed out (js/map.js)
+  shrinkMarkers(map, () => !!(body.dataset.mode === "art" && current()));
   const camera = (r) => map.cameraForBounds(boundsOf(r.raw), { padding: opts.padding(), maxZoom: 16 });
   function lineAt(r, key) {
     r.fitKey ??= half(camera(r)?.zoom ?? 13);
@@ -255,6 +265,7 @@ export function createArtMode(map, mapReady, opts) {
     } else {
       start?.remove();
     }
+    syncMarkerSize();
   }
   function syncHeart() {
     const r = state.routes[state.index];
@@ -332,15 +343,12 @@ export function createArtMode(map, mapReady, opts) {
   $("art-download").addEventListener("click", () => {
     const r = state.routes[state.index];
     if (!r) return;
-    const name = `${state.shape?.name ?? "art"} ${km(r.distance)} km`;
     opts.exportRoute?.({
       kind: "art",
       shape: state.shape?.name,
       distance: r.distance,
       points: r.path,
       share: { ...r, kind: "art", shape: state.shape?.name }, // for Copy link
-      gpxName: name,
-      fileName: `${name.replaceAll(" ", "-")}.gpx`,
     });
   });
 
@@ -600,5 +608,10 @@ export function createArtMode(map, mapReady, opts) {
     ready.then(() => map.getSource("art").setData(EMPTY));
   }
 
-  return { enter, leave, canGoBack, goBack: backToResults, canFocus, focus };
+  // The route on screen, for Edit (with its shape's name, as a favourite keeps it); null while planning.
+  const currentRoute = () => {
+    const r = current();
+    return r && { ...r, kind: "art", shape: r.shape ?? state.shape?.name };
+  };
+  return { enter, leave, canGoBack, goBack: backToResults, canFocus, focus, currentRoute };
 }

@@ -146,10 +146,45 @@ export function placeMapTools() {
 // zoom or 15 if further out.
 export function frameOnMap(map, pts, padding, maxZoom = 16) {
   if (!pts.length) return;
-  const b = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+  const b = boundsOf(pts);
   const lone = b.getWest() === b.getEast() && b.getSouth() === b.getNorth();
   const camera = map.cameraForBounds(b, { padding, maxZoom: lone ? Math.max(map.getZoom(), 15) : maxZoom });
   if (camera) map.easeTo({ ...camera, duration: 700 });
+}
+// The bounds of pts ([lon, lat]), and the zoom at which bounds b just fits
+// the map clear of padding, as frameOnMap frames it, or null where it
+// can't (the padding fills the map). A to B's vias use it to hide when
+// zoomed out further (2026-11-29).
+export const boundsOf = (pts) => pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+export function fitZoom(map, b, padding, maxZoom = 16) {
+  return map.cameraForBounds(b, { padding, maxZoom })?.zoom ?? null;
+}
+
+// ----- start and finish zoomed out -----
+// Markers keep their size as the map zooms, so zoomed far out the start
+// and finish were all you could see (the user, 2026-11-29). Zoomed out
+// past FULL_TO, they shrink with the map, down to 40%: --mk on the map's
+// box, which their sizes in the CSS are multiplied by. By the zoom alone,
+// the same for every route (2026-11-30, the user: measured from where the
+// route just fits, a short A to B leg's start looked tiny at a usual zoom
+// and grew as legs were added). Zoom 12 shows about 15 km across a phone,
+// so every route's whole view but the longest keeps them full size. Each
+// mode with markers adds onScreen(), true while its route is on screen (a
+// start alone, before there's a route, keeps its size); modes call
+// syncMarkerSize when their route changes.
+const FULL_TO = 12, SHRINK_MIN = 0.4;
+const onScreens = [];
+let markerMap = null;
+export function shrinkMarkers(map, onScreen) {
+  if (!markerMap) map.on("zoom", syncMarkerSize);
+  markerMap = map;
+  onScreens.push(onScreen);
+}
+export function syncMarkerSize() {
+  if (!markerMap) return;
+  const on = onScreens.some((f) => f());
+  const k = on ? Math.min(1, Math.max(SHRINK_MIN, 2 ** (markerMap.getZoom() - FULL_TO))) : 1;
+  markerMap.getContainer().style.setProperty("--mk", k.toFixed(3));
 }
 
 // ----- my location -----

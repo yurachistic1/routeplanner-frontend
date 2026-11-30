@@ -23,8 +23,9 @@
 // themselves (gliding to it). There
 // are no back buttons between modes; the shelf is the way between them (the
 // user, 2026-11-11). Inside a mode, Back (and the phone's back button, see
-// below) undoes "new run" or "new search".
+// below) undoes New search (Loop or GPS art).
 
+import { syncMarkerSize } from "./map.js";
 import { $, toast } from "./ui.js";
 
 // One look for every mode, current and future (the user, 2026-11-13): each
@@ -65,12 +66,18 @@ let map = null;
 // there isn't. It's asked whenever the mode or <body>'s classes change
 // (syncFocus, below), so a mode keeps a class on <body> in step with it,
 // as each does already (has-start, p2p-has-point, art-results).
+// prepare(from) runs before the mode it's coming from leaves, while that
+// one's route is still on screen (Edit takes it then: leaving favourites
+// puts loop's routes back, and passes through Loop).
 export function registerMode(id, {
-  canEnter = () => true, enter = () => {}, leave = () => {}, reselect = () => {},
+  canEnter = () => true, enter = () => {}, leave = () => {}, reselect = () => {}, prepare = () => {},
   canGoBack = () => false, goBack = () => {}, canFocus = () => false, focus = () => {}, keepsView = true, restores = null,
 } = {}) {
-  handlers.set(id, { canEnter, enter, leave, reselect, canGoBack, goBack, canFocus, focus, keepsView, restores });
+  handlers.set(id, { canEnter, enter, leave, reselect, prepare, canGoBack, goBack, canFocus, focus, keepsView, restores });
 }
+
+// keepsView: true, false, or a function saying which for now (Edit's).
+const keeps = (h) => (typeof h.keepsView === "function" ? h.keepsView() : h.keepsView);
 
 export const currentMode = () => current;
 export const focusMode = () => current && handlers.get(current).focus();
@@ -86,7 +93,9 @@ export function setMode(id) {
   if (!handlers.has(id)) return toast(`${mode.label} is coming soon`);
   if (!handlers.get(id).canEnter()) return;
   const from = current && handlers.get(current);
-  if (from?.keepsView && map) views.set(current, { center: map.getCenter(), zoom: map.getZoom() });
+  const was = current; // where it came from (before leaving favourites passes through Loop)
+  handlers.get(id).prepare(was);
+  if (from && keeps(from) && map) views.set(current, { center: map.getCenter(), zoom: map.getZoom() });
   from?.leave();
   current = id;
   document.body.dataset.mode = id;
@@ -98,8 +107,9 @@ export function setMode(id) {
   // Back where this mode's map was, at once. A mode seen for the first time
   // starts where the map is.
   const view = views.get(id);
-  if (view && handlers.get(id).keepsView && from?.restores !== id) map.jumpTo(view);
-  handlers.get(id).enter();
+  if (view && keeps(handlers.get(id)) && from?.restores !== id) map.jumpTo(view);
+  handlers.get(id).enter(was);
+  syncMarkerSize(); // the start and finish sized for this mode's route (js/map.js)
 }
 
 // ----- the phone's back button -----
