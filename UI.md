@@ -131,7 +131,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Route distance, Start within `.slider` | GPS art's Custom sheet | Sliders; Use these is the primary |
 | Selection box `.place` | GPS art free placement, on the map | Like a picture in a slide deck: the shape in lime inside a dashed white frame; drag the box to move, a white square on any corner to resize (ratio kept), the lime round handle on a stem above to turn (settles on 0/90/180/270), pinch to resize on touch screens. Corners and handle have 44px targets. Keyboard: arrows move, + and − resize, [ and ] turn |
 | Grip `#art-grip` | GPS art panel, phones | Grip |
-| Modes `#modebar` | bottom shelf | Tabs. Edit works since 2026-11-26. Five fit a 320px phone (columns `minmax(0, 1fr)`; "Favourites" is the widest label, 60px) |
+| Modes `#modebar` | bottom shelf | Tabs. Edit works since 2026-11-26. Five fit a 320px phone (columns `minmax(0, 1fr)`; "Favourites" is the widest label, 60px). Each mode comes back as it was left, the map too, but only while it has something on the map (a start, a point, a route, GPS art's own shape placed); an empty one leaves the map where it is (2026-11-30, the user: found yourself in A to B, Loop jumped back to Regent's Park) |
 | Close `#account-close`, `.sheet-close` | drawer, dialogs | Icon buttons |
 | Continue with Google, Finish signing in | drawer | Primary |
 | Email me a sign-in link, Sign out, Keep my account | drawer | Secondary |

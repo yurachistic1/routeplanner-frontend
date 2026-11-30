@@ -2325,8 +2325,9 @@ export function createP2PMode(map, mapReady, opts) {
   renderChoices();
   render();
 
-  // Edit empty (its choice showing) leaves the map where it is, rather than
-  // going back to where it was last (the user, 2026-11-29: it jumped away
-  // from the route you'd come to edit).
-  return { enter, leave, prepare, canFocus, focus, keepsView: EDIT ? () => state.points.length > 0 : true };
+  // Empty, coming back leaves the map where it is, rather than going back
+  // to where it was last: Edit's choice showing (the user, 2026-11-29: it
+  // jumped away from the route you'd come to edit), and A to B with no
+  // points, like Loop (2026-11-30).
+  return { enter, leave, prepare, canFocus, focus, keepsView: () => state.points.length > 0 };
 }

@@ -919,10 +919,14 @@ export function createLoopMode(map, mapReady, opts) {
   // borrow this mode's route viewer for now (see main.js).
   const enter = () => {};
   const leave = () => {};
+  // Its view kept only while it has a start or routes: empty, coming back
+  // leaves the map where it is (2026-11-30, the user: after finding
+  // yourself in A to B, Loop jumped back to Regent's Park).
+  const keepsView = canFocus;
 
   // The route on screen (found routes, or favourites), for Edit; null while planning.
   const currentRoute = () => (viewingRoutes() ? state.routes[state.index] ?? null : null);
   // its number as the list shows it ("03"; a favourite's counts up from the oldest)
   const currentNumber = () => number(state.index);
-  return { map, state, show, showRoutes, updateRoutes, exitFavourites, favouriteMoved, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, currentRoute, currentNumber };
+  return { map, state, show, showRoutes, updateRoutes, exitFavourites, favouriteMoved, toggleList, toast, setStart, enter, leave, canGoBack, goBack: backToRoutes, canFocus, focus, keepsView, currentRoute, currentNumber };
 }
