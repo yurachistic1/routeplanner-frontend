@@ -53,7 +53,7 @@ export function createShare({ account }) {
   // the server gives the same person the same link for the same route.
   const making = new Map();
 
-  // Keeps route ({ raw, distance, kind?, shape?, info?, climb?, elevation?,
+  // Keeps route ({ raw, distance, kind?, shape?, surface?, climb?, elevation?,
   // elevationStep? }, as favourites have them) and returns its link.
   // place: the start's area name, for the preview.
   async function make(route, place = "") {

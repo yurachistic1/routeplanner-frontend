@@ -8,19 +8,21 @@
 //   #distance (number input), .chip[data-km], #dec, #inc, #generate,
 //   #route-list, #list-toggle, #prev, #next, #download, #edit, #back,
 //   #route-title, #route-distance, #route-count, #list-title, #back-label,
-//   #info-tab, #info-list, #info-legend, #profile (see js/profile.js),
-//   #list-sort, #list-sort-note
+//   #info-tab, #profile (see js/profile.js), #surface, #surface-help (see
+//   js/surface.js), #list-sort, #list-sort-note, #list-menu, #list-sorts,
+//   #list-dirs, #list-dir-any
 // The route layers draw from the "route" source, whose lines have a "part"
-// property: "all" (the whole route), "plain" and "country".
+// property: "all" (the whole route), "plain" and "soft" (soft ground).
 // And these body classes, which the CSS reacts to:
 //   has-start, loading, has-results, show-results, list-open, in-favourites,
-//   has-info (the route has info to show), has-warnings, info-open
+//   has-info (the route has info to show), info-open
 
 import { API_BASE } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
+import { attachSurfaceHelp, fromApi, isSoft, renderSurface, reversed, runsOf, softMetres, surfaceAlong } from "./surface.js";
 import { $, toast } from "./ui.js";
 
 const API_URL = `${API_BASE}/routes`;
@@ -34,34 +36,20 @@ class UserError extends Error {}
 
 // ---------- marked stretches ----------
 
-// Route info warns about uncertain paths (the backend's countryside paths:
-// untagged surface, outside towns and parks) from COUNTRY_WARN_M metres in
-// all: even 100 m of path can be through brambles (the user, 2026-11-08).
-// The map marks the same stretches, dashed. Roads without a sidewalk were
-// warned about and marked in red too, until the user found the sidewalk data
-// too patchy to trust (2026-11-09).
-const COUNTRY_WARN_M = 100;
-const MARK_NAMES = { country: "Uncertain path" };
-
-// [kind, [[from, to], ...]] for each kind to mark. from and to index the
-// route's points.
-function marks(info) {
-  const out = [];
-  if (info?.countryPaths >= COUNTRY_WARN_M && info.countryPathSpans?.length) out.push(["country", info.countryPathSpans]);
-  return out;
-}
+// Soft ground (js/surface.js: soft, or probably soft) is dashed on the map,
+// as uncertain paths were from 2026-11-08 until surfaces replaced them on
+// 2026-11-30. [[from, to], ...], indices of the route's points.
+const softSpans = (s) => (s?.spans ?? []).filter(([, , g]) => isSoft(g)).map(([a, b]) => [a, b]);
 
 // The route smoothed for the map (mpp metres per pixel), as one line plus the
-// parts to draw: "plain" and "country". Where a stretch starts or
+// parts to draw: "plain" and "soft". Where a stretch starts or
 // ends is kept through simplifying, so the parts follow the line exactly and
 // meet end to end.
 function shapeRoute(r, mpp) {
   const raw = r.raw;
   const kind = new Array(Math.max(raw.length - 1, 0)).fill("plain"); // per raw segment
-  for (const [k, spans] of marks(r.info)) {
-    for (const [a, b] of spans) {
-      for (let i = Math.max(0, a); i < Math.min(b, kind.length); i++) if (kind[i] === "plain") kind[i] = k;
-    }
+  for (const [a, b] of softSpans(r.surface)) {
+    for (let i = Math.max(0, a); i < Math.min(b, kind.length); i++) kind[i] = "soft";
   }
   const fixed = [];
   for (let i = 1; i < kind.length; i++) if (kind[i] !== kind[i - 1]) fixed.push(i);
@@ -134,7 +122,10 @@ export function createLoopMode(map, mapReady, opts) {
   // renumbering the rest (the user, 2026-11-16; names will come later).
   const number = (i) => o.formatIndex(state.favourites ? state.routes.length - 1 - i : i);
 
-  const state = { start: null, routes: [], index: 0, target: 0, sort: 0, shared: null }; // shared: a shared link's route's name (showRoutes); sort: 0 the router's order, 1 lowest climb first, -1 highest
+  // shared: a shared link's route's name (showRoutes); sort: "none" (the
+  // router's order), "climb" or "soft" (least first), "-climb" or "-soft"
+  // (most first); dirs: the directions picked (empty: any), see Sort and filter
+  const state = { start: null, routes: [], index: 0, target: 0, sort: "none", dirs: new Set(), shared: null };
   let marker = null;
   let anim = 0;
 
@@ -242,7 +233,7 @@ export function createLoopMode(map, mapReady, opts) {
         routes.map((r) => ({
           kind: "loop", // saved with a favourite, so it's known later
           distance: r.distance, raw: r.path.map(([lat, lon]) => [lon, lat]),
-          info: { countryPaths: r.countryPaths || 0, countryPathSpans: r.countryPathSpans ?? [] },
+          surface: fromApi(r.surface), // what the ground is like (js/surface.js)
           // heights (see js/profile.js); missing where the map has none
           ...(r.elevation && { climb: r.climb, elevation: r.elevation, elevationStep: r.elevationStep }),
         })),
@@ -267,10 +258,10 @@ export function createLoopMode(map, mapReady, opts) {
   // (one), named so in the top bar ("Loop from Regent's Park"), with no
   // previous, next or route list (2026-11-30, the user: it looked like a
   // results page of one, "Route 01 / 1").
-  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0, camera = null, shared = null }) {
+  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = "none", dirs = new Set(), camera = null, shared = null }) {
     if (favourites && !state.favourites) {
       state.before = {
-        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort, shared: state.shared,
+        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort, dirs: state.dirs, shared: state.shared,
         start: state.start, camera: { center: map.getCenter(), zoom: map.getZoom() },
         viewing: viewingRoutes(), listOpen: body.classList.contains("list-open"),
       };
@@ -295,7 +286,11 @@ export function createLoopMode(map, mapReady, opts) {
     state.routeStart = state.start;
     state.routes = routes.map((r, i) => ({ ...r, i }));
     state.index = index;
-    state.sort = favourites ? 0 : sort; // fresh results come in the router's order
+    // fresh results come in the router's order, any direction (a new
+    // start's loops head other ways; the user, 2026-11-30)
+    state.sort = favourites ? "none" : sort;
+    state.dirs = favourites ? new Set() : dirs;
+    showMenu(false);
     renderList();
     body.classList.add("has-results", "show-results");
     if (favourites && (left?.listOpen ?? true) && matchMedia("(max-width: 899px)").matches) body.classList.add("list-open");
@@ -325,7 +320,7 @@ export function createLoopMode(map, mapReady, opts) {
       // the routes as you were looking at them, the map where you left it
       // (it re-framed the route until 2026-11-29: even after a small pan, it
       // came back elsewhere, unlike planning, which came back exactly)
-      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0, camera: b.camera, shared: b.shared });
+      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? "none", dirs: b.dirs ?? new Set(), camera: b.camera, shared: b.shared });
       o.onExitFavourites?.();
       if (b.viewing) {
         if (b.listOpen) body.classList.add("list-open");
@@ -433,6 +428,8 @@ export function createLoopMode(map, mapReady, opts) {
   const icon = (path) => `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const HEART = (i, on) => `<button class="ri-action ri-heart${on ? " on" : ""}" data-i="${i}" aria-label="Favourite this route" aria-pressed="${on}">${icon("M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z")}</button>`;
   const km = (m) => (m / 1000).toFixed(2);
+  // An arrow pointing the way a loop heads from its start (dirOf).
+  const DIR_ICON = (deg) => `<svg viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(${deg}deg)" aria-hidden="true"><path d="M12 2 19.5 21 12 16.5 4.5 21Z"/></svg>`;
   // A hill, for the climb on each row.
   const CLIMB_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 19 6.5-11 4 6.5 2.5-3.5 5 8z"/></svg>`;
   function renderList() {
@@ -445,12 +442,16 @@ export function createLoopMode(map, mapReady, opts) {
     // (account.js); keep the ones already shown, so redrawing the list (a
     // favourite removed) doesn't blank them.
     const places = new Map([...ul.querySelectorAll(".ri-place")].map((p) => [p.dataset.key, p.textContent]));
+    // Each also says which way it heads (found routes: Direction filters
+    // by it) and, with its climb, how much soft ground it has (2026-11-30).
     ul.innerHTML = order().map((i) => state.routes[i]).map((r) => {
+      const dir = !state.favourites && dirOf(r);
+      const soft = r.surface ? softMetres(r.surface) : null;
       return `<li class="route-cell" data-id="${r.id ?? r.i}"><button class="route-item" data-i="${r.i}">
         ${thumbnail(r.raw, 48)}
         <span class="ri-dist">${km(r.distance)}<small> km</small></span>
-        <span class="ri-meta"><span class="ri-num">${number(r.i)}</span>${r.info && warnings(r.info).length ? `<i class="ri-dot" role="img" aria-label="has warnings"></i>` : ""}${r.place ? `<span class="ri-place" data-key="${r.place}"></span>` : ""}</span>
-        ${r.climb == null ? "" : `<span class="ri-climb" aria-label="${Math.round(r.climb)} metres of climb">${CLIMB_ICON}${Math.round(r.climb)}<small> m</small></span>`}
+        <span class="ri-meta"><span class="ri-num">${number(r.i)}</span>${dir ? `<span class="ri-dir" aria-label="heads ${DIR_NAMES[dir.name]}">${DIR_ICON(dir.bearing)}${dir.name}</span>` : ""}${r.place ? `<span class="ri-place" data-key="${r.place}"></span>` : ""}</span>
+        <span class="ri-stats">${r.climb == null ? "" : `<span class="ri-climb" aria-label="${Math.round(r.climb)} metres of climb">${CLIMB_ICON}${Math.round(r.climb)}<small> m</small></span>`}${soft == null ? "" : `<span class="ri-soft" aria-label="${(soft / 1000).toFixed(1)} km of soft ground"><i aria-hidden="true"></i>${(soft / 1000).toFixed(1)}<small> km</small></span>`}</span>
       </button>${o.onRouteAction ? HEART(r.i, !!o.isFavourite?.(r)) : ""}</li>`;
     }).join("");
     for (const p of ul.querySelectorAll(".ri-place")) p.textContent = p.title = places.get(p.dataset.key) ?? "";
@@ -480,66 +481,132 @@ export function createLoopMode(map, mapReady, opts) {
     $("back")?.setAttribute("aria-label", `Back to ${name}`);
   }
 
-  // ----- sorting by climb -----
-  // The button in the list's heading (2026-11-18, the user): the router's
-  // order, then lowest climb first, then highest first, then back. The list
-  // and previous/next follow it; each route keeps its number. Results only:
-  // favourites come newest first.
-  const SORTS = {
-    0: { label: "Sort by climb", note: "" },
-    1: { label: "Sorted by climb, lowest first. Sort highest first", note: "Lowest first" },
-    [-1]: { label: "Sorted by climb, highest first. Back to the usual order", note: "Highest first" },
-  };
-  const BARS = {
-    0: ["M17.5 6h4", "M17.5 11.5h4", "M17.5 17h4"],
-    1: ["M19.5 6h2", "M18 11.5h3.5", "M16 17h5.5"],
-    [-1]: ["M16 6h5.5", "M18 11.5h3.5", "M19.5 17h2"],
-  };
-  // The routes' indices in the order shown.
+  // ----- sort and filter -----
+  // The button in the list's heading opens a menu (UI.md "Sort and filter
+  // menu", 2026-11-30, the user; until then it cycled through the climb
+  // sorts): Sort, by climb or soft ground, least or most first; and
+  // Direction, which way the loops head from the start, any number
+  // picked. The list and previous/next follow it; each route keeps its
+  // number. Results only: favourites come newest first, all of them.
+  const SORT_KEY = { climb: (r) => r.climb, soft: (r) => (r.surface ? softMetres(r.surface) : null) };
+  const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  const DIR_NAMES = { N: "north", NE: "north-east", E: "east", SE: "south-east", S: "south", SW: "south-west", W: "west", NW: "north-west" };
+  // A loop's direction: where the middle of its shape lies from its start
+  // (the user's definition), to the nearest of the 8: the average of
+  // points every 25 m along it, so a stretch drawn with many points
+  // doesn't pull it. { name, bearing (degrees, clockwise from north) }
+  function dirOf(r) {
+    if (r._dir?.raw === r.raw) return r._dir;
+    const pts = r.raw, k = mLon(pts[0][1]);
+    let sx = 0, sy = 0, n = 0, along = 0, next = 0; // metres to the segment's start, and to the next sample
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      const d = Math.hypot((x1 - x0) * k, (y1 - y0) * M_LAT);
+      for (; d > 0 && next <= along + d; next += 25) {
+        const f = (next - along) / d;
+        sx += x0 + f * (x1 - x0); sy += y0 + f * (y1 - y0); n++;
+      }
+      along += d;
+    }
+    if (!n) return null;
+    const dx = (sx / n - pts[0][0]) * k, dy = (sy / n - pts[0][1]) * M_LAT;
+    const bearing = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+    r._dir = { raw: r.raw, bearing, name: DIRS[Math.round(bearing / 45) % 8] };
+    return r._dir;
+  }
+  const filtering = () => !state.favourites && state.dirs.size > 0;
+  // The routes' indices in the order shown: those heading the ways picked.
   function order() {
-    const idx = state.routes.map((_, i) => i);
-    if (!state.sort || state.favourites) return idx;
-    const climb = (i) => state.routes[i].climb;
+    let idx = state.routes.map((_, i) => i);
+    if (state.favourites) return idx;
+    if (filtering()) idx = idx.filter((i) => state.dirs.has(dirOf(state.routes[i])?.name));
+    if (state.sort === "none") return idx;
+    const most = state.sort.startsWith("-"), key = SORT_KEY[state.sort.replace("-", "")];
     return idx.sort((a, b) => {
-      const ca = climb(a), cb = climb(b);
-      if (ca == null || cb == null) return (ca == null) - (cb == null) || a - b; // none last
-      return state.sort * (ca - cb) || a - b;
+      const ka = key(state.routes[a]), kb = key(state.routes[b]);
+      if (ka == null || kb == null) return (ka == null) - (kb == null) || a - b; // none last
+      return (most ? kb - ka : ka - kb) || a - b;
     });
   }
   function renderSort() {
     const btn = $("list-sort");
     if (!btn) return;
-    const can = !state.favourites && state.routes.some((r) => r.climb != null);
-    // and one route has nothing to sort: shown but disabled, like previous
-    // and next, in the usual order
-    const one = state.routes.length < 2;
+    const can = !state.favourites && state.routes.length > 0;
+    const one = state.routes.length < 2; // nothing to sort: shown but disabled, like previous and next
     btn.hidden = !can;
     btn.disabled = one;
-    if (!can || one) state.sort = 0;
-    btn.dataset.sort = state.sort === 1 ? "asc" : state.sort === -1 ? "desc" : "none";
-    // the bars beside the hill: equal unsorted, growing for lowest first,
-    // shrinking for highest first (set here, as Safari can't style a path)
-    const bars = BARS[state.sort];
-    btn.querySelectorAll(".sort-bar").forEach((p, k) => p.setAttribute("d", bars[k]));
-    btn.setAttribute("aria-pressed", String(!!state.sort));
-    btn.setAttribute("aria-label", SORTS[state.sort].label);
-    btn.title = SORTS[state.sort].label;
-    if ($("list-sort-note")) $("list-sort-note").textContent = can && !one ? SORTS[state.sort].note : "";
+    if (!can || one) { state.sort = "none"; state.dirs = new Set(); showMenu(false); }
+    btn.setAttribute("aria-pressed", String(state.sort !== "none" || filtering()));
+    const shown = order().length;
+    if ($("list-sort-note")) $("list-sort-note").textContent = can && filtering() ? `${shown} of ${state.routes.length}` : "";
+    // the menu: the sort chosen (by soft ground only where routes know it), and each direction with its count
+    for (const c of document.querySelectorAll("#list-sorts .chip")) {
+      const on = c.dataset.sort === state.sort;
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-checked", on);
+      c.hidden = c.dataset.sort.endsWith("soft") && !state.routes.some((r) => r.surface);
+      c.disabled = c.dataset.sort.endsWith("climb") && !state.routes.some((r) => r.climb != null);
+    }
+    const counts = Object.fromEntries(DIRS.map((d) => [d, 0]));
+    for (const r of state.routes) { const d = dirOf(r)?.name; if (d) counts[d]++; }
+    const cell = (d) => {
+      const on = state.dirs.has(d), n = counts[d];
+      return `<button type="button" data-dir="${d}" aria-pressed="${on}" ${n ? "" : "disabled"} aria-label="${DIR_NAMES[d]}, ${n} ${n === 1 ? "loop" : "loops"}">${d}<small>${n}</small></button>`;
+    };
+    const dirs = $("list-dirs");
+    if (dirs) dirs.innerHTML = `${cell("NW")}${cell("N")}${cell("NE")}${cell("W")}<span class="compass-start" aria-hidden="true"><i></i></span>${cell("E")}${cell("SW")}${cell("S")}${cell("SE")}`;
+    if ($("list-dir-any")) $("list-dir-any").hidden = !state.dirs.size;
   }
-  // Each tap selects the list's new first route (the flattest, the
-  // hilliest, or the router's first), 2026-11-18, the user.
-  $("list-sort")?.addEventListener("click", () => {
-    state.sort = state.sort === 0 ? 1 : state.sort === 1 ? -1 : 0;
+  // The list's new first route is shown, as the list changes under it.
+  function resorted() {
     renderList();
     $("route-list")?.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
-    show(order()[0], false);
+    const first = order()[0];
+    if (first != null && first !== state.index) show(first, false);
+  }
+  function showMenu(on) {
+    const menu = $("list-menu"), btn = $("list-sort");
+    if (!menu || !btn) return;
+    if (on) {
+      const list = menu.parentElement.getBoundingClientRect(), b = btn.getBoundingClientRect();
+      menu.style.top = `${b.bottom - list.top + 6}px`;
+    }
+    menu.hidden = !on;
+    btn.setAttribute("aria-expanded", on);
+  }
+  $("list-sort")?.addEventListener("click", () => showMenu($("list-menu").hidden));
+  $("list-sorts")?.addEventListener("click", (e) => {
+    const c = e.target.closest(".chip");
+    if (!c || c.dataset.sort === state.sort) return;
+    state.sort = c.dataset.sort;
+    resorted();
   });
+  $("list-dirs")?.addEventListener("click", (e) => {
+    const c = e.target.closest("button[data-dir]");
+    if (!c || c.disabled) return;
+    const d = c.dataset.dir, focused = document.activeElement === c;
+    if (state.dirs.has(d)) state.dirs.delete(d);
+    else state.dirs.add(d);
+    resorted();
+    // drawn again, so the keyboard's place is put back
+    if (focused) $("list-dirs").querySelector(`[data-dir="${d}"]`)?.focus();
+  });
+  $("list-dir-any")?.addEventListener("click", () => {
+    state.dirs = new Set();
+    resorted();
+    $("list-sort")?.focus();
+  });
+  // a tap anywhere else closes it
+  document.addEventListener("pointerdown", (e) => {
+    const menu = $("list-menu");
+    if (menu && !menu.hidden && !menu.contains(e.target) && !$("list-sort").contains(e.target)) showMenu(false);
+  }, true);
   // The next or previous route in the list's order.
   function step(by) {
     const o = order();
-    if (o.length < 2) return; // the arrow keys too
-    const at = o.indexOf(state.index);
-    show(o[(at + by + o.length) % o.length]);
+    if (o.length < 2 && o[0] === state.index) return; // the arrow keys too
+    const at = o.indexOf(state.index); // -1: the route on screen is filtered out
+    show(o[at < 0 ? (by > 0 ? 0 : o.length - 1) : (at + by + o.length) % o.length]);
   }
 
   $("list-toggle")?.addEventListener("click", () => body.classList.toggle("list-open"));
@@ -551,36 +618,40 @@ export function createLoopMode(map, mapReady, opts) {
 
   // ----- route info -----
   // A drawer above the route controls, opened from the tab on the panel's
-  // top edge: what to know about the route before running it. Warnings are
-  // honest about what the map data can't promise. Only warnings show:
-  // nothing to flag, or no path details saved (GPS art favourites, loops
-  // saved before 2026-11-08), says nothing (the user, 2026-11-29; there
-  // were "Nothing to flag" and "No path details" lines). The tab shows
-  // whenever there's something in it, heights or a warning.
-  const kmText = (m) => `${(m / 1000).toFixed(1)} km`;
-  function warnings(info) {
-    const out = [];
-    if (info.countryPaths >= COUNTRY_WARN_M) {
-      out.push({ title: `${kmText(info.countryPaths)} on uncertain paths`, text: "We don't know their surface or whether they're looked after, so they may not be good for running in all conditions." });
-    }
-    return out;
-  }
+  // top edge: the climb's chart and what the ground is like (surface,
+  // since 2026-11-30: it replaced the warning about uncertain paths and
+  // its amber dot). A route kept before surfaces were (a favourite, a
+  // shared link, GPS art) has its surface looked up when it's shown. The
+  // tab shows whenever there's something in it.
   function renderInfo(r) {
-    const list = $("info-list");
-    const w = r.info ? warnings(r.info) : [];
-    body.classList.toggle("has-info", hasProfile(r) || w.length > 0);
+    if (r.surface === undefined && !r.surfaceAsking) askSurface(r);
+    const s = r.surface ?? null;
+    body.classList.toggle("has-info", hasProfile(r) || !!s || !!r.surfaceAsking);
     profileRoute = r;
     if ($("loop-reverse")) $("loop-reverse").hidden = !canReverse();
     drawProfile();
-    body.classList.toggle("has-warnings", w.length > 0);
-    if (!list) return;
-    list.innerHTML = w.map((x) => `<li class="warn"><span class="info-mark" aria-hidden="true">!</span><div><b>${x.title}</b><span>${x.text}</span></div></li>`).join("");
-    // A key to how the map marks them.
-    const legend = $("info-legend");
-    if (legend) {
-      legend.innerHTML = marks(r.info)
-        .map(([kind]) => `<span class="key key-${kind}"><i aria-hidden="true"></i>${MARK_NAMES[kind]}</span>`).join("");
-    }
+    // without heights there's no chart to draw the bar along: the surface has one of its own
+    renderSurface($("surface"), s, { bar: s && !hasProfile(r) ? runsOf(r.raw, s.spans, r.distance) : null, pending: !s && !!r.surfaceAsking });
+  }
+  attachSurfaceHelp($("surface")?.querySelector(".help-btn"), $("surface-help"));
+  // A kept route without a surface: asked for once (js/surface.js keeps the
+  // answer while the page is open). r.surface null: none known there.
+  function askSurface(r) {
+    r.surfaceAsking = true;
+    surfaceAlong(r.raw).then((got) => {
+      r.surface = got;
+      r.surfaceAsking = false;
+      // still on screen: shown, with its soft ground dashed
+      const now = state.routes[state.index];
+      if (now?.raw === r.raw) {
+        now.surface = got;
+        delete now.cache;
+        if (viewingRoutes()) renderInfo(now);
+        if (viewingRoutes() && !drawing) { shownKey = zoomKey(); drawRoute(shapeAt(now, shownKey)); }
+      }
+      for (const x of state.routes) if (x.raw === r.raw) x.surface = got;
+      renderList();
+    });
   }
   // The elevation profile: drawn to the drawer's width, so again when that
   // changes (it's 0 while the drawer is shut); dragging along it puts a dot
@@ -791,9 +862,7 @@ export function createLoopMode(map, mapReady, opts) {
     const last = r.raw.length - 1;
     r.raw = [...r.raw].reverse();
     if (r.elevation) r.elevation = [...r.elevation].reverse();
-    if (r.info?.countryPathSpans) {
-      r.info = { ...r.info, countryPathSpans: r.info.countryPathSpans.map(([a, b]) => [last - b, last - a]).reverse() };
-    }
+    if (r.surface) r.surface = reversed(r.surface, last);
     if (r.descent != null) [r.climb, r.descent] = [r.descent, r.climb];
     // what was made from the line: its smoothed shapes, its chart, and its
     // line and id (account.js), as the other way round it's another favourite
@@ -813,7 +882,8 @@ export function createLoopMode(map, mapReady, opts) {
   addEventListener("keydown", (e) => {
     if (!mine() || !state.routes.length || document.querySelector("dialog[open]")) return;
     if (e.key === "Escape") {
-      if (body.classList.contains("list-open")) body.classList.remove("list-open");
+      if (!$("list-menu")?.hidden) { showMenu(false); $("list-sort")?.focus(); }
+      else if (body.classList.contains("list-open")) body.classList.remove("list-open");
       else if (!viewingRoutes()) goBack();
       else exitFavourites();
       return;

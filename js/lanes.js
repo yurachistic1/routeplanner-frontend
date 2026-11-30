@@ -25,6 +25,7 @@
 // and lanes as wide as a street or more met it in knots at every bend.
 
 import { CORNER_PX, M_LAT, mLon, metresPerPixel, roundCorners, simplify } from "./geometry.js";
+import { isSoft } from "./surface.js";
 
 // The route's widths at zoom 11 and 16, px: the same as the loop's route
 // layers in main.js (W(2.2, 4.5) for the line, W(6, 13) for its halo).
@@ -53,28 +54,30 @@ export const samePoint = (a, b) => key(a) === key(b);
 // legs are never changed, only replaced, and most stay the same from one
 // change of the route to the next (2026-11-30: a 1,000 km GPX file spent
 // 80 ms on this at every change).
-const segCache = new WeakMap(); // leg.points -> { country, keys, segs }
+const segCache = new WeakMap(); // leg.points -> { surface, keys, segs }
 function segsOf(leg) {
   const hit = segCache.get(leg.points);
-  if (hit && hit.country === leg.country) return hit;
-  const pts = leg.points, keys = pts.map(key), spans = leg.country ?? [], segs = [];
+  if (hit && hit.surface === leg.surface) return hit;
+  const pts = leg.points, keys = pts.map(key), segs = [];
+  const soft = new Uint8Array(Math.max(pts.length - 1, 0)); // per segment: soft ground
+  for (const [s, e, g] of leg.surface ?? []) if (isSoft(g)) soft.fill(1, Math.max(0, s), Math.min(e, soft.length));
   for (let i = 0; i < pts.length - 1; i++) {
     const a = keys[i], b = keys[i + 1];
     if (a === b) { segs.push(null); continue; } // no length: drawn as nothing
-    const country = spans.some(([s, e]) => i >= s && i < e);
-    segs.push({ a, b, edge: a < b ? `${a}|${b}` : `${b}|${a}`, kind: country ? "country" : "plain" });
+    segs.push({ a, b, edge: a < b ? `${a}|${b}` : `${b}|${a}`, kind: soft[i] ? "soft" : "plain" });
   }
-  const got = { country: leg.country, keys, segs };
+  const got = { surface: leg.surface, keys, segs };
   segCache.set(leg.points, got);
   return got;
 }
 
-// legs: [{ points: [[lon, lat], ...], country: [[i, j], ...] }], in order;
-// country spans index the leg's points (uncertain paths, dashed).
+// legs: [{ points: [[lon, lat], ...], surface: [[i, j, ground], ...] }], in
+// order; surface spans index the leg's points (js/surface.js), soft ground
+// dashed.
 // Returns [{ coords, n, lane, forward, kind, leg }] in route order: n
 // passes over this piece, this pass is lane `lane` (0 the leftmost,
 // looking the way the first pass ran), forward if it runs that way too,
-// kind "plain" or "country", leg the index of the leg it's part of.
+// kind "plain" or "soft", leg the index of the leg it's part of.
 export function routePieces(legs) {
   // Every run along an edge, in order, and how many there are of each.
   const runs = legs.map((leg) => segsOf(leg).segs.map((sg) => sg && { ...sg }));

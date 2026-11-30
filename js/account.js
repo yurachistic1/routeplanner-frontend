@@ -12,6 +12,7 @@ import { encodeLine, decodeLine, lineId } from "./polyline.js";
 import { endsMeet } from "./geometry.js";
 import { createGarmin } from "./garmin.js";
 import { swipeAway } from "./ui.js";
+import { pack as packSurface, unpack as unpackSurface } from "./surface.js";
 import { SDK, CONFIG } from "./firebase.js";
 import { listShares, deleteAllShares } from "./share.js";
 const UNDO_MS = 5000;
@@ -116,26 +117,17 @@ async function placeOf(point) {
 }
 
 // ----- routes as they're kept -----
-// A favourite keeps its route info (see renderInfo in loop.js) as "info".
-// Firestore can't store lists of lists, so the [from, to] stretches are
-// stored flat: [from, to, from, to, ...]. Favourites saved before
-// 2026-11-08 have no info. Ones saved on 8-9 Nov also hold noPavement,
-// noPavementSpans and back, which are ignored now that the app doesn't
-// warn about roads without a sidewalk or out and backs. Shared links
-// (js/share.js) keep a route the same way.
-const flat = (spans) => (spans ?? []).flat();
-function pairs(list) {
-  const out = [];
-  for (let i = 0; i + 1 < (list?.length ?? 0); i += 2) out.push([list[i], list[i + 1]]);
-  return out;
-}
+// A favourite keeps what the ground is like along it (js/surface.js) as
+// "surface", since 2026-11-30, its spans flat as Firestore can't store
+// lists of lists. Before, from 2026-11-08, it kept "info": the uncertain
+// paths' stretches, which nothing reads now (a favourite without a surface
+// has it looked up when shown, and loses info when it's next changed).
+// Shared links (js/share.js) keep a route the same way.
 // The climb and height profile (js/profile.js), kept since 2026-11-18;
 // favourites saved before, and GPS art, have none.
 const heightsOf = (r) => Array.isArray(r.elevation) && r.elevation.length > 1 && r.elevationStep > 0
   ? { climb: Math.max(0, Math.round(r.climb ?? 0)), elevation: [...r.elevation], elevationStep: r.elevationStep }
   : {};
-const packInfo = (i) => ({ countryPaths: i.countryPaths, countryPathSpans: flat(i.countryPathSpans) });
-const unpackInfo = (s) => s && { countryPaths: s.countryPaths ?? 0, countryPathSpans: pairs(s.countryPathSpans) };
 
 // Waypoints (2026-11-26), from A to B and Edit: wp, where each is along
 // the line (indices of its points, the encoding keeping every point), and
@@ -145,7 +137,7 @@ const waypointsOf = (r) => Array.isArray(r.wp) && Array.isArray(r.legs) && r.leg
 
 // What a favourite holds of route r (firestore.rules says what it may).
 const favouriteData = (r) => ({
-  line: r.line, distance: r.distance, ...(r.info && { info: packInfo(r.info) }), ...(r.shape && { shape: r.shape.slice(0, 60) }),
+  line: r.line, distance: r.distance, ...(r.surface && { surface: packSurface(r.surface) }), ...(r.shape && { shape: r.shape.slice(0, 60) }),
   ...(r.kind && { kind: r.kind }), ...heightsOf(r), ...waypointsOf(r),
 });
 
@@ -165,7 +157,9 @@ export function viewerRoute(f, id = lineId(f.line)) {
   const open = !endsMeet(raw);
   const chartEnd = heights.elevation ? heights.elevationStep * (heights.elevation.length - 1) : f.distance;
   return {
-    id, line: f.line, distance: f.distance, raw, start: raw[0], place: placeKey(raw[0]), info: unpackInfo(f.info),
+    id, line: f.line, distance: f.distance, raw, start: raw[0], place: placeKey(raw[0]),
+    // left out where it wasn't kept, so it's looked up (loop.js renderInfo)
+    ...(f.surface && { surface: unpackSurface(f.surface) }),
     ...(kind && { kind }), ...(f.shape && { shape: f.shape }), ...heights, ...waypointsOf(f),
     ...((open || kind === "p2p") && { closed: false }),
     ...(open && { marks: [{ m: chartEnd, kind: "finish" }] }),
@@ -185,7 +179,7 @@ function rememberPlace([lat, lon], name) {
 export function createAccount({ openFavourites = () => {} } = {}) {
   const dialog = $("account-dialog");
   const heart = $("fav");
-  const saved = new Map(); // favourite id -> { line, distance, info?, savedAt }
+  const saved = new Map(); // favourite id -> { line, distance, surface?, savedAt }
   let app = null;
   let fb = null;
   let user = null;
@@ -465,7 +459,8 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     }
   }
 
-  const OPTIONAL = ["info", "shape", "kind", "climb", "elevation", "elevationStep", "wp", "legs"];
+  // "info" too: kept before surfaces were, and dropped when changed
+  const OPTIONAL = ["info", "surface", "shape", "kind", "climb", "elevation", "elevationStep", "wp", "legs"];
 
   // An A to B favourite follows its route as it changes (js/p2p.js): the
   // same favourite (r.id) overwritten, keeping when it was first saved, so
