@@ -118,7 +118,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | All routes `#list-toggle` (phones; none for a shared link's route), New search `#edit`, `#art-new` | routes, GPS art found | Secondary. One name for the same step in Loop and GPS art (2026-11-30, the user: Loop's was New run, which could read as recording a run, and GPS art's Back said "Back to results") |
 | Close `#list-close` | route list (phones) | Icon button |
 | Sort by climb `#list-sort` | route list heading, results only | Sort toggle |
-| Route row `.route-item`, heart `.ri-heart` | route list, favourites (newest first, no grouping) | Choice card, toggle |
+| Route row `.route-item`, heart `.ri-heart` | route list, favourites (newest first, no grouping; they open on the route you last looked at there, or on one saved since you left them, the newest: 2026-11-30, the user, as after saving a route you expect to see it) | Choice card, toggle |
 | Icons / Draw `.art-tool`, chosen shape `.art-shape.active` | GPS art | Tiles; chosen is a selected card. Names wrap to two lines, never cut |
 | Generate `#art-find` | GPS art | Primary |
 | Short / Medium / Long `.art-option` | GPS art found | Choice cards. A Custom search shows Best / 2nd / 3rd (best fit first, at different places, opening on Best), or one Nearest card marked "Outside settings" in amber with a message saying how it misses. Free placement shows one card, "Your shape", "Exact" |

@@ -275,9 +275,12 @@ export function createLoopMode(map, mapReady, opts) {
     if (!favourites) state.before = null;
     // Favourites, like every mode, come back as they were left: the same
     // route (if it's still saved) and the list open or closed as it was.
+    // But one saved since then comes first: the newest of those, as just
+    // after saving a route you expect to see it (2026-11-30, the user).
     const left = favourites ? state.favouritesLeft : null;
     if (left) {
-      const k = routes.findIndex((r) => r.id === left.id);
+      const fresh = routes.findIndex((r) => !left.known.has(r.id)); // newest first
+      const k = fresh >= 0 ? fresh : routes.findIndex((r) => r.id === left.id);
       if (k >= 0) { index = k; start = routes[k].start ?? start; }
     }
     state.favourites = favourites;
@@ -301,7 +304,9 @@ export function createLoopMode(map, mapReady, opts) {
   // A favourite given a new id (account.js moveFavourite): Favourites still
   // come back on it, if it's the one they were left on.
   function favouriteMoved(from, to) {
-    if (state.favouritesLeft?.id === from) state.favouritesLeft.id = to;
+    const left = state.favouritesLeft;
+    if (left?.id === from) left.id = to;
+    if (left?.known.has(from)) left.known.add(to); // the same favourite, not a new one
   }
 
   // Back to loop mode as it was: the routes you were looking at, or the new
@@ -311,7 +316,7 @@ export function createLoopMode(map, mapReady, opts) {
   async function exitFavourites() {
     if (!state.favourites) return;
     const b = state.before;
-    state.favouritesLeft = { id: state.routes[state.index]?.id, listOpen: body.classList.contains("list-open") };
+    state.favouritesLeft = { id: state.routes[state.index]?.id, listOpen: body.classList.contains("list-open"), known: new Set(state.routes.map((r) => r.id)) };
     body.classList.remove("list-open");
     if (b.routes.length) {
       // the routes as you were looking at them, the map where you left it
