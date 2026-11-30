@@ -40,7 +40,7 @@ const CHAR = 8; // width of a 13px JetBrains Mono digit, roughly, px
 
 // Round steps for gridlines (metres) and distance marks (km).
 const Y_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
-const X_STEPS = [0.5, 1, 2, 2.5, 5, 10, 20];
+const X_STEPS = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500]; // up to 20 km until 2026-11-30: a 600 km GPX file got 30 marks run together
 
 export const hasProfile = (r) => Array.isArray(r?.elevation) && r.elevation.length > 1 && r.elevationStep > 0;
 
