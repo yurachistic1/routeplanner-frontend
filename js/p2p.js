@@ -632,7 +632,9 @@ export function createP2PMode(map, mapReady, opts) {
     // the grip shows on phones once there's a leg
     const unfold = getComputedStyle(grip).display !== "none" && !body.classList.contains("p2p-folded");
     const view = { center: map.getCenter(), zoom: map.getZoom() };
-    held = { points, legs, j, moving, touched, ends, spot: points[j], far: 0, before: true, over: false, id: 0, unfold, view };
+    // whether the whole route was in view, or you'd zoomed in on a part
+    const clear = routeClear();
+    held = { points, legs, j, moving, touched, ends, spot: points[j], far: 0, before: true, over: false, id: 0, unfold, view, clear };
     if (unfold) setFolded(true);
     // the route without its legs, in runs between them
     heldRuns = [];
@@ -708,9 +710,13 @@ export function createP2PMode(map, mapReady, opts) {
     });
   }
   // The point has landed or gone back (back): the panel opens again if
-  // holding it folded it (as the grip opens it, the map then keeps the route
-  // clear), and going back, the map eases back to where it was (it was clear
-  // there already, panel and all).
+  // holding it folded it, and going back, the map eases back to where it
+  // was (it was clear there already, panel and all). Otherwise, as the
+  // panel opens: if the whole route was in view when the point was taken,
+  // the map keeps it so (as the grip does); if you'd zoomed in on a part of
+  // it, it only pans, if it must, so the point stays clear of the panel
+  // (the user, 2026-11-30: a drop refused while zoomed in on a detail
+  // zoomed out to the whole route).
   function letGo(back = false) {
     const was = held;
     held = null;
@@ -718,7 +724,7 @@ export function createP2PMode(map, mapReady, opts) {
     const v = was.view;
     const moved = back && mine() && (Math.abs(map.getZoom() - v.zoom) > 0.01 || map.project(v.center).dist(map.project(map.getCenter())) > 1);
     if (moved) map.easeTo({ center: v.center, zoom: v.zoom, duration: 450 });
-    if (was.unfold) setFolded(false, !moved);
+    if (was.unfold) setFolded(false, moved ? false : was.clear ? {} : { panOnly: true, anchor: back ? was.points[was.j] : was.spot });
   }
   // The route with the held points at spot: { points, legs }, or why not,
   // { refused, detail }. Where the point lands is decided as a tap's is:
@@ -1168,12 +1174,16 @@ export function createP2PMode(map, mapReady, opts) {
     grip.setAttribute("aria-label", on ? `Show route details${warn ? ", with a warning" : ""}` : "Hide route details");
   }
   // keep: once opened, move the map so the panel covers none of the route
-  // (not when the map is going back to a view that was clear already).
+  // (keepInView; false: not when the map is going back to a view that was
+  // clear already; or keepInView's options). true: zooming out only if the
+  // whole route was in view before (zoomed in on a part of it, the map
+  // stays, 2026-11-30).
   function setFolded(on, keep = true) {
     grip.setAttribute("aria-expanded", !on);
     if (body.classList.contains("p2p-folded") === on) return;
+    const how = keep === true ? (routeClear() ? {} : { panOnly: true }) : keep;
     const moved = smooth([...document.querySelectorAll(".p2p-fold")], !on, () => { body.classList.toggle("p2p-folded", on); labelGrip(); });
-    if (!on && keep) moved.then(keepInView, () => {}); // opened: it may cover the route now
+    if (!on && how) moved.then(() => keepInView(how), () => {}); // opened: it may cover the route now
   }
   attachGrip(grip, { isFolded: () => body.classList.contains("p2p-folded"), setFolded: own(setFolded) });
 
@@ -1407,9 +1417,11 @@ export function createP2PMode(map, mapReady, opts) {
     // Lap appearing goes up a row on a narrow phone (under ~410 px), over
     // the map, where it covered the route (a point under it couldn't be
     // tapped or held; found testing, 2026-11-29): the map keeps the route
-    // clear of it, as when the panel grows. Not while a route opened is
-    // being framed (frameNext), which allows for it already.
-    if (!lapWas && lapLength >= LAP_MIN_M && routeShown && !frameNext) requestAnimationFrame(keepInView);
+    // clear of it, panning only (the user, 2026-11-30: no zooming out right
+    // after a tap), and where the route doesn't fit at this zoom, at least
+    // its end, where the tap was. Not while a route opened is being framed
+    // (frameNext), which allows for it already.
+    if (!lapWas && lapLength >= LAP_MIN_M && routeShown && !frameNext) requestAnimationFrame(() => keepInView({ panOnly: true, anchor: state.points.at(-1) }));
     if (lapLength >= LAP_MIN_M) {
       const count = state.lap?.count ?? 0;
       $("p2p-lap-km").textContent = `${km(lapLength)} km`;
@@ -1477,30 +1489,54 @@ export function createP2PMode(map, mapReady, opts) {
     const r = opts.room();
     return r.bottom - r.top < MIN_MAP_PX;
   };
-  // Moves the map as little as it can so the whole route is clear of the
-  // panel, the top bar and the buttons over the map: a pan if it fits at
-  // this zoom, else zoomed out to fit. Never zooms in.
-  function keepInView() {
-    if (!mine() || !route) return;
-    const pad = opts.padding();
-    const el = map.getContainer();
-    const room = { left: pad.left, top: pad.top, right: el.clientWidth - pad.right, bottom: el.clientHeight - pad.bottom };
+  // The room clear of the panel, the top bar and the buttons over the map,
+  // in px on the map, and the box round lls ([lon, lat]) there.
+  function roomNow() {
+    const pad = opts.padding(), el = map.getContainer();
+    return { pad, left: pad.left, top: pad.top, right: el.clientWidth - pad.right, bottom: el.clientHeight - pad.bottom };
+  }
+  function boxOf(lls) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const ll of route.raw) {
+    for (const ll of lls) {
       const p = map.project(ll);
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
       y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
     }
-    // (a pixel's give: a route fitted just before sits exactly on the edge, and easing to where it already was ran an empty half-second move)
-    if (x0 >= room.left - 1 && x1 <= room.right + 1 && y0 >= room.top - 1 && y1 <= room.bottom + 1) return;
-    if (x1 - x0 <= room.right - room.left && y1 - y0 <= room.bottom - room.top) {
-      const dx = x0 < room.left ? x0 - room.left : x1 > room.right ? x1 - room.right : 0;
-      const dy = y0 < room.top ? y0 - room.top : y1 > room.bottom ? y1 - room.bottom : 0;
-      map.panBy([dx, dy], { duration: 450 });
+    return { x0, y0, x1, y1 };
+  }
+  // (a pixel's give: a route fitted just before sits exactly on the edge, and easing to where it already was ran an empty half-second move)
+  const inside = (b, r) => b.x0 >= r.left - 1 && b.x1 <= r.right + 1 && b.y0 >= r.top - 1 && b.y1 <= r.bottom + 1;
+  const fits = (b, r) => b.x1 - b.x0 <= r.right - r.left && b.y1 - b.y0 <= r.bottom - r.top;
+  // Whether the whole route is clear of the panel and the rest now.
+  const routeClear = () => !!route && inside(boxOf(route.raw), roomNow());
+  // The smallest pan that brings box b inside room r.
+  function panInto(b, r) {
+    const dx = b.x0 < r.left ? b.x0 - r.left : b.x1 > r.right ? b.x1 - r.right : 0;
+    const dy = b.y0 < r.top ? b.y0 - r.top : b.y1 > r.bottom ? b.y1 - r.bottom : 0;
+    map.panBy([dx, dy], { duration: 450 });
+  }
+  // Moves the map as little as it can so the whole route is clear of the
+  // panel, the top bar and the buttons over the map: a pan if it fits at
+  // this zoom, else zoomed out to fit. Never zooms in.
+  // panOnly: never zooms either (the user, 2026-11-30: zooming out after
+  // Lap appeared, or after a point was dropped while zoomed in on a
+  // detail, threw the view away). Where the route doesn't fit at this
+  // zoom, it keeps just anchor ([lon, lat], the point just worked on)
+  // clear, with room for its marker, if one is given.
+  const ANCHOR_PX = 28;
+  function keepInView({ panOnly = false, anchor = null } = {}) {
+    if (!mine() || !route) return;
+    const room = roomNow(), b = boxOf(route.raw);
+    if (inside(b, room)) return;
+    if (fits(b, room)) return panInto(b, room);
+    if (panOnly) {
+      if (!anchor) return;
+      const p = map.project(anchor), a = { x0: p.x - ANCHOR_PX, x1: p.x + ANCHOR_PX, y0: p.y - ANCHOR_PX, y1: p.y + ANCHOR_PX };
+      if (!inside(a, room)) panInto(a, room);
       return;
     }
-    const sw = map.unproject([x0, y1]), ne = map.unproject([x1, y0]);
-    const camera = map.cameraForBounds([sw, ne], { padding: pad, maxZoom: map.getZoom() });
+    const sw = map.unproject([b.x0, b.y1]), ne = map.unproject([b.x1, b.y0]);
+    const camera = map.cameraForBounds([sw, ne], { padding: room.pad, maxZoom: map.getZoom() });
     if (camera) map.easeTo({ ...camera, duration: 550 });
   }
 
