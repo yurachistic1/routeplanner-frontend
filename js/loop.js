@@ -259,7 +259,9 @@ export function createLoopMode(map, mapReady, opts) {
   // have no target distance. Opening favourites remembers exactly where loop
   // mode was (its routes, which one, and whether you were looking at them or
   // planning a new run), so exitFavourites can put it all back.
-  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0 }) {
+  // camera: where to put the map instead of framing the route (leaving
+  // favourites: back to the view you left)
+  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = 0, camera = null }) {
     if (favourites && !state.favourites) {
       state.before = {
         routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort,
@@ -289,7 +291,7 @@ export function createLoopMode(map, mapReady, opts) {
     if (favourites && (left?.listOpen ?? true) && matchMedia("(max-width: 899px)").matches) body.classList.add("list-open");
     marker?.setDraggable(false);
     await ready;
-    show(index);
+    show(index, true, camera);
   }
 
   // A favourite given a new id (account.js moveFavourite): Favourites still
@@ -308,7 +310,10 @@ export function createLoopMode(map, mapReady, opts) {
     state.favouritesLeft = { id: state.routes[state.index]?.id, listOpen: body.classList.contains("list-open") };
     body.classList.remove("list-open");
     if (b.routes.length) {
-      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0 });
+      // the routes as you were looking at them, the map where you left it
+      // (it re-framed the route until 2026-11-29: even after a small pan, it
+      // came back elsewhere, unlike planning, which came back exactly)
+      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? 0, camera: b.camera });
       o.onExitFavourites?.();
       if (b.viewing) {
         if (b.listOpen) body.classList.add("list-open");
@@ -685,7 +690,8 @@ export function createLoopMode(map, mapReady, opts) {
   }
 
   // scroll: whether the list scrolls to the route (not when it changes under you)
-  function show(i, scroll = true) {
+  // camera: where the map goes instead of framing the route
+  function show(i, scroll = true, camera = null) {
     if (!state.routes.length) return;
     state.index = (i + state.routes.length) % state.routes.length;
     const r = state.routes[state.index];
@@ -702,7 +708,7 @@ export function createLoopMode(map, mapReady, opts) {
 
     // Not once another mode has the map: leaving favourites for GPS art
     // shows loop's routes again, but art puts its own view back.
-    if (target && mine()) map.easeTo({ ...target, duration: 700 });
+    if (mine() && (camera || target)) map.easeTo({ ...(camera ?? target), duration: 700 });
 
     markCurrent(scroll);
     syncMarkerSize();
