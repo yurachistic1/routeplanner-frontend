@@ -2072,10 +2072,14 @@ export function createP2PMode(map, mapReady, opts) {
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
         let h = NaN;
         if (text.charCodeAt(end - 1) !== 47) { // not <trkpt … />: its height, if it has one, before its end
-          const stop = text.indexOf(close, end), e = text.indexOf("<ele", end);
-          if (e >= 0 && (stop < 0 || e < stop)) {
-            const from = text.indexOf(">", e) + 1;
-            h = parseFloat(text.slice(from, text.indexOf("<", from)));
+          const stop = text.indexOf(close, end);
+          // looked for inside the point only: searching on from it, a file
+          // without heights was searched to its end for every point (a
+          // 26 MB one never finished; 2026-11-30)
+          const inner = stop > 0 ? text.slice(end, stop) : "", e = inner.indexOf("<ele");
+          if (e >= 0) {
+            const from = inner.indexOf(">", e) + 1;
+            h = parseFloat(inner.slice(from, inner.indexOf("<", from)));
           }
           if (stop > 0) i = stop;
         }
