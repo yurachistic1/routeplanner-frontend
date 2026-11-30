@@ -166,10 +166,7 @@ export function createLoopMode(map, mapReady, opts) {
   const mine = () => ["loop", "favourites"].includes(body.dataset.mode);
   // The route's start and finish shrink zoomed out (js/map.js); the start
   // alone, while planning, keeps its size.
-  shrinkMarkers(map, () => {
-    const r = mine() && viewingRoutes() && state.routes[state.index];
-    return r ? { raw: r.raw, padding: o.padding() } : null;
-  });
+  shrinkMarkers(map, () => !!(mine() && viewingRoutes() && state.routes[state.index]));
   map.on("click", (e) => {
     if (!mine()) return;
     if (state.favourites && viewingRoutes()) return;
