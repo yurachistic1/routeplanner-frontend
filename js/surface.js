@@ -132,9 +132,13 @@ export function renderSurface(el, s, { bar = null, pending = false } = {}) {
 
 // The "?" beside the kinds opens a few lines on what they mean (UI.md
 // "Help note"), over the map like A to B's; another tap, a tap elsewhere or
-// Esc closes it.
+// Esc closes it. Once per button: A to B and Edit, two copies of one mode,
+// share a panel, and each attaching it made a tap open it and shut it
+// again at once (2026-11-30).
+const attached = new WeakMap(); // button -> its show(on)
 export function attachSurfaceHelp(btn, card) {
   if (!btn || !card) return () => {};
+  if (attached.has(btn)) return attached.get(btn);
   const show = (on) => {
     card.hidden = !on;
     btn.setAttribute("aria-expanded", on);
@@ -145,5 +149,6 @@ export function attachSurfaceHelp(btn, card) {
     if (!card.hidden && !card.contains(e.target) && !btn.contains(e.target)) show(false);
   }, true);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !card.hidden) show(false); });
+  attached.set(btn, show);
   return show;
 }
