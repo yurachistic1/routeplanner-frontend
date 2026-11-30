@@ -696,7 +696,7 @@ export function createP2PMode(map, mapReady, opts) {
       letGo(!!got.refused);
       if (got.refused) {
         if (got.mixed) toast(mixedRefused(got.refused, got.detail), 8000);
-        else refuse(got.refused, got.detail);
+        else refuse(got.refused, { ...got.detail, drop: true }); // a drop, not a tap: says so
         return render();
       }
       commit(got.points, got.legs);
@@ -1552,9 +1552,9 @@ export function createP2PMode(map, mapReady, opts) {
   // every routing error in the toast). reason: as the leg service gives it.
   const REFUSED = {
     too_far: ({ far }) => `That point is ${far ? `${Math.round(far / 1000)} km` : "too far"} from the last one in a straight line, and legs go up to ${MAX_LEG_M / 1000} km, so routing stays quick. For a longer route, add points along the way.`,
-    no_path_near: ({ end }) => end === "from"
+    no_path_near: ({ end, drop }) => end === "from"
       ? "No paths near the last point: it's more than 300 m from any path or street we can route on, so this leg can't follow one. Use Freehand until you're nearer one."
-      : `${end === "start" ? "Can't start there" : "Can't route to that spot"}: there's no path or street we can route on right there. It may be private or closed, or a road with nowhere to walk, even where the map draws one. Tap on a path or street, or use Freehand.`,
+      : `${end === "start" ? "Can't start there" : "Can't route to that spot"}: there's no path or street we can route on right there. It may be private or closed, or a road with nowhere to walk, even where the map draws one. ${drop ? "Drop it on a path or street." : "Tap on a path or street, or use Freehand."}`,
     no_nearer: () => "No path goes nearer: the closest a path or street comes to that point is where the route already ends. Use Freehand to go off the paths, or tap further along one.",
     no_route: () => "No route found: the map knows no way along paths and streets between these points. Try a point nearby, or use Freehand.",
     no_map: () => "No map data here: routing covers the UK for now. Freehand works anywhere.",
@@ -1566,7 +1566,7 @@ export function createP2PMode(map, mapReady, opts) {
   function refuse(reason, detail = {}) {
     if (reason === "same_point") return;
     const specific = reason === "no_path_near" && detail.end !== "from" && detail.at &&
-      whyNotHere(map, detail.at, TAP_PX, detail.end === "start");
+      whyNotHere(map, detail.at, TAP_PX, detail.end === "start", !!detail.drop);
     const msg = specific || (REFUSED[reason] ?? REFUSED.offline)(detail);
     toast(msg, Math.min(9000, Math.max(4500, msg.length * 50)));
   }
