@@ -70,7 +70,7 @@ const NOWHERE_M = 10;
 // nowhere to walk, would jump to some other path nearby. In metres, kept
 // between 15 and 300 (as the server keeps it).
 const TAP_PX = 24;
-const MAX_SAVED_M = 250000; // the longest route favourites take (firestore.rules; 60 km until 2026-11-21)
+const MAX_SAVED_M = 1050000; // the longest route favourites take (firestore.rules; 60 km until 2026-11-21, 250 km until 2026-11-30)
 const PROFILE_POINTS = 600; // at most this many heights in the profile
 const HEIGHT_STEP_M = 5; // the route's heights are worked on this far apart, as the backend's
 // A leg is at most this long in a straight line (the user, 2026-11-20), so
@@ -1836,13 +1836,13 @@ export function createP2PMode(map, mapReady, opts) {
       session.link = null;
       return opts.favourites.toggle(fav); // removes it
     }
-    // favourites hold routes up to 250 km (firestore.rules); A to B can go further
+    // favourites hold routes up to 1,050 km (firestore.rules); A to B can go further
     if (route.distance > MAX_SAVED_M) return toast(TOO_LONG);
     session.link = newId();
     tooLongSaid = false;
     opts.favourites.toggle(favouriteOf(route));
   }));
-  const TOO_LONG = `Favourites hold routes up to ${MAX_SAVED_M / 1000} km for now. Export it as a GPX instead?`;
+  const TOO_LONG = `Favourites hold routes up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km for now. Export it as a GPX instead?`;
 
   // Changes reach the favourite SAVE_AFTER_MS after the last, so quick taps
   // make one write; before Clear, leaving the mode or the page, at once.
@@ -1861,7 +1861,7 @@ export function createP2PMode(map, mapReady, opts) {
     saveTimer = 0;
     if (!isSaved()) return;
     if (route.distance > MAX_SAVED_M) {
-      if (!tooLongSaid) toast(`Favourites hold routes up to ${MAX_SAVED_M / 1000} km, so yours stays as it was. Export this one as a GPX?`);
+      if (!tooLongSaid) toast(`Favourites hold routes up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km, so yours stays as it was. Export this one as a GPX?`);
       tooLongSaid = true;
       return;
     }
