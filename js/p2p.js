@@ -15,10 +15,11 @@
 // each pass gets its own lane on the map (js/lanes.js). Points can be
 // dragged somewhere else (2026-11-26, the user: A to B moves its own
 // points; the other modes will go to the Edit mode for it), and their legs
-// are routed again as they were (see "moving a point"). A long press on a
-// leg (a right-click on laptops) offers adding a point there or selecting
-// the leg, to change its routing; holding a point and letting go without
-// moving (a right-click) offers removing it (see "the map menus").
+// are routed again as they were (see "moving a point"). A tap on a leg (a
+// click or right-click on laptops) offers adding a point there, selecting
+// the leg, to change its routing, or routing to it; a tap on a point (or
+// holding it and letting go without moving) offers removing it or routing
+// to it (see "the map menus"). Holding is only for moving points.
 //
 // Each leg is asked of the leg service (LEGS_BASE/leg, the backend's
 // leg.go) on its own, from the end of the route so far to the tap: it
@@ -555,9 +556,21 @@ export function createP2PMode(map, mapReady, opts) {
     }
     return onLine ?? ll;
   }
+  // A tap on a point or on the route opens its menu (the user, 2026-11-30:
+  // in Edit, tapping the stretch to avoid added a leg from the finish back
+  // to it); Route here there does what the tap did. Elsewhere a tap routes
+  // the next leg. While a tap is still being routed, or a point is held,
+  // taps are queued as before.
   map.on("click", (e) => {
     if (!mine()) return;
-    if (tapClosedMenu) return void (tapClosedMenu = false); // it only closed the leg menu
+    if (tapClosedMenu) return void (tapClosedMenu = false); // it only closed a menu
+    const mouse = e.originalEvent?.pointerType === "mouse";
+    if (!waiting.length && !held) {
+      const j = pointAt(e.point);
+      if (j != null) return openPointMenu(j, mouse);
+      const hit = legAt(e.point, SNAP_ROUTE_PX);
+      if (hit) return openLegMenu(hit, mouse);
+    }
     tapAt(snap(e));
   });
 
@@ -785,26 +798,28 @@ export function createP2PMode(map, mapReady, opts) {
   }
 
   // ----- the map menus -----
-  // A long press on a leg (touch, as on a point; a right-click on laptops)
-  // opens a small menu there (the user, 2026-11-26; UI.md "Map menu"): Add
+  // A tap on a leg (a click or right-click on laptops; a long press until
+  // 2026-11-30) opens a small menu there (the user, 2026-11-26; UI.md "Map menu"): Add
   // a point here splits the leg in two on the spot, keeping its line and
   // routing (nothing is asked, the route doesn't change shape), and the
   // new point can be dragged at once; Select this leg makes it the
-  // routing's scope (see "the routing"). Legs over the same street: the
+  // routing's scope (see "the routing"); Route here routes the next leg to
+  // the spot, as a tap there did before. Legs over the same street: the
   // most recent. A Lap's copies of the leg (the same leg) go too: a point
   // on every lap, every lap lit up. Tapping elsewhere (just closing it),
   // Esc, or any change closes it.
   const LEG_PRESS_PX = 16; // a press this near a leg's line is on it
   const ICON_ADD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>`;
   const ICON_LEG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>`;
+  const ICON_HERE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>`;
   const ICON_REMOVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>`;
   let menu = null; // { markers, card }
   let tapClosedMenu = false; // the touch or click now on the map closed the menu: it isn't a tap on the map
   // The leg a press at p (px on the map) is on: { k, seg, t, at }, its
   // index, the segment of its line and how far along it (0-1), and the
-  // spot; null if none is within LEG_PRESS_PX. Where legs overlap, the most
+  // spot; null if none is within reach px. Where legs overlap, the most
   // recent (within 2 px of the nearest).
-  function legAt(p) {
+  function legAt(p, reach = LEG_PRESS_PX) {
     let best = null;
     state.legs.forEach((leg, k) => {
       const pts = leg.points, px = pts.map((q) => map.project(q));
@@ -812,7 +827,7 @@ export function createP2PMode(map, mapReady, opts) {
         const a = px[i - 1], b = px[i], dx = b.x - a.x, dy = b.y - a.y;
         const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
         const d = Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
-        if (d > LEG_PRESS_PX) continue;
+        if (d > reach) continue;
         if (best && !(d < best.d - 2 || (k > best.k && d <= best.d + 2) || (k === best.k && d < best.d))) continue;
         const [la, lb] = [pts[i - 1], pts[i]];
         best = { k, seg: i - 1, t, d, at: [la[0] + t * (lb[0] - la[0]), la[1] + t * (lb[1] - la[1])] };
@@ -820,22 +835,52 @@ export function createP2PMode(map, mapReady, opts) {
     });
     return best;
   }
+  // A right-click on a leg opens its menu too (touch: a tap; holding the
+  // line did until 2026-11-30, when holding became only for moving points).
   createLongPress(map, {
+    hold: false,
     test: (p) => mine() && !held && !waiting.length && state.legs.length > 0 && !!legAt(p),
     press: (p, mouse) => {
       const hit = legAt(p);
-      if (!hit) return;
-      openMenu(hit.at, "This leg", [
-        { icon: ICON_ADD, label: "Add a point here", run: () => addPointAt(hit) },
-        { icon: ICON_LEG, label: "Select this leg", run: () => selectLeg(hit.k) },
-      ], { dot: true, mouse });
+      if (hit) openLegMenu(hit, mouse);
     },
   });
-  // Holding a point and letting go without moving (a right-click on
-  // laptops): its menu, Remove this point (the user, 2026-11-26).
+  // Route here: what a tap there did before it opened the menu, a leg from
+  // the route's end to the spot (a point itself, so a Lap can follow).
+  const ROUTE_HERE = (ll) => ({ icon: ICON_HERE, label: "Route here", run: () => tapAt(ll) });
+  function openLegMenu(hit, mouse) {
+    openMenu(hit.at, "This leg", [
+      { icon: ICON_ADD, label: "Add a point here", run: () => addPointAt(hit) },
+      { icon: ICON_LEG, label: "Select this leg", run: () => selectLeg(hit.k) },
+      ROUTE_HERE([hit.at[0], hit.at[1]]),
+    ], { dot: true, mouse });
+  }
+  // A tap on a point, holding it and letting go without moving, or a
+  // right-click: its menu, Remove this point (the user, 2026-11-26), and
+  // Route here unless it's where the route ends.
   function openPointMenu(j, mouse) {
     if (!(j < state.points.length)) return;
-    openMenu(state.points[j], "This point", [{ icon: ICON_REMOVE, label: "Remove this point", run: () => removePoint(j) }], { mouse });
+    const q = state.points[j];
+    openMenu(q, "This point", [
+      { icon: ICON_REMOVE, label: "Remove this point", run: () => removePoint(j) },
+      ...(samePoint(q, state.points.at(-1)) ? [] : [ROUTE_HERE(q)]),
+    ], { mouse });
+  }
+  // The point a tap at p (px on the map) is on: the one its marker stands
+  // for (the most recent on that spot), within SNAP_WAYPOINT_PX, or for
+  // the point the route ends on, only on its dot (a tap just past the
+  // finish is meant as the next point; 2026-11-21); null if none.
+  const END_DOT_PX = 10;
+  function pointAt(p) {
+    const end = state.points.at(-1);
+    let best = null, bestD = Infinity;
+    for (const m of markers) {
+      const j = Number(m.getElement().dataset.at), q = state.points[j];
+      if (!q) continue;
+      const d = map.project(q).dist(p);
+      if (d <= (samePoint(q, end) ? END_DOT_PX : SNAP_WAYPOINT_PX) && d < bestD) { best = j; bestD = d; }
+    }
+    return best;
   }
   // A menu at at ([lon, lat]) with items { icon, label, run }. dot: mark
   // the spot (a leg's; a point is its own mark). mouse: opened by a
@@ -1001,7 +1046,7 @@ export function createP2PMode(map, mapReady, opts) {
   // moved: say why, and how to fix it (the user, 2026-11-26).
   function mixedRefused(reason, detail) {
     const why = NOT_REROUTED[reason]?.(detail) ?? "no answer from the server";
-    return `Shortest can't route the joined leg: ${why}. Long-press it to select it and switch it to Freehand, or drag its points nearer paths.`;
+    return `Shortest can't route the joined leg: ${why}. Tap it to select it and switch it to Freehand, or drag its points nearer paths.`;
   }
   // Selecting the last leg is Last leg (when a tap placed it); any other,
   // the selected leg.

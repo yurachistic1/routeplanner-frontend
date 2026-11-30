@@ -220,14 +220,16 @@ function swallowClick(container) {
  *   test(point): whether a press at point ({x, y}, px in the map's
  *     container) means anything
  *   press(point, mouse): it does, there (mouse: a right-click)
+ *   hold: false for the right-click alone, no touch hold (A to B since
+ *     2026-11-30: a tap opens its menu, and holding is for moving points)
  */
-export function createLongPress(map, { test, press }) {
+export function createLongPress(map, { test, press, hold = true }) {
   let g = null; // the touch: pointer, where it started and is now, whether the hold took
   let tookAt = -1e9; // when one last took (the browser's own long-press menu comes after)
   const container = map.getCanvasContainer();
   const at = (x, y) => { const box = container.getBoundingClientRect(); return { x: x - box.left, y: y - box.top }; };
   container.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "touch") return;
+    if (e.pointerType !== "touch" || !hold) return;
     if (g) return cancel(); // a second finger
     if (e.target.closest?.(".wp-drag, .map-menu") || !test(at(e.clientX, e.clientY))) return;
     g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, timer: setTimeout(take, HOLD_MS) };
