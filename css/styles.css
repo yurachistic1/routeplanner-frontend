@@ -1179,6 +1179,16 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
 #p2p-clear { order: 3; }
 #p2p-lap { order: 4; }
 :is([data-mode="p2p"], [data-mode="edit"]):is(.p2p-has-point, .p2p-can-undo, .p2p-can-redo) .p2p-history { display: flex; }
+/* Laptops: in the map's bottom-right corner instead, 16px from the edges,
+   out of the panel's way (2026-11-30, the user). Placed from the panel,
+   which holds them (it's glass, so nothing in it can be fixed to the
+   screen): its padding box's right edge is 411px from the left and its
+   bottom --above-modebar + 1px up from the screen's. */
+@media (min-width: 900px) {
+  body:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history {
+    right: calc(411px + 16px - 100vw); bottom: calc(16px - 1px - var(--above-modebar)); max-width: calc(100vw - 411px - 32px);
+  }
+}
 /* Waypoints (UI.md): the start keeps loop's pink, vias are dark beads,
    the finish is chequered. Small, and they take no taps: a tap near one
    lands on it. */
