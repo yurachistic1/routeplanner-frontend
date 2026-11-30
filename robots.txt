@@ -1,0 +1,6 @@
+# Everything may be crawled; pages not meant for search say so themselves
+# (noindex: the Shared links page, shared routes at r.rnthe.com).
+User-agent: *
+Allow: /
+
+Sitemap: https://rnthe.com/sitemap.xml
