@@ -205,11 +205,20 @@ const kmLabel = (km) => String(Math.round(km * 10) / 10);
 
 // The waypoints on the chart: a dashed line and a dot (dark with a white
 // ring, like the via markers on the map) at each via, the finish as a
-// white dot with a dark ring.
+// white dot with a dark ring. A via closer than MARK_GAP_PX to the last
+// one drawn (or the start, or the finish) is left out: a 600 km GPX
+// file's ~40 strung the line with beads (2026-11-30).
+const MARK_GAP_PX = 14;
 function marksSVG(marks, hs, step, X, Y, y0, y1) {
   if (!marks?.length) return "";
   const at = (m) => Y(hs[Math.max(0, Math.min(hs.length - 1, Math.round(m / step)))]).toFixed(1);
+  const fin = marks.find((k) => k.kind === "finish"), finX = fin ? X(fin.m) : Infinity;
+  let last = X(0);
   return marks.map(({ m, kind }) => {
+    if (kind !== "finish") {
+      if (X(m) - last < MARK_GAP_PX || finX - X(m) < MARK_GAP_PX) return "";
+      last = X(m);
+    }
     const x = X(m).toFixed(1);
     return kind === "finish"
       ? `<circle class="pf-fin" cx="${x}" cy="${at(m)}" r="4.5"/>`

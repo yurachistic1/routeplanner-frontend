@@ -1208,10 +1208,31 @@ export function createP2PMode(map, mapReady, opts) {
   // at first they hid at the whole route too). A twentieth of a level's
   // give, so framing (Focus) lands on them shown. One being moved stays.
   // Only for presentation: a tap still snaps to them.
+  // On a route with many vias (a long GPX file's dozens), one closer than
+  // VIA_GAP_PX on screen to the last one shown (or the start or finish)
+  // hides too, so the whole route isn't a string of beads; zooming in
+  // spreads them out and they come back (2026-11-30, the user).
+  const VIA_GAP_PX = 24, THIN_FROM_VIAS = 12;
   function syncVias() {
     if (!mine()) return;
     const fit = routeBounds && fitZoom(map, routeBounds, opts.padding());
     map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() < fit - 0.05);
+    const vias = markers.filter((m) => m.getElement().classList.contains("wp-via"));
+    const thin = vias.length > THIN_FROM_VIAS;
+    const pts = state.points, n = pts.length;
+    let last = thin && n ? map.project(pts[0]) : null;
+    const end = thin && n > 1 && !samePoint(pts[n - 1], pts[0]) ? map.project(pts[n - 1]) : null;
+    vias.sort((a, b) => a.getElement().dataset.at - b.getElement().dataset.at);
+    for (const mk of vias) {
+      const el = mk.getElement();
+      let show = true;
+      if (thin && !el.classList.contains("wp-held")) {
+        const p = map.project(mk.getLngLat());
+        show = p.dist(last) >= VIA_GAP_PX && (!end || p.dist(end) >= VIA_GAP_PX);
+        if (show) last = p;
+      }
+      el.classList.toggle("wp-thin", !show);
+    }
   }
   map.on("zoom", syncVias);
   // and the start and finish shrink far out, by the zoom alone (js/map.js)
