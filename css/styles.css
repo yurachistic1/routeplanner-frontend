@@ -991,7 +991,9 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 10px; border-top: 1px solid var(--edge);
 }
 :is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 10px; }
-.p2p-folded .p2p-fold { display: none !important; }
+/* Folded (the grip, phones only: a short screen has no grip, and laptops
+   always show it all) */
+@media (max-width: 899px) and (min-height: 501px) { .p2p-folded .p2p-fold { display: none !important; } }
 .p2p-details .profile { padding-top: 0; margin-bottom: 0; }
 /* Short screens (a landscape phone; 2026-11-26, the user: not designed
    for, but presentable at a glance): A to B and Edit's chart goes (its
@@ -1146,7 +1148,7 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 @keyframes finish-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .loop-finish, .art-finish { animation: none; } }
 @media (max-width: 899px) {
-  /* the panel is always open, so a shorter chart leaves more map */
+  /* a shorter chart leaves more map when the panel is opened */
   .p2p .profile-chart { height: 84px; }
   /* room for the grip: the panel, and everything floating above it, moves up */
   body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { padding-top: 28px; }

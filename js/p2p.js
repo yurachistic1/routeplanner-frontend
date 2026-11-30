@@ -1186,6 +1186,13 @@ export function createP2PMode(map, mapReady, opts) {
     if (!on && how) moved.then(() => keepInView(how), () => {}); // opened: it may cover the route now
   }
   attachGrip(grip, { isFolded: () => body.classList.contains("p2p-folded"), setFolded: own(setFolded) });
+  // It starts folded (the user, 2026-11-30): on a phone the chart took
+  // half the screen as soon as there was a leg, and grew and shrank again
+  // with Undo and Redo of the first one. The first leg brings only Export
+  // and the heart; the grip opens the chart and any warning, and the panel
+  // stays as you leave it. (Folding only works on phones, CSS.)
+  body.classList.add("p2p-folded");
+  labelGrip();
 
   // ----- the routing -----
   // The routing and Minimise climb sit under a heading that says what they
