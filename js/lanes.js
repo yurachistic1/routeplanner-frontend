@@ -48,6 +48,27 @@ const atZoom = ([lo, hi], z) => lo + (hi - lo) * Math.max(0, Math.min(1, (z - 11
 const key = (p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
 export const samePoint = (a, b) => key(a) === key(b);
 
+// A leg's points as keys, and its segments as edges ({ a, b, edge, kind },
+// or null for one of no length), worked out once for each leg's line:
+// legs are never changed, only replaced, and most stay the same from one
+// change of the route to the next (2026-11-30: a 1,000 km GPX file spent
+// 80 ms on this at every change).
+const segCache = new WeakMap(); // leg.points -> { country, keys, segs }
+function segsOf(leg) {
+  const hit = segCache.get(leg.points);
+  if (hit && hit.country === leg.country) return hit;
+  const pts = leg.points, keys = pts.map(key), spans = leg.country ?? [], segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (a === b) { segs.push(null); continue; } // no length: drawn as nothing
+    const country = spans.some(([s, e]) => i >= s && i < e);
+    segs.push({ a, b, edge: a < b ? `${a}|${b}` : `${b}|${a}`, kind: country ? "country" : "plain" });
+  }
+  const got = { country: leg.country, keys, segs };
+  segCache.set(leg.points, got);
+  return got;
+}
+
 // legs: [{ points: [[lon, lat], ...], country: [[i, j], ...] }], in order;
 // country spans index the leg's points (uncertain paths, dashed).
 // Returns [{ coords, n, lane, forward, kind, leg }] in route order: n
@@ -56,16 +77,7 @@ export const samePoint = (a, b) => key(a) === key(b);
 // kind "plain" or "country", leg the index of the leg it's part of.
 export function routePieces(legs) {
   // Every run along an edge, in order, and how many there are of each.
-  const runs = legs.map((leg) => {
-    const out = [];
-    for (let i = 0; i < leg.points.length - 1; i++) {
-      const a = key(leg.points[i]), b = key(leg.points[i + 1]);
-      if (a === b) { out.push(null); continue; } // no length: drawn as nothing
-      const country = (leg.country ?? []).some(([s, e]) => i >= s && i < e);
-      out.push({ a, b, edge: a < b ? `${a}|${b}` : `${b}|${a}`, kind: country ? "country" : "plain" });
-    }
-    return out;
-  });
+  const runs = legs.map((leg) => segsOf(leg).segs.map((sg) => sg && { ...sg }));
   // Lanes, edge by edge: each way keeps to its own left, as on British
   // roads, the earliest pass outermost. So passes going the same way stay
   // together and in the same order wherever they meet others, and at a
@@ -85,12 +97,13 @@ export function routePieces(legs) {
   // piece too: legs' ends, and wherever passes, lane or kind change.
   const cuts = new Set();
   legs.forEach((leg, li) => {
-    cuts.add(key(leg.points[0]));
-    cuts.add(key(leg.points.at(-1)));
+    const { keys } = segsOf(leg);
+    cuts.add(keys[0]);
+    cuts.add(keys.at(-1));
     const rs = runs[li];
     for (let i = 1; i < rs.length; i++) {
       const p = rs[i - 1], q = rs[i];
-      if (!p || !q || p.n !== q.n || p.lane !== q.lane || p.kind !== q.kind || p.forward !== q.forward) cuts.add(key(leg.points[i]));
+      if (!p || !q || p.n !== q.n || p.lane !== q.lane || p.kind !== q.kind || p.forward !== q.forward) cuts.add(keys[i]);
     }
   });
   const pieces = [];

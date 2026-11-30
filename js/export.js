@@ -11,6 +11,7 @@
 // #export-dialog and its #export-* parts.
 
 import { GARMIN_BASE } from "./garmin.js";
+import { keptIndices } from "./geometry.js";
 import { shapeLabel } from "./loop.js";
 import { encodeLine, lineId } from "./polyline.js";
 
@@ -35,6 +36,18 @@ export function downloadGPX({ points, heights }, name) {
   a.download = `${file || "Runthe"}.gpx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Garmin takes courses of up to GARMIN_MAX_POINTS points: a longer line (a
+// GPX file of hundreds of km) is simplified until it fits, its heights
+// kept with the points that stay (2026-11-30).
+const GARMIN_MAX_POINTS = 10000;
+function forGarmin({ points, heights }) {
+  if (points.length <= GARMIN_MAX_POINTS) return { points, heights };
+  const lonLat = points.map(([lat, lon]) => [lon, lat]);
+  let kept = null;
+  for (let tol = 2; !kept || kept.length > GARMIN_MAX_POINTS; tol *= 2) kept = keptIndices(lonLat, tol);
+  return { points: kept.map((i) => points[i]), heights: heights && kept.map((i) => heights[i]) };
 }
 
 // account: from createAccount, for sign-in, the Garmin connection and place
@@ -214,9 +227,10 @@ export function createExport({ account, share }) {
       // Tapped before the check for an earlier send came back: wait for it.
       if (lookup && await lookup) return;
       const name = courseName();
+      const { points, heights } = forGarmin(route);
       await garmin.sendCourse({
-        name, distance: route.distance, points: route.points, line,
-        ...(route.heights && { heights: route.heights, climb: route.climb ?? 0 }),
+        name, distance: route.distance, points, line,
+        ...(heights && { heights, climb: route.climb ?? 0 }),
       });
       sentHere.set(line, name);
       sent = true;
