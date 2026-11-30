@@ -105,7 +105,9 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
 
 .nav { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
 .nav-btn { width: 100%; height: 52px; border-radius: 999px; }
-.row2 { display: grid; grid-template-columns: 52px 1fr 1fr; gap: 10px; }
+/* Equal halves, except that neither is cut: on a 320px phone "New search"
+   needs a few px more than half (2026-11-30). */
+.row2 { display: grid; grid-template-columns: 52px repeat(2, minmax(max-content, 1fr)); gap: 10px; }
 :is(.row2, .art-row, .draw-row) .btn { padding-inline: 8px; }
 
 /* Viewing favourites, a mode left from the shelf: the top bar gets a pink

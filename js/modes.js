@@ -23,7 +23,7 @@
 // themselves (gliding to it). There
 // are no back buttons between modes; the shelf is the way between them (the
 // user, 2026-11-11). Inside a mode, Back (and the phone's back button, see
-// below) undoes "new run" or "new search".
+// below) undoes New search (Loop or GPS art).
 
 import { syncMarkerSize } from "./map.js";
 import { $, toast } from "./ui.js";

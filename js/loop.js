@@ -382,7 +382,9 @@ export function createLoopMode(map, mapReady, opts) {
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ----- views: planning a new run vs viewing routes -----
-  // New run: clear the route and list, leaving just the map and the start pin.
+  // New search (called New run until 2026-11-30: one name in Loop and GPS
+  // art, and "New run" could read as recording one): clear the route and
+  // list, leaving just the map and the start pin.
   function newRun() {
     cancelAnimationFrame(anim);
     drawing = false;
@@ -401,7 +403,7 @@ export function createLoopMode(map, mapReady, opts) {
     marker?.setDraggable(false);
     show(state.index);
   }
-  // New run from favourites (desktop shows the button there) leaves them
+  // New search from favourites (desktop shows the button there) leaves them
   // first, so the shelf goes back to Loop.
   $("edit")?.addEventListener("click", async () => {
     if (state.favourites) await exitFavourites();
@@ -673,7 +675,7 @@ export function createLoopMode(map, mapReady, opts) {
   map.on("zoomend", () => {
     const r = state.routes[state.index];
     const key = zoomKey();
-    // Only while routes are on screen: after "New run" the map is blank.
+    // Only while routes are on screen: after New search the map is blank.
     if (!r || drawing || !viewingRoutes() || key === shownKey) return;
     shownKey = key;
     drawRoute(shapeAt(r, key));

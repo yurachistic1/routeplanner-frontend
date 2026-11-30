@@ -63,12 +63,12 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 ## Rules
 
 - **One primary per panel.** If two buttons both feel primary, one of them is secondary.
-- **Sentence case** everywhere ("Export GPX", "New run"). No spaced-out capitals on controls.
+- **Sentence case** everywhere ("Export GPX", "New search"). No spaced-out capitals on controls.
 - **No arrows** in buttons. Previous and next use chevrons. Icons that mean something (heart, close, search, pencil) are fine, alone or next to words.
 - **Text contrast:** main text `--text` (15.8:1 on the panel), secondary text `--dim` `#aeb8c6` (9.2:1) for notes, labels and hints, small print `--dim-2` (6.1:1). Nothing people need to read is under 13px; notes are 15px.
 - **Every control has** a pressed look (shrinks to 96% and darkens), a keyboard focus look (3px lime outline, 3px out), and a disabled look (`#1a2029` fill, `#566070` text). Hover (laptops only) lightens the fill. Disabled is the only thing that looks faded.
 - **Targets** are at least 44px; most are 48–52px.
-- **Laptops:** the heart sits at the end of the Export row (‹ Export › ♥, or Export ♥ in GPS art), with New run / New search on a row below; favourites have just the one row. Phones keep the heart beside All routes and New run.
+- **Laptops:** the heart sits at the end of the Export row (‹ Export › ♥, or Export ♥ in GPS art), with New search on a row below; favourites have just the one row. Phones keep the heart beside All routes and New search.
 - **Mode shelf:** every mode looks the same (grey icon, white on a lime pill with a lime label when current). No per-mode colours.
 
 ## Roles
@@ -76,7 +76,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Role | Class | Look | Used for |
 |---|---|---|---|
 | Primary | `.btn.btn-primary` | 52px lime pill, dark 16px semibold text, soft lime glow | Generate (loops and GPS art, 2026-11-16: GPS art's was Find) · Export (routes, GPS art and A to B) · Send to Garmin Connect and Done (export dialog), or Download GPX there when Send can't be done · Use it · Continue with Google · Finish signing in · Plan your own run (a shared link's page when it no longer works) · Plan a run (About) |
-| Secondary | `.btn.btn-secondary` | 48px pill, `--ltone` fill, `--lime-ink` text | Back · All routes · New run · New search · Email me a sign-in link · Undo · Clear · Sign out · Keep my account · Connect (Garmin Connect) · Download GPX and Copy link (export dialog) · Open, Copy link and Try again (Shared links, 44px) |
+| Secondary | `.btn.btn-secondary` | 48px pill, `--ltone` fill, `--lime-ink` text | Back · All routes · New search · Email me a sign-in link · Undo · Clear · Sign out · Keep my account · Connect (Garmin Connect) · Download GPX and Copy link (export dialog) · Open, Copy link and Try again (Shared links, 44px) |
 | Tertiary | `.btn.btn-tertiary`, `.drawer-link` | Lime words, no fill (faint lime when pressed) | Undo in the message bar · About · Privacy · Delete account · Disconnect (Garmin Connect) · Delete (Shared links) · Back to Runthe (settings pages, with a chevron) |
 | Danger | `.btn.btn-danger` | Red `#ff6a5f` pill, dark text | Delete my account |
 | Icon button | `.icon-btn` (+ `.close-btn`, `.nav-btn`, `.step`) | 48px circle (`.close-btn` 44px), `--tone` fill, white icon; `.nav-btn` is a 52px pill | − and + · previous and next · close (drawer, dialogs, route list) |
@@ -102,7 +102,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Map credits `.credits-btn` | under the top bar on phones; top right above Satellite on laptops, text sliding out to the left | Small icon (OSM attribution; open on load, closes after 5s) |
 | Satellite `#satellite`, My location `#locate`, Focus `#focus` | over the map, in that order from the top: stacked above the panel's left end on phones, 54px apart, Focus nearest the panel (beside A to B's Undo and Clear); on laptops in a column with the ⓘ at the top right of the map, moving aside for the route list (2026-11-16: a tall panel pushed them over the top bar). On phones they fade out when a tall panel leaves them no room under the top bar and the ⓘ (8px clear; a short phone with route info open and warnings, 2026-11-18): Satellite first, then My location, Focus only if it doesn't fit either; they come back as the panel shrinks. **Focus** (2026-11-23, the user): frame corners round a route with its start dot; frames what the mode has on the map, as a route is framed when it's shown (clear of the top bar, the panel and Undo and Clear, zoom 16 at most), or before there's a route (Loop planning, A to B with only A) centres the start in that room at the zoom you're at, 15 if further out. Every mode with a route has it (Loop, Favourites, A to B, GPS art's results); with nothing to frame (no start yet in Loop or A to B, GPS art while planning) it's disabled (the disabled look, like Undo with nothing to undo), so it doesn't leave a gap (the user: fading it out left an empty space) | Map buttons |
 | Back `#back` | loop planning, when there are routes | Secondary: "Back" on phones, "Back to routes" and the Esc key on laptops |
-| Back `#art-back` | GPS art, after New search | Secondary, the same as loop's: "Back" beside Generate on phones, "Back to results" and Esc above it on laptops |
+| Back `#art-back` | GPS art, after New search | Secondary, the same as loop's: "Back" beside Generate on phones, "Back to routes" and Esc above it on laptops |
 | Shorter / Longer `#dec`, `#inc` | loop planning | Icon buttons |
 | Distance `#distance` | loop planning | Field: at most two digits before the point and one after ("21.1"), trimmed as typed |
 | Presets `.chip` | loop planning | Choice chips |
@@ -114,7 +114,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Export dialog `#export-dialog` | from Export | Sheet: the route line (distance, kind, place), the Garmin Connect connection card where there's a Garmin service (staging, local; `#export-garmin`), then the buttons, then one note in `--dim`: "A GPX file opens in most running apps and watches." (2026-11-29, for anyone new to GPX files). The primary goes to what can be done now: Send to Garmin Connect when connected with Courses allowed (busy "Sending…", then the card's line turns lime "Sent to Garmin Connect. It goes to your watch at its next sync." and the primary becomes Done), otherwise Download GPX; Connect or Sign in sit inside the card. A failed send shows the pink note and keeps Send. **Copy link** `#export-link` (secondary): beside Download GPX when both are secondary, under it when Download GPX is the primary (`#export-pair`); it makes a short link (`r.rnthe.com/<id>`, js/share.js), copies it and shows the Link box `#export-link-box`; a link that can't be made is the pink note ("Couldn't make a link…", or too many: "That's a lot of links for now…") |
 | Favourite `#fav`, `#art-fav` | routes, GPS art found | Toggle |
 | Favourite `#p2p-fav` | A to B panel | Toggle. Once on, the route being made is that favourite: every change (a point, Undo, Lap) is saved to it 1.5 s after the last, so it stays on; off removes it; Clear starts a new route, off until hearted (Undo of Clear brings back the route, still saved) (2026-11-21) |
-| All routes `#list-toggle` (phones), New run `#edit`, New search `#art-new` | routes, GPS art found | Secondary |
+| All routes `#list-toggle` (phones), New search `#edit`, `#art-new` | routes, GPS art found | Secondary. One name for the same step in Loop and GPS art (2026-11-30, the user: Loop's was New run, which could read as recording a run, and GPS art's Back said "Back to results") |
 | Close `#list-close` | route list (phones) | Icon button |
 | Sort by climb `#list-sort` | route list heading, results only | Sort toggle |
 | Route row `.route-item`, heart `.ri-heart` | route list, favourites (newest first, no grouping) | Choice card, toggle |
