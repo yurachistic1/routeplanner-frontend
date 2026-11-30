@@ -38,6 +38,23 @@ export function downloadGPX({ points, heights }, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// Why a send failed, and what to do, in one or two sentences (2026-11-30,
+// the user: every failure said "check your connection", even a route the
+// service had refused as too long). err: from js/garmin.js, with the
+// service's reason and the HTTP status, or neither where it never answered.
+function sendFailed(err) {
+  switch (err.reason) {
+    case "rate_limited": return "Garmin's limit for today is reached. Try again tomorrow, or download the GPX.";
+    case "too_long": return "That's longer than Garmin Connect takes in one course (about 1,000 km, in 10,000 points). Download the GPX instead?";
+    case "bad_course": return "Runthe couldn't turn this route into a Garmin course. Download the GPX and import it in Garmin Connect instead?";
+    case "garmin_refused": return "Garmin Connect turned this route down. Try again, or download the GPX and import it there.";
+    case "garmin_down": return "Garmin Connect isn't answering just now. Try again in a few minutes, or download the GPX.";
+  }
+  if (!err.status) return "Couldn't reach Runthe's Garmin service. Check your connection and try again.";
+  if (err.status === 401) return "You've been signed out. Sign in again to send routes to your watch.";
+  return "Something went wrong on our side. Try again in a moment, or download the GPX.";
+}
+
 // Garmin takes courses of up to GARMIN_MAX_POINTS points: a longer line (a
 // GPX file of hundreds of km) is simplified until it fits, its heights
 // kept with the points that stay (2026-11-30).
@@ -241,10 +258,8 @@ export function createExport({ account, share }) {
         say("Garmin isn't connected any more. Connect again to send this route.");
       } else if (err.reason === "courses_off") {
         status = { connected: true, canSendCourses: false };
-      } else if (err.reason === "rate_limited") {
-        say("Garmin's limit for today is reached. Try again tomorrow, or download the GPX.");
       } else {
-        say("Garmin didn't take the route. Check your connection and try again.");
+        say(sendFailed(err));
       }
     } finally {
       send.removeAttribute("aria-busy");

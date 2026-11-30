@@ -64,7 +64,7 @@ export function createGarmin({ idToken }) {
     if (!res.ok) {
       const err = new Error(`Garmin service: ${res.status}`);
       err.status = res.status;
-      err.reason = (await res.json().catch(() => ({}))).reason; // not_connected, courses_off, rate_limited
+      err.reason = (await res.json().catch(() => ({}))).reason; // not_connected, courses_off, rate_limited; sending: too_long, bad_course, garmin_refused, garmin_down
       throw err;
     }
     return res.json();
