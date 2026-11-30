@@ -276,6 +276,19 @@ registerMode("edit", createP2PMode(map, ready, {
 createModeBar("loop", map);
 // Focus, over the map: frames the current mode's route (js/modes.js)
 document.getElementById("focus").addEventListener("click", focusMode);
+// Turning a phone or tablet round (portrait and landscape) changes the
+// room round the panel completely, so whatever the mode has on the map is
+// framed again in it, as Focus frames it (2026-11-30: a route on screen was
+// left 70% hidden after turning). Once the layout has settled; not on other
+// resizes. Not onto a short screen (a phone on its side, under 500px tall):
+// above its panel there's only a strip, and framing in it zoomed out to the
+// whole county; the map stays as it was there.
+let turned = null;
+const short = matchMedia("(max-width: 899px) and (max-height: 500px)");
+matchMedia("(orientation: portrait)").addEventListener("change", () => {
+  clearTimeout(turned);
+  turned = setTimeout(() => { if (!short.matches && !document.getElementById("focus").disabled) focusMode(); }, 400);
+});
 
 // A shared link (https://r.rnthe.com/<id>) comes here as #s=<id>: its route
 // opens in loop mode's route viewer (js/share.js).

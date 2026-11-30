@@ -560,6 +560,11 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
   .vignette { display: none; }
 
   .deck { padding: 12px; border-radius: 24px; }
+  /* Tablets and phones turned sideways (600-899px wide): the phone's panel,
+     no wider than 480px and centred, rather than stretched edge to edge
+     (an Export button 430px wide at 899px; 2026-11-30). What floats above
+     it (Satellite, My location, Focus; Undo and Clear) goes with it. */
+  @media (min-width: 600px) { .deck { left: max(12px, calc(50% - 240px)); right: max(12px, calc(50% - 240px)); } }
   /* Planning a run, kept compact so the map shows (2026-11-11): the
      distance on one line with "km" beside it, and Back beside Generate
      rather than a row of its own. */
