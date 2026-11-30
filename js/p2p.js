@@ -1390,7 +1390,7 @@ export function createP2PMode(map, mapReady, opts) {
     body.classList.toggle("edit-empty", EDIT && !n);
     if (EDIT) renderOffer();
     // the top bar: what a tap does next, then (with a route) the distance
-    $("p2p-hint").textContent = n ? "Tap to add a point" : EDIT ? "Choose a route to edit" : "Tap to set start";
+    $("p2p-hint").textContent = n ? "Tap to add a point" : EDIT ? "Choose a route" : "Tap to set start"; // Edit's: short, as its card says the rest ("…to edit" wrapped at 360 px)
     // Undo and Clear: Clear only with something to clear, Undo whenever
     // there's something to take back (a Clear too)
     body.classList.toggle("p2p-can-undo", undos.length > 0);
