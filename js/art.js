@@ -134,7 +134,7 @@ export function createArtMode(map, mapReady, opts) {
       } catch {
         return toast("Can't reach the server. Check your connection and try again.");
       }
-      if (res.status === 422) return toast("No map data here yet. Only the UK for now.");
+      if (res.status === 422) return toast("No map data here yet. Only the UK and Ireland for now.");
       if (!res.ok) {
         console.warn(`art: ${res.status}`); // the code for us; people get words
         return toast("Something went wrong on our side. Try again in a moment?");
