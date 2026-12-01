@@ -134,7 +134,7 @@ export function createArtMode(map, mapReady, opts) {
       } catch {
         return toast("Can't reach the server. Check your connection and try again.");
       }
-      if (res.status === 422) return toast("No map data here yet. Only the UK for now.");
+      if (res.status === 422) return toast("No map data here yet. Only the UK and Ireland for now.");
       if (!res.ok) {
         console.warn(`art: ${res.status}`); // the code for us; people get words
         return toast("Something went wrong on our side. Try again in a moment?");
@@ -616,5 +616,9 @@ export function createArtMode(map, mapReady, opts) {
     const r = current();
     return r && { ...r, kind: "art", shape: r.shape ?? state.shape?.name };
   };
-  return { enter, leave, canGoBack, goBack: backToResults, canFocus, focus, currentRoute };
+  // Its view kept only while it has something on the map, a route or your
+  // own shape placed: otherwise coming back leaves the map where it is, as
+  // Loop does (2026-11-30).
+  const keepsView = () => !!current() || (state.where === "free" && !!state.place);
+  return { enter, leave, canGoBack, goBack: backToResults, canFocus, focus, keepsView, currentRoute };
 }

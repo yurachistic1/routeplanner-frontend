@@ -18,7 +18,10 @@
 // Modes remember where they were: leaving one keeps its state (routes,
 // start, which route, planning or viewing) and where the map was, so coming
 // back from the shelf finds it exactly as it was (the map's view since
-// 2026-11-16). Favourites set keepsView: false, as they frame their own
+// 2026-11-16). The view only while the mode has something on the map
+// (a start, a point, a route): an empty one leaves the map where it is,
+// so a place found in one mode isn't lost going to another (2026-11-30).
+// Favourites set keepsView: false, as they frame their own
 // routes, and restores: "loop", as leaving them puts loop mode's view back
 // themselves (gliding to it). There
 // are no back buttons between modes; the shelf is the way between them (the
@@ -76,7 +79,8 @@ export function registerMode(id, {
   handlers.set(id, { canEnter, enter, leave, reselect, prepare, canGoBack, goBack, canFocus, focus, keepsView, restores });
 }
 
-// keepsView: true, false, or a function saying which for now (Edit's).
+// keepsView: true, false, or a function saying which for now (whether the
+// mode has anything on the map: Loop, A to B, Edit, GPS art).
 const keeps = (h) => (typeof h.keepsView === "function" ? h.keepsView() : h.keepsView);
 
 export const currentMode = () => current;
@@ -95,7 +99,10 @@ export function setMode(id) {
   const from = current && handlers.get(current);
   const was = current; // where it came from (before leaving favourites passes through Loop)
   handlers.get(id).prepare(was);
-  if (from && keeps(from) && map) views.set(current, { center: map.getCenter(), zoom: map.getZoom() });
+  if (from && map) {
+    if (keeps(from)) views.set(current, { center: map.getCenter(), zoom: map.getZoom() });
+    else views.delete(current); // left empty: nothing of an older view to go back to
+  }
   from?.leave();
   current = id;
   document.body.dataset.mode = id;
@@ -104,8 +111,8 @@ export function setMode(id) {
     b.classList.toggle("active", on);
     b.setAttribute("aria-current", on ? "page" : "false");
   }
-  // Back where this mode's map was, at once. A mode seen for the first time
-  // starts where the map is.
+  // Back where this mode's map was, at once. A mode seen for the first
+  // time, or left empty, starts where the map is.
   const view = views.get(id);
   if (view && keeps(handlers.get(id)) && from?.restores !== id) map.jumpTo(view);
   handlers.get(id).enter(was);

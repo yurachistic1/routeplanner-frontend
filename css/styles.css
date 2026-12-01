@@ -278,7 +278,40 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .sort-btn[aria-pressed="true"] { background: var(--ltone); color: var(--lime-ink); }
 @media (hover: hover) { .sort-btn[aria-pressed="true"]:hover { background: var(--ltone-2); } }
 .sort-btn[aria-pressed="true"]:active { background: var(--ltone-press); }
+.sort-btn[aria-expanded="true"] { background: var(--ltone-2); color: var(--lime-ink); }
 .sort-note { font-size: 14px; line-height: 1.25; color: var(--dim); min-width: 0; }
+/* Sort and filter menu (UI.md, 2026-11-30): a card under the button,
+   over the list. Sort: choice chips, one at a time. Direction: a compass,
+   any number picked, the start in the middle; each says how many loops
+   head that way, and one with none is disabled. */
+.list-menu {
+  position: absolute; z-index: 5; left: 12px; width: min(340px, calc(100% - 24px)); padding: 6px 14px 14px; border-radius: 18px;
+  background: var(--float); border: 1px solid var(--edge); box-shadow: 0 10px 28px rgba(0, 0, 0, .55); animation: map-menu-in .12s ease-out;
+}
+.list-menu[hidden] { display: none; }
+.list-menu-title { margin: 10px 2px 8px; font-size: 14px; font-weight: 600; color: var(--dim); }
+.list-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.list-menu-row .list-menu-title { margin: 4px 2px; }
+.list-menu .dir-any { height: 40px; padding: 0 6px; font-size: 14px; }
+.list-menu .dir-any[hidden] { display: none; }
+.list-menu .chips { flex-wrap: wrap; gap: 8px; }
+.list-menu .chip { flex: none; padding: 0 14px; white-space: nowrap; }
+.compass { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 52px); gap: 6px; justify-content: center; margin: 4px 0 10px; }
+.compass button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 14px; background: var(--tone); color: var(--text);
+  font-size: 15px; font-weight: 700; line-height: 1.1; transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
+}
+.compass button small { font: 500 13px "JetBrains Mono", monospace; color: var(--dim); }
+.compass button[aria-pressed="true"] { background: var(--neon); color: #0b1004; }
+.compass button[aria-pressed="true"] small { color: #2b3a0a; }
+.compass button:disabled { background: #1a2029; color: #566070; cursor: not-allowed; }
+.compass button:disabled small { color: #566070; }
+@media (hover: hover) { .compass button:not(:disabled):not([aria-pressed="true"]):hover { background: var(--tone-2); } }
+.compass button:active:not(:disabled) { transform: scale(.96); }
+.compass button:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+.compass-start { display: grid; place-items: center; }
+.compass-start i { width: 14px; height: 14px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
+.list-menu-note { margin: 0 2px; font-size: 14px; line-height: 1.35; color: var(--dim); }
 .sort-note:empty { display: none; }
 
 #route-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -320,13 +353,20 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .ri-num { font: 500 14px "JetBrains Mono"; }
 .ri-num::before { content: "#"; }
 .ri-place:not(:empty)::before { content: " · "; white-space: pre; }
-/* Same as the route info tab's dot: this route has warnings. */
-.ri-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; vertical-align: 1px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 6px rgba(255, 181, 71, .7); }
 /* The route's climb (2026-11-18; it was how far off the distance asked
    for), with a hill: in favourites saved without heights, nothing. */
 .ri-climb { font: 500 15px "JetBrains Mono"; color: var(--dim); grid-column: 3; grid-row: 1 / 3; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ri-climb svg { flex: none; color: var(--dim-2); }
 .ri-climb small { font-size: 13px; color: var(--dim-2); }
+/* the climb over the soft ground (2026-11-30), a brown bar for soft */
+.ri-stats { grid-column: 3; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.ri-stats .ri-climb { grid-column: auto; grid-row: auto; }
+.ri-soft { font: 500 15px "JetBrains Mono"; color: var(--dim); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ri-soft i { width: 14px; height: 6px; border-radius: 2px; background: var(--ground-soft); }
+.ri-soft small { font-size: 13px; color: var(--dim-2); }
+/* which way the loop heads from its start (Sort and filter's Direction) */
+.ri-dir { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: 14px; }
+.ri-dir svg { width: 12px; height: 12px; flex: none; color: var(--dim-2); }
 .ri-dist { grid-column: 2; grid-row: 1; font: 700 22px "JetBrains Mono"; line-height: 1.25; }
 .ri-dist small { font-size: 14px; color: var(--dim); }
 /* Route info: a tab on the panel's top edge opens a drawer above the route
@@ -341,8 +381,6 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .info-tab:active { transform: scale(.96); }
 .show-results.has-info .info-tab { display: flex; }
 .info-open .info-tab { background: var(--ltone); color: var(--lime-ink); }
-.info-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 6px rgba(255, 181, 71, .7); }
-.has-warnings .info-dot { display: block; }
 .route-info { display: none; }
 .info-open.has-info .route-info { display: block; animation: info-in .2s ease-out; }
 @keyframes info-in { from { opacity: 0; transform: translateY(6px); } }
@@ -365,6 +403,9 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 /* short screens: a shorter chart, so the map keeps some room above the
    panel with route info open */
 @media (max-height: 720px) { .profile-chart { height: 84px; } }
+/* with the surface bar along its bottom (js/profile.js), 8px taller */
+.profile-chart.with-surface { height: 120px; }
+@media (max-height: 720px) { .profile-chart.with-surface { height: 92px; } }
 .profile-chart svg { display: block; overflow: visible; max-width: none; }
 .pf-grid { stroke: rgba(255, 255, 255, .09); stroke-width: 1; }
 .pf-base { stroke: rgba(255, 255, 255, .22); stroke-width: 1; }
@@ -382,26 +423,63 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 .pf-fin { fill: #fff; stroke: #0b1004; stroke-width: 2.5; }
 .pf-cursor-line { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: .7; }
 .pf-cursor-dot { fill: var(--neon); stroke: var(--panel); stroke-width: 2; }
+/* the surface bar: each ground its colour, probably soft hatched */
+.pf-g0 { fill: var(--ground-unknown); }
+.pf-g1 { fill: var(--ground-paved); }
+.pf-g2 { fill: var(--ground-firm); }
+.pf-g3 { fill: var(--ground-soft); }
+.pf-g4 { fill: url(#pf-hatch); }
+.pf-hatch-bg { fill: var(--ground-soft-dark); }
 /* where you are on the profile, on the route */
 .profile-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--neon); border: 3px solid #0b1004; box-shadow: 0 0 10px rgba(var(--neon-rgb), .8); pointer-events: none; }
-.profile:not([hidden]) + .info-list { padding-top: 10px; border-top: 1px solid var(--edge); }
-.info-list { list-style: none; margin: 0; padding: 6px 0 0; display: grid; gap: 10px; }
-/* only warnings are listed, so with none there's no list (2026-11-29) */
-.info-list:empty { display: none; }
-.info-list li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; }
-.info-list b { display: block; font-size: 15px; font-weight: 600; color: var(--text); }
-.info-list li span:not(.info-mark) { display: block; font-size: 14px; line-height: 1.4; color: var(--dim); margin-top: 1px; }
-.info-mark {
-  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
-  font: 700 12px "JetBrains Mono", monospace; margin-top: 1px;
+/* Surface (js/surface.js, UI.md "Surface", 2026-11-30): the km on each
+   kind of ground under the chart. Phones: two by two, "?" beside them.
+   Laptops: listed, under a "Surface" heading with the "?", soft ground's
+   "probably" part on a line of its own. A route without heights has a bar
+   of its own above the kinds. */
+.surface { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "bar bar" "kinds help"; align-items: center; gap: 6px 10px; min-width: 0; }
+.surface[hidden] { display: none; }
+.surface-head { display: none; grid-area: head; font-size: 14px; font-weight: 600; color: var(--dim); }
+.surface .help-btn { grid-area: help; margin-right: 4px; }
+.surface.pending .help-btn { visibility: hidden; }
+.surface-bar { grid-area: bar; display: flex; height: 6px; overflow: hidden; border-radius: 2px; }
+.surface-bar[hidden] { display: none; }
+.surface-bar i { height: 100%; min-width: 1px; }
+.surface-bar .g0 { background: var(--ground-unknown); }
+.surface-bar .g1 { background: var(--ground-paved); }
+.surface-bar .g2 { background: var(--ground-firm); }
+.surface-bar .g3 { background: var(--ground-soft); }
+.surface-bar .g4, .sw-probable { background: repeating-linear-gradient(135deg, var(--ground-soft) 0 3px, var(--ground-soft-dark) 3px 6px); }
+.surface-kinds { grid-area: kinds; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 14px; color: var(--dim); }
+.surface-kinds li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.surface-kinds b { font-weight: 500; }
+.surface-kinds .km { font: 600 14px "JetBrains Mono", monospace; color: var(--text); }
+.surface-kinds .km small { font: 500 13px "Space Grotesk", sans-serif; color: var(--dim-2); }
+.surface-kinds .long, .surface-kinds .sub { display: none; }
+.surface-kinds .surface-wait { grid-column: 1 / -1; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.sw-unknown { background: var(--ground-unknown); }
+.sw-paved { background: var(--ground-paved); }
+.sw-firm { background: var(--ground-firm); }
+.sw-soft { background: var(--ground-soft); }
+.profile:not([hidden]) + .surface { margin-top: -4px; }
+@media (min-width: 900px) {
+  .surface { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head help" "bar bar" "kinds kinds"; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--edge); }
+  .profile:not([hidden]) + .surface { margin-top: 0; }
+  .surface-head { display: block; }
+  .surface .help-btn { justify-self: start; }
+  .surface-kinds { grid-template-columns: 1fr; gap: 6px; margin-top: 2px; font-size: 15px; }
+  .surface-kinds li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 2px 10px; }
+  .surface-kinds b { font-weight: 600; color: var(--text); }
+  .surface-kinds .long { display: inline; }
+  .surface-kinds .km { font-size: 15px; text-align: right; }
+  .surface-kinds .sub { display: flex; align-items: center; gap: 8px; grid-column: 2 / -1; font-size: 14px; }
 }
-.warn .info-mark { color: var(--bg); background: var(--amber); }
-/* Map key: how the map marks what's listed above (see main.js). */
-.info-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge); font-size: 13px; color: var(--dim); }
-.info-legend:empty { display: none; }
-.key { display: inline-flex; align-items: center; gap: 7px; }
-.key i { width: 20px; height: 3px; border-radius: 2px; }
-.key-country i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--neon) 0 5px, transparent 5px 9px); }
+/* What the kinds mean ("?"), over the map like A to B's help note: each
+   with its colour, and how the map marks soft ground. */
+.surface-help .sw { position: relative; top: 1px; margin-right: 10px; }
+.surface-help p { display: flex; align-items: baseline; }
+.surface-help .key-soft { display: inline-block; flex: none; width: 12px; height: 3px; margin-right: 10px; align-self: center; background: repeating-linear-gradient(90deg, var(--neon) 0 4px, transparent 4px 7px); }
 @media (prefers-reduced-motion: reduce) { .route-info { animation: none !important; } }
 
 /* Start marker: pink with a radar pulse while searching */
@@ -908,31 +986,6 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 /* a detail after the words, as Lap's length: quieter, numbers in mono */
 .map-pill-note { margin-left: -2px; color: var(--dim); font: 500 14px "JetBrains Mono", monospace; }
 
-/* ----- Warning line (UI.md; 2026-11-20, A to B's route info) -----
-   Route info's warning card made small: an amber mark, what it is in one
-   line, and a chevron; tap it for the why, which opens below. Its target
-   reaches 44px tall though it looks 36. */
-.warn-line {
-  position: relative; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 36px;
-  padding: 0 12px 0 9px; border-radius: 999px; background: rgba(255, 181, 71, .1); color: #ffdca8;
-  font-size: 14px; font-weight: 500; text-align: left; transition: transform .12s, background-color .15s;
-}
-.warn-line { max-width: 100%; }
-/* a long label: cut short, the why says it whole */
-.warn-line > span:not(.warn-mark) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.warn-line::before { content: ""; position: absolute; inset: -4px 0; }
-.warn-line[hidden] { display: none; }
-.warn-line svg { width: 16px; height: 16px; flex: none; opacity: .8; transition: transform .2s; }
-.warn-line[aria-expanded="true"] svg { transform: rotate(180deg); }
-@media (hover: hover) { .warn-line:hover { background: rgba(255, 181, 71, .16); } }
-.warn-line:active { transform: scale(.96); }
-.warn-mark {
-  width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: var(--amber); color: var(--bg); font: 700 11px "JetBrains Mono", monospace;
-}
-.warn-text { margin: -2px 0 0; font-size: 15px; line-height: 1.45; color: var(--dim); }
-.warn-text[hidden] { display: none; }
-
 /* ----- A to B mode (js/p2p.js) -----
    It shares the deck with the other modes: here loop's and GPS art's panels,
    loop's start marker, list and top-bar text are hidden, and A to B's own
@@ -965,12 +1018,38 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
 .icon-btn.help-btn { position: relative; width: 24px; height: 24px; flex: none; font-size: 14px; font-weight: 700; color: var(--dim); }
 .icon-btn.help-btn::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; } /* a 44px target */
 .icon-btn.help-btn[aria-expanded="true"] { background: var(--ltone); color: var(--lime-ink); }
+/* Settings menu (UI.md, 2026-11-30): a button with the sliders, a lime dot
+   on it while anything in it is on; tapped, a card over the map above the
+   panel, as the help note, with a switch for each setting and a line on
+   what it does, under the scope it changes. */
+.settings-btn { position: relative; width: 44px; height: 44px; flex: none; }
+.settings-btn[aria-expanded="true"] { background: var(--ltone); color: var(--lime-ink); }
+.settings-dot { display: none; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--neon); box-shadow: 0 0 6px rgba(var(--neon-rgb), .7); }
+.settings-btn.on .settings-dot { display: block; }
+.settings-menu {
+  position: absolute; z-index: 6; right: 0; bottom: calc(100% + 10px); width: min(320px, 100%); padding: 6px; border-radius: 18px;
+  display: grid; gap: 2px; background: var(--float); border: 1px solid var(--edge); box-shadow: 0 10px 28px rgba(0, 0, 0, .55); animation: map-menu-in .12s ease-out;
+}
+.settings-menu[hidden] { display: none; }
+.settings-title { margin: 8px 12px 2px; font-size: 13px; font-weight: 600; color: var(--dim); }
+.settings-menu .switch-row { width: 100%; justify-content: space-between; padding: 10px 12px; border-radius: 12px; }
+@media (hover: hover) { .settings-menu .switch-row:hover:not(:disabled) { background: var(--tone-2); } }
+.switch-row:focus-visible { outline: 3px solid var(--neon); outline-offset: -3px; }
+.switch-text { display: grid; gap: 2px; min-width: 0; }
+.switch-text b { font-weight: 600; }
+.switch-text span { font-size: 14px; line-height: 1.3; color: var(--dim); }
 .help-card {
   position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(100% + 10px); padding: 14px 16px; border-radius: 18px;
   background: var(--float); border: 1px solid var(--edge); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
   font-size: 15px; line-height: 1.4; color: var(--dim); animation: map-menu-in .12s ease-out;
 }
 .help-card[hidden] { display: none; }
+/* Laptops: beside the panel, level with its foot (so a short panel's card
+   can't run off the bottom), as above it a tall panel's card ran off the
+   top (2026-11-30). Too tall for the room, it scrolls (js/ui.js fitCard). */
+@media (min-width: 900px) {
+  .help-card, .settings-menu { left: calc(100% + 12px); right: auto; bottom: 0; top: auto; width: 340px; }
+}
 .help-card p { margin: 0; }
 .help-card p + p { margin-top: 6px; }
 .help-card b { font-weight: 600; color: var(--text); }
@@ -1005,7 +1084,7 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
 .scope:active:not(:disabled) { transform: scale(.96); }
 .scope:active:not(:disabled) .scope-dots i, .scope:active:not(:disabled) .scope-dots::before { background: var(--text); }
 @media (prefers-reduced-motion: reduce) { .scope, .scope-dots i, .scope-dots::before, .scope-dots::after { transition: none; } }
-/* From the first leg: the elevation and any warning, then Export and the
+/* From the first leg: the elevation and surface, then Export and the
    heart. p2p-has-route follows them as they grow in and shrink away (it
    comes off once they're gone); p2p-has-leg, for everything else that
    comes with a route, changes at once, so it all moves together. */
@@ -1032,8 +1111,8 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
   body:is([data-mode="p2p"], [data-mode="edit"]) .p2p .profile-chart,
   body:is([data-mode="p2p"], [data-mode="edit"]) .deck-grip { display: none !important; }
   body:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history { position: static; max-width: none; margin-bottom: 10px; }
-  /* the panel scrolls inside, so the help note opens in it, under the heading */
-  .help-card { position: static; margin-top: 10px; box-shadow: none; }
+  /* the panel scrolls inside, so the help note and settings open in it, under the heading */
+  .help-card, .settings-menu { position: static; margin-top: 10px; box-shadow: none; width: auto; }
 }
 /* No heights (GPS art, some GPX): no chart, its header line stays. */
 .profile.no-heights .profile-chart { display: none; }
@@ -1100,11 +1179,16 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
 #p2p-clear { order: 3; }
 #p2p-lap { order: 4; }
 :is([data-mode="p2p"], [data-mode="edit"]):is(.p2p-has-point, .p2p-can-undo, .p2p-can-redo) .p2p-history { display: flex; }
-/* Folded with a warning hidden: the grip's pill turns amber, so it says
-   there's something to see where you'd tap to see it (was a dot beside
-   it, which floated on the panel's edge, 2026-11-21). */
-body:is([data-mode="p2p"], [data-mode="edit"]).p2p-folded.p2p-warnings #p2p-grip i { background: var(--amber); }
-body:is([data-mode="p2p"], [data-mode="edit"]).p2p-folded.p2p-warnings #p2p-grip:active i { background: var(--text); }
+/* Laptops: in the map's bottom-right corner instead, 16px from the edges,
+   out of the panel's way (2026-11-30, the user). Placed from the panel,
+   which holds them (it's glass, so nothing in it can be fixed to the
+   screen): its padding box's right edge is 411px from the left and its
+   bottom --above-modebar + 1px up from the screen's. */
+@media (min-width: 900px) {
+  body:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history {
+    right: calc(411px + 16px - 100vw); bottom: calc(16px - 1px - var(--above-modebar)); max-width: calc(100vw - 411px - 32px);
+  }
+}
 /* Waypoints (UI.md): the start keeps loop's pink, vias are dark beads,
    the finish is chequered. Small, and they take no taps: a tap near one
    lands on it. */

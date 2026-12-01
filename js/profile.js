@@ -30,8 +30,15 @@
 // route.descent (metres, shown beside the climb), and route.marks,
 // [{ m, kind: "via" | "finish" }]: the waypoints, metres from the start,
 // drawn on the chart like on the map.
+//
+// A route with a surface (js/surface.js: route.surface, over route.raw)
+// gets a bar along the bottom of the chart, under its baseline, on the
+// same distance scale: what the ground is like where (2026-11-30).
+
+import { runsOf } from "./surface.js";
 
 const MIN_SPAN = 10; // metres
+const BAR_PX = 6; // the surface bar's height, with a 1px gap above it
 const SMOOTH = 0.015; // of the route's length, at least SMOOTH_MIN metres
 const SMOOTH_MIN = 100;
 const HEIGHT_DEFAULT = 112; // the chart's height, px, if its CSS box doesn't say (it's shorter on short screens)
@@ -229,6 +236,17 @@ function marksSVG(marks, hs, step, X, Y, y0, y1) {
 // Renders the profile of route r into el (a .profile block with a
 // .profile-head and a .profile-chart), or hides it if r has no heights.
 // scale is from sharedScale, or none for a scale of r's own.
+// The surface's runs as a bar under the chart, its top at y. Probably
+// soft is hatched.
+function surfaceBar(runs, X, y) {
+  return `<defs><pattern id="pf-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect class="pf-hatch-bg" width="6" height="6"/><rect class="pf-g3" width="3" height="6"/></pattern></defs>` +
+    runs.map((s) => {
+      const x = X(s.from), w = Math.max(X(s.to) - x, 0.8); // the shortest still shows
+      return `<rect class="pf-g pf-g${s.ground}" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${BAR_PX}"/>`;
+    }).join("");
+}
+
 export function renderProfile(el, r, { onPoint, scale } = {}) {
   if (!el) return;
   el.hidden = !hasProfile(r);
@@ -240,6 +258,10 @@ export function renderProfile(el, r, { onPoint, scale } = {}) {
   const chart = el.querySelector(".profile-chart");
   const hs = drawn(r);
   const total = r.elevationStep * (hs.length - 1); // metres
+  // the surface's runs along the chart, worked out once per route
+  if (r.surface && r.raw && r._runs?.of !== r.surface) r._runs = { of: r.surface, runs: runsOf(r.raw, r.surface.spans, total) };
+  const runs = r.surface && r.raw ? r._runs.runs : null;
+  chart.classList.toggle("with-surface", !!runs); // a little taller, for the bar
   const xMax = scale?.xMax ?? total;
   const target = scale?.target ?? null;
   const climbText = `<b>${Math.round(r.climb ?? 0)}</b> m climb` +
@@ -253,7 +275,7 @@ export function renderProfile(el, r, { onPoint, scale } = {}) {
   const ticks = [];
   for (let v = y.min; v <= y.max + 1e-9; v += y.step) ticks.push(v);
   const left = Math.max(...ticks.map((v) => String(v).length)) * CHAR + 8;
-  const top = 10, bottom = 22, right = 6;
+  const top = 10, bottom = 22 + (runs ? BAR_PX + 2 : 0), right = 6;
   const pw = width - left - right, ph = HEIGHT - top - bottom;
   const X = (m) => left + (m / xMax) * pw;
   const Y = (h) => top + (1 - (h - y.min) / (y.max - y.min)) * ph;
@@ -295,6 +317,7 @@ export function renderProfile(el, r, { onPoint, scale } = {}) {
       <path class="pf-area" d="${area}"/>
       <path class="pf-line" d="${line}"/>
       <line class="pf-base" x1="${left}" x2="${width - right}" y1="${top + ph}" y2="${top + ph}"/>
+      ${runs ? surfaceBar(runs, X, top + ph + 1) : ""}
       ${target ? `<line class="pf-target" x1="${X(target * 1000).toFixed(1)}" x2="${X(target * 1000).toFixed(1)}" y1="${top}" y2="${top + ph}"/>` : ""}
       ${xlabels}
       ${marksSVG(r.marks, hs, r.elevationStep, X, Y, top, top + ph)}

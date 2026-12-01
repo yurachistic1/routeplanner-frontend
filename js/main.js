@@ -77,7 +77,9 @@ function routePadding({ list = false, over = null } = {}) {
     if (desktop.matches) {
       const out = list && document.body.classList.contains("show-results");
       const listW = out ? document.querySelector(".list").offsetWidth : 0; // none for a shared link's route
-      return { top: 60, bottom: 60, left: deck.right + 40, right: listW ? listW + 40 : 60 };
+      // A to B and Edit: room for Undo, Redo and Clear in the bottom-right corner
+      const corner = document.body.matches(':is([data-mode="p2p"], [data-mode="edit"])');
+      return { top: 60, bottom: corner ? 90 : 60, left: deck.right + 40, right: listW ? listW + 40 : 60 };
     }
     const floor = floorOf(deck, over);
     // Clear of the round buttons standing above the panel on the left
@@ -135,8 +137,8 @@ const app = createLoopMode(map, ready, {
   formatIndex: (i) => String(i + 1).padStart(2, "0"),
   exportRoute: (r) => exporter.open(r),
   padding: routePadding({ list: true }),
-  // Uncertain (countryside) paths, which route info warns about, are dashed (see
-  // shapeRoute in loop.js).
+  // Soft ground (js/surface.js; uncertain paths until 2026-11-30) is dashed
+  // (see shapeRoute in loop.js).
   // The route draws under the map's labels and icons, so they stay readable.
   addRouteLayers(map) {
     const part = (p) => ["==", ["get", "part"], p];
@@ -146,9 +148,9 @@ const app = createLoopMode(map, ready, {
     add({ id: "route", type: "line", source: "route", layout, filter: part("plain"),
       paint: { "line-color": "#c8ff2e", "line-width": W(2.2, 4.5), "line-opacity": FADE } });
     // Dark under the dashes, so the gaps read as gaps rather than glow.
-    add({ id: "route-country-gaps", type: "line", source: "route", layout, filter: part("country"),
+    add({ id: "route-soft-gaps", type: "line", source: "route", layout, filter: part("soft"),
       paint: { "line-color": "#151a22", "line-width": W(2.2, 4.5), "line-opacity": GLOW } });
-    add({ id: "route-country", type: "line", source: "route", filter: part("country"),
+    add({ id: "route-soft", type: "line", source: "route", filter: part("soft"),
       layout: { "line-cap": "butt", "line-join": "round" },
       paint: { "line-color": "#c8ff2e", "line-width": W(2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": FADE } });
     // along the whole line, not its parts, so they keep their spacing where a dashed stretch starts
@@ -227,9 +229,9 @@ const p2pLayers = (src) => (map) => {
     paint: { "line-color": "#4f6328", "line-width": width("h", 6, 13), "line-blur": W(1.5, 4), "line-opacity": glow } });
   add({ id: `${src}-route`, type: "line", source: src, layout, filter: kind("plain"),
     paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-opacity": fade } });
-  add({ id: `${src}-country-gaps`, type: "line", source: src, layout, filter: kind("country"),
+  add({ id: `${src}-soft-gaps`, type: "line", source: src, layout, filter: kind("soft"),
     paint: { "line-color": "#151a22", "line-width": width("w", 2.2, 4.5), "line-opacity": glow } });
-  add({ id: `${src}-country`, type: "line", source: src, filter: kind("country"),
+  add({ id: `${src}-soft`, type: "line", source: src, filter: kind("soft"),
     layout: { "line-cap": "butt", "line-join": "round" },
     paint: { "line-color": "#c8ff2e", "line-width": width("w", 2.2, 4.5), "line-dasharray": [2.6, 1.8], "line-opacity": fade } });
   // Arrows on single lines and counted-out lanes, each pass its own way;

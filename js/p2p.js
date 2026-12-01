@@ -36,7 +36,7 @@
 // deck (#p2p-*) and #p2p-hint, #p2p-distance in the top bar. Body classes
 // (CSS reads them in this mode only): p2p-has-point, p2p-has-leg,
 // p2p-has-route (the route's part of the panel, as it grows and shrinks),
-// p2p-can-undo, p2p-can-redo, p2p-folded, p2p-warnings; edit-empty (Edit
+// p2p-can-undo, p2p-can-redo, p2p-folded; edit-empty (Edit
 // with nothing in it). The Edit mode is a second copy, sharing all of
 // these (see "Edit").
 
@@ -49,13 +49,13 @@ import { attachGrip, createSmoother } from "./panel.js";
 import { createLongPress, createPointDrag } from "./pointdrag.js";
 import { climbOf, heightsAt, renderProfile, shrinkProfile, smoothHeights } from "./profile.js";
 import { whyNotHere } from "./spot.js";
-import { $, hideToast, toast } from "./ui.js";
+import { attachSurfaceHelp, renderSurface, runsOf, surfaceAlong, totalsOf } from "./surface.js";
+import { $, fitCard, hideToast, toast } from "./ui.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 const body = document.body;
 const half = (z) => Math.round(z * 2) / 2;
 const km = (m) => (m / 1000).toFixed(1);
-const COUNTRY_WARN_M = 100; // as loop.js: uncertain paths are worth a warning from 100 m
 const SNAP_WAYPOINT_PX = 22; // a tap this close to a waypoint lands on it
 const SNAP_LAST_PX = 6; // but on the last one only this close: a second tap on the same spot
 const SNAP_ROUTE_PX = 12; // and this close to the route, on the route
@@ -100,11 +100,12 @@ const MAX_LEG_M = 20000;
  */
 export function createP2PMode(map, mapReady, opts) {
   // points: the waypoints, [lon, lat]. Leg i runs from points[i] to
-  // points[i + 1]: { routing, minimiseClimb, tap (the tap that placed it,
-  // as routeLeg takes it, to route it again; null on a lap's copies),
-  // points ([lon, lat], its line), elevation (heights evenly spaced from
-  // its first point to its last, as the map has them, or null), country
-  // ([[i, j]] spans of uncertain path, by point) }. A leg joined from two
+  // points[i + 1]: { routing, minimiseClimb, minimiseSoft, tap (the tap
+  // that placed it, as routeLeg takes it, to route it again; null on a
+  // lap's copies), points ([lon, lat], its line), elevation (heights evenly
+  // spaced from its first point to its last, as the map has them, or null),
+  // surface ([[i, j, ground]] spans by point, js/surface.js, or null where
+  // not known) }. A leg joined from two
   // when the point between them was removed also has joined: true (its
   // line isn't routed end to end), mixed (its parts were routed different
   // ways: routed again, it's Shortest), startFree and freeEnd (whether its
@@ -114,7 +115,7 @@ export function createP2PMode(map, mapReady, opts) {
   // lap: { length, count } after Lap: how long that lap is and how many
   // times the route runs it now (the counter in Lap's arrow, 2026-11-23),
   // null after anything else
-  const state = { points: [], legs: [], routing: "pleasant", minimiseClimb: false, scope: "next", pick: null, lap: null };
+  const state = { points: [], legs: [], routing: "pleasant", minimiseClimb: false, minimiseSoft: false, scope: "next", pick: null, lap: null };
   const undos = []; // earlier { points, legs, session, lap, routing (a change of a leg's routing) }, newest last
   const redos = []; // the same, undone, for Redo, the last undone last
   // The route being made, from the first point until Clear: once hearted,
@@ -206,13 +207,14 @@ export function createP2PMode(map, mapReady, opts) {
   // reach: how near a way to must be (reachAt, at the zoom of the tap).
   // Freehand legs are asked too, for their heights; without an answer
   // they're drawn all the same, with none.
-  async function routeLeg(tap, { routing, minimiseClimb }) {
+  async function routeLeg(tap, { routing, minimiseClimb, minimiseSoft }) {
     const { from, to, join, reach } = tap;
-    const leg = { routing, minimiseClimb, tap, points: [from, to], elevation: null, country: [] };
+    const leg = { routing, minimiseClimb, minimiseSoft, tap, points: [from, to], elevation: null, surface: null };
     let data;
     try {
-      // the server doesn't use Minimise climb on Freehand, so one answer does for both
-      data = await askLeg({ from: [from[1], from[0]], to: [to[1], to[0]], routing, minimiseClimb: routing !== "freehand" && minimiseClimb, join, reach });
+      // the server doesn't use the settings on Freehand, so one answer does for every setting
+      const free = routing === "freehand";
+      data = await askLeg({ from: [from[1], from[0]], to: [to[1], to[0]], routing, minimiseClimb: !free && minimiseClimb, minimiseSoft: !free && !!minimiseSoft, join, reach });
     } catch (err) {
       if (routing === "freehand" && err.reason !== "too_far") return leg;
       throw err;
@@ -221,7 +223,7 @@ export function createP2PMode(map, mapReady, opts) {
       ...leg,
       points: data.path.map(([lat, lon]) => [lon, lat]),
       elevation: data.elevation?.length > 1 ? data.elevation : null,
-      country: data.countryPathSpans ?? [],
+      surface: data.surface?.spans?.length ? data.surface.spans : null,
     };
   }
   // The leg for a tap, routed as settings say, or why there's none:
@@ -265,7 +267,7 @@ export function createP2PMode(map, mapReady, opts) {
     const id = ++taps;
     waiting.push(id);
     // as chosen when tapped for the next leg (kept aside while a leg is selected)
-    const { routing, minimiseClimb } = state.scope === "leg" && nextChoice ? nextChoice : state;
+    const { routing, minimiseClimb, minimiseSoft } = state.scope === "leg" && nextChoice ? nextChoice : state;
     queue = queue.then(async () => {
       if (dropped.has(id)) return;
       if (!state.points.length) {
@@ -288,7 +290,7 @@ export function createP2PMode(map, mapReady, opts) {
       const far = segLength(from, ll);
       if (far > MAX_LEG_M) return refuse("too_far", { far });
       const join = state.legs.length ? endFree(state.legs.at(-1)) : placedFree.has(state.points[0]);
-      const got = await legFor({ from, to: ll, join, reach: reachAt(ll) }, { routing, minimiseClimb });
+      const got = await legFor({ from, to: ll, join, reach: reachAt(ll) }, { routing, minimiseClimb, minimiseSoft });
       if (dropped.has(id)) return;
       if (got.refused) return refuse(got.refused, got.detail);
       const { leg } = got;
@@ -346,7 +348,7 @@ export function createP2PMode(map, mapReady, opts) {
     const { legs, points } = state;
     const leg = legs[lap.leg], pts = leg.points;
     const rest = [points.at(-1), ...pts.slice(lap.seg + 1)];
-    const out = lineLength(rest) > 1 ? [{ ...leg, tap: null, points: rest, elevation: cutHeights(leg, lap), country: cutSpans(leg.country, lap.seg) }] : [];
+    const out = lineLength(rest) > 1 ? [{ ...leg, tap: null, points: rest, elevation: cutHeights(leg, lap), surface: cutSpans(leg.surface, lap.seg) }] : [];
     return [...out, ...legs.slice(lap.leg + 1).map((l) => ({ ...l, tap: null }))];
   }
   // The heights from the pass to the leg's end, evenly spaced over that
@@ -368,9 +370,10 @@ export function createP2PMode(map, mapReady, opts) {
   }
   // Uncertain stretches ([from, to] point indices) after point seg, for
   // the leg's points from seg on, the first being here.
-  const cutSpans = (spans, seg) => (spans ?? [])
+  // A leg's surface spans from segment seg on (null stays null).
+  const cutSpans = (spans, seg) => spans && spans
     .filter(([, e]) => e > seg)
-    .map(([s, e]) => [Math.max(0, s - seg), e - seg]);
+    .map(([s, e, g]) => [Math.max(0, s - seg), e - seg, g]);
 
   // Lap goes in the queue with the taps, so it comes after any still
   // being routed, and Undo can take it back before it's placed.
@@ -424,7 +427,7 @@ export function createP2PMode(map, mapReady, opts) {
       const pts = [...points].reverse();
       const back = [...legs].reverse().map((l, k) => {
         const m = l.points.length - 1, from = pts[k], to = pts[k + 1];
-        const out = { ...l, points: flip(l.points), elevation: flip(l.elevation), country: (l.country ?? []).map(([s, e]) => [m - e, m - s]) };
+        const out = { ...l, points: flip(l.points), elevation: flip(l.elevation), surface: l.surface && l.surface.map(([s, e, g]) => [m - e, m - s, g]).reverse() };
         if (l.joined) Object.assign(out, { startFree: l.freeEnd, freeEnd: l.startFree });
         // a re-route as Last leg goes as a tap's would: from its new start, off the paths if its old end was
         out.tap = l.tap ? { from, to, join: endFree(l), reach: reachAt(to) } : null;
@@ -771,7 +774,7 @@ export function createP2PMode(map, mapReady, opts) {
       // after a Freehand leg (or from a point left off the paths) a routed leg starts with a straight join
       const join = moving.has(k) ? !onWay : leg.tap ? leg.tap.join : k === 0 ? free : endFree(legs[k - 1]);
       const tap = { from, to, join, reach: reachAt(to) };
-      const settings = { routing: leg.routing, minimiseClimb: leg.minimiseClimb };
+      const settings = { routing: leg.routing, minimiseClimb: leg.minimiseClimb, minimiseSoft: leg.minimiseSoft };
       const key = JSON.stringify([from, to, join, settings]);
       if (!asked.has(key)) asked.set(key, legFor(tap, settings));
       const got = await asked.get(key);
@@ -933,7 +936,7 @@ export function createP2PMode(map, mapReady, opts) {
   addEventListener("keydown", (e) => { if (menu && e.key === "Escape") closeMenu(); });
 
   // Splits leg k (hit, from legAt) in two at the spot: the same line,
-  // heights and uncertain stretches, cut there, and the same routing. Its
+  // heights and surface, cut there, and the same routing. Its
   // Lap copies split the same way, sharing the new point and lines, so
   // they stay copies. An Undo step, like any new point.
   function addPointAt({ k, seg, t, at }) {
@@ -942,9 +945,9 @@ export function createP2PMode(map, mapReady, opts) {
     if (d0 < 1 || length - d0 < 1) return; // on a point already
     const point = [at[0], at[1]];
     const first = { points: [...pts.slice(0, seg + 1), point], elevation: leg.elevation && sliceHeights(leg.elevation, length, 0, d0),
-      country: (leg.country ?? []).filter(([s]) => s <= seg).map(([s, e]) => [s, Math.min(e, seg + 1)]) };
+      surface: leg.surface && leg.surface.filter(([s]) => s <= seg).map(([s, e, g]) => [s, Math.min(e, seg + 1), g]) };
     const second = { points: [point, ...pts.slice(seg + 1)], elevation: leg.elevation && sliceHeights(leg.elevation, length, d0, length),
-      country: cutSpans(leg.country, seg) };
+      surface: cutSpans(leg.surface, seg) };
     const points = [state.points[0]], legs = [];
     state.legs.forEach((l, i) => {
       if (l.points === pts) {
@@ -1004,8 +1007,7 @@ export function createP2PMode(map, mapReady, opts) {
     }
     commit(pts, legs);
   }
-  // Legs a and b as one leg, their lines, heights and uncertain stretches
-  // end to end (a Lap's copies joined the same way share one line, so they
+  // Legs a and b as one leg, their lines, heights and surfaces end to end (a Lap's copies joined the same way share one line, so they
   // stay copies). startFree: whether a's first point is off the paths.
   const joins = new WeakMap(); // a.points → b.points → the joined line
   function joinLegs(a, b, startFree) {
@@ -1015,7 +1017,8 @@ export function createP2PMode(map, mapReady, opts) {
       line = {
         points: [...a.points, ...b.points.slice(1)],
         elevation: a.elevation && b.elevation ? joinHeights(a.elevation, la, b.elevation, lb) : null,
-        country: [...(a.country ?? []), ...(b.country ?? []).map(([s, e]) => [s + shift, e + shift])],
+        // where one's surface isn't known, it's unknown ground
+        surface: a.surface || b.surface ? [...spansOf(a), ...spansOf(b).map(([s, e, g]) => [s + shift, e + shift, g])] : null,
       };
       if (!joins.has(a.points)) joins.set(a.points, new WeakMap());
       joins.get(a.points).set(b.points, line);
@@ -1026,11 +1029,14 @@ export function createP2PMode(map, mapReady, opts) {
       ...line, joined: true, mixed,
       routing: mixed ? "shortest" : a.routing, // routed again, a mixed leg is Shortest (the user, 2026-11-26)
       minimiseClimb: mixed ? false : a.minimiseClimb,
+      minimiseSoft: mixed ? false : a.minimiseSoft,
       startFree, freeEnd: endFree(b),
       // a tap's way, to re-route it as Last leg; none on a Lap's copies
       tap: a.tap || b.tap ? { from: a.tap?.from ?? a.points[0], to: b.tap?.to ?? end, join: a.tap?.join ?? startFree, reach: b.tap?.reach ?? reachAt(end) } : null,
     };
   }
+  // A leg's surface spans, unknown ground all along where it has none.
+  const spansOf = (l) => l.surface ?? (l.points.length > 1 ? [[0, l.points.length - 1, 0]] : []);
   // Heights ha over la metres, then hb over lb, evenly spaced over the two.
   function joinHeights(ha, la, hb, lb) {
     const length = la + lb, n = Math.max(2, Math.round(length / HEIGHT_STEP_M) + 1);
@@ -1059,8 +1065,8 @@ export function createP2PMode(map, mapReady, opts) {
 
   // ----- the whole route -----
   // The legs as one route: its line, length, heights (evenly spaced, as
-  // js/profile.js wants them), climb and descent, uncertain paths and where
-  // the waypoints are along it.
+  // js/profile.js wants them), climb and descent, surface and where the
+  // waypoints are along it.
   // Worked out again only when the route changes (render runs for much
   // else; 2026-11-30: a 1,000 km file's heights are 200,000 samples).
   let wholeOf = null; // { legs, points, session, route }
@@ -1077,13 +1083,16 @@ export function createP2PMode(map, mapReady, opts) {
     const raw = [points[0]], spans = [];
     const legEnds = []; // metres from the start to each leg's end
     const samples = []; // [metres from the start, height]
-    let distance = 0, uncertain = 0;
+    let distance = 0, known = false;
     for (const leg of legs) {
       const offset = raw.length - 1;
       raw.push(...leg.points.slice(1));
-      for (const [s, e] of leg.country ?? []) {
-        spans.push([offset + s, offset + e]);
-        uncertain += lineLength(leg.points.slice(s, e + 1));
+      // the surface: legs without (a GPX file's, until it's looked up) count as unknown ground
+      known ||= !!leg.surface;
+      for (const [s, e, g] of spansOf(leg)) {
+        const last = spans.at(-1);
+        if (last && last[2] === g && last[1] === offset + s) last[1] = offset + e;
+        else spans.push([offset + s, offset + e, g]);
       }
       // a leg's heights run evenly over its own length, as measured here
       const length = lineLength(leg.points), hs = leg.elevation;
@@ -1095,7 +1104,7 @@ export function createP2PMode(map, mapReady, opts) {
     const r = {
       raw, distance, closed: false, // never smoothed round the end on the chart, even closed
       loopClosed: closed,
-      info: { countryPaths: Math.round(uncertain), countryPathSpans: spans },
+      surface: known ? totalsOf(raw, spans) : null,
       marks: legEnds.map((m, i) => ({ m, kind: i === legEnds.length - 1 && !closed ? "finish" : "via" })),
     };
     // a route opened in Edit without heights stays without (the user,
@@ -1294,12 +1303,8 @@ export function createP2PMode(map, mapReady, opts) {
   // ----- the panel and top bar -----
   const smooth = createSmoother();
   const grip = $("p2p-grip");
-  // The grip's label says when folding hides a warning (its pill turns
-  // amber then, in CSS).
   function labelGrip() {
-    const on = body.classList.contains("p2p-folded");
-    const warn = on && body.classList.contains("p2p-warnings");
-    grip.setAttribute("aria-label", on ? `Show route details${warn ? ", with a warning" : ""}` : "Hide route details");
+    grip.setAttribute("aria-label", body.classList.contains("p2p-folded") ? "Show route details" : "Hide route details");
   }
   // keep: once opened, move the map so the panel covers none of the route
   // (keepInView; false: not when the map is going back to a view that was
@@ -1317,7 +1322,7 @@ export function createP2PMode(map, mapReady, opts) {
   // It starts folded (the user, 2026-11-30): on a phone the chart took
   // half the screen as soon as there was a leg, and grew and shrank again
   // with Undo and Redo of the first one. The first leg brings only Export
-  // and the heart; the grip opens the chart and any warning, and the panel
+  // and the heart; the grip opens the chart and the surface, and the panel
   // stays as you leave it. (Folding only works on phones, CSS.)
   body.classList.add("p2p-folded");
   labelGrip();
@@ -1348,9 +1353,9 @@ export function createP2PMode(map, mapReady, opts) {
   const scopes = () => SCOPES.filter((s) => s === "next" || (s === "last" && canCompare()) || (s === "leg" && state.pick != null));
   // A leg and a Lap's copies of it (the same leg, sharing one line), by index.
   const copiesOf = (k) => state.legs.flatMap((l, i) => (l.points === state.legs[k]?.points ? [i] : []));
-  let nextChoice = null; // the next leg's routing and Minimise climb, kept while a leg is selected
+  let nextChoice = null; // the next leg's routing and settings, kept while a leg is selected
   let pickLegs = new Map(); // the selected leg as routed each way so far, by routing, to go back to at once
-  const routingKey = ({ routing, minimiseClimb, joined }) => (joined ? "joined" : routing === "freehand" ? routing : `${routing}|${minimiseClimb}`);
+  const routingKey = ({ routing, minimiseClimb, minimiseSoft, joined }) => (joined ? "joined" : routing === "freehand" ? routing : `${routing}|${minimiseClimb}|${!!minimiseSoft}`);
   function renderChoices() {
     for (const b of document.querySelectorAll("[data-routing]")) {
       const on = b.dataset.routing === state.routing;
@@ -1358,6 +1363,11 @@ export function createP2PMode(map, mapReady, opts) {
       b.setAttribute("aria-checked", on);
     }
     $("p2p-climb").setAttribute("aria-checked", state.minimiseClimb);
+    $("p2p-soft").setAttribute("aria-checked", state.minimiseSoft);
+    // the settings button's dot: something in it is on
+    const on = [state.minimiseClimb && "Minimise climb", state.minimiseSoft && "Minimise soft ground"].filter(Boolean);
+    $("p2p-settings").classList.toggle("on", on.length > 0);
+    $("p2p-settings").setAttribute("aria-label", `Routing settings${on.length ? `: ${on.join(" and ")} on` : ""}`);
   }
   const SCOPE_NAMES = { next: "Next leg", last: "Last leg", leg: "Selected leg" };
   function renderScope() {
@@ -1365,6 +1375,7 @@ export function createP2PMode(map, mapReady, opts) {
     const on = scopes(), can = on.length > 1, s = state.scope, btn = $("p2p-scope");
     btn.disabled = !can;
     $("p2p-title").textContent = SCOPE_NAMES[s];
+    $("p2p-settings-title").textContent = SCOPE_NAMES[s]; // the settings are for the leg(s) the heading names
     $("p2p-scope-dots").querySelectorAll("i").forEach((d, i) => { d.hidden = i >= on.length; });
     $("p2p-scope-dots").style.setProperty("--at", Math.max(0, on.indexOf(s)));
     const what = !can ? "" : s !== "next" ? "Tap to go back to the next leg" : "Tap to compare routings for the last leg";
@@ -1384,7 +1395,7 @@ export function createP2PMode(map, mapReady, opts) {
     closeMenu();
     choiceGen++; // a re-route on its way was for the scope before
     if (s === "leg") {
-      if (state.scope !== "leg") nextChoice = { routing: state.routing, minimiseClimb: state.minimiseClimb };
+      if (state.scope !== "leg") nextChoice = { routing: state.routing, minimiseClimb: state.minimiseClimb, minimiseSoft: state.minimiseSoft };
       if (picked) { const leg = state.legs[state.pick]; pickLegs = new Map([[routingKey(leg), leg]]); }
     } else if (state.scope === "leg") {
       resetScope();
@@ -1411,7 +1422,7 @@ export function createP2PMode(map, mapReady, opts) {
     Object.assign(state, change);
     renderChoices();
     if (state.scope === "next" || !state.routing) return; // the next leg's, nothing to re-route (or a joined leg's switch, before a routing's chosen)
-    const gen = ++choiceGen, want = { routing: state.routing, minimiseClimb: state.minimiseClimb };
+    const gen = ++choiceGen, want = { routing: state.routing, minimiseClimb: state.minimiseClimb, minimiseSoft: state.minimiseSoft };
     const job = state.scope === "last" ? reroute.bind(null, state.legs.at(-1), want, gen) : rerouteLeg.bind(null, state.pick, want, gen);
     queue = queue.then(() => gen === choiceGen && job()).catch((err) => {
       console.error(err);
@@ -1420,8 +1431,8 @@ export function createP2PMode(map, mapReady, opts) {
   }
   // Freehand doesn't use Minimise climb, so switching it leaves a Freehand
   // leg be. A joined leg isn't routed end to end, whatever its parts were.
-  const routedAs = (leg, { routing, minimiseClimb }) =>
-    !leg.joined && leg.routing === routing && (routing === "freehand" || leg.minimiseClimb === minimiseClimb);
+  const routedAs = (leg, { routing, minimiseClimb, minimiseSoft }) =>
+    !leg.joined && leg.routing === routing && (routing === "freehand" || (leg.minimiseClimb === minimiseClimb && !!leg.minimiseSoft === !!minimiseSoft));
   // leg: the last leg when the change was made, the one on show. A tap
   // still on its way then places its own leg first, and that's left be.
   async function reroute(leg, want, gen) {
@@ -1479,19 +1490,20 @@ export function createP2PMode(map, mapReady, opts) {
     no_route: () => "no way along paths between its ends",
     no_map: () => "no map data there",
   };
-  function notRerouted(reason, detail, { routing, minimiseClimb }, which) {
+  function notRerouted(reason, detail, { routing, minimiseClimb, minimiseSoft }, which) {
     const why = NOT_REROUTED[reason];
     if (!why) return `No answer from the server, so ${which} stays as it was. Try again?`;
-    return `${ROUTING_NAMES[routing]}${minimiseClimb ? " with Minimise climb" : ""} can't route ${which}: ${why(detail)}. It stays as it was.`;
+    const set = [minimiseClimb && "Minimise climb", minimiseSoft && "Minimise soft ground"].filter(Boolean).join(" and ");
+    return `${ROUTING_NAMES[routing]}${set && routing !== "freehand" ? ` with ${set}` : ""} can't route ${which}: ${why(detail)}. It stays as it was.`;
   }
   // The routing shown becomes the last leg's (going to Last leg, or after
-  // a change that couldn't re-route it). A Freehand leg leaves Minimise
-  // climb as it is: it doesn't use it.
+  // a change that couldn't re-route it). A Freehand leg leaves the
+  // settings as they are: it doesn't use them.
   function followLast() {
     const leg = state.legs.at(-1);
     if (!leg?.tap) return;
     state.routing = leg.routing;
-    if (leg.routing !== "freehand") state.minimiseClimb = leg.minimiseClimb;
+    if (leg.routing !== "freehand") Object.assign(state, { minimiseClimb: leg.minimiseClimb, minimiseSoft: !!leg.minimiseSoft });
     renderChoices();
   }
   // The same for the selected leg (a joined one shows its routing, the
@@ -1500,7 +1512,7 @@ export function createP2PMode(map, mapReady, opts) {
     const leg = state.legs[state.pick];
     if (!leg) return;
     state.routing = leg.routing;
-    if (leg.routing !== "freehand") state.minimiseClimb = leg.minimiseClimb;
+    if (leg.routing !== "freehand") Object.assign(state, { minimiseClimb: leg.minimiseClimb, minimiseSoft: !!leg.minimiseSoft });
     renderChoices();
   }
   // A joined leg's line isn't routed end to end, so its own chip, lit
@@ -1512,14 +1524,41 @@ export function createP2PMode(map, mapReady, opts) {
     choose({ routing: b.dataset.routing });
   }));
   $("p2p-climb").addEventListener("click", own(() => choose({ minimiseClimb: !state.minimiseClimb })));
+  $("p2p-soft").addEventListener("click", own(() => choose({ minimiseSoft: !state.minimiseSoft })));
+
+  // The settings button (UI.md "Settings menu", 2026-11-30, the user: it
+  // took Minimise climb's place, to make room for Minimise soft ground):
+  // a card over the map with a switch for each, under the scope they
+  // change. A tap elsewhere, Esc or the button again closes it.
+  const setBtn = $("p2p-settings"), setMenu = $("p2p-settings-menu");
+  function showSettings(on) {
+    if (on) showHelp(false);
+    setMenu.hidden = !on;
+    setBtn.setAttribute("aria-expanded", on);
+    fitCard(setMenu);
+  }
+  setBtn.addEventListener("click", own(() => showSettings(setMenu.hidden)));
+  document.addEventListener("pointerdown", (e) => {
+    if (setMenu.hidden || setMenu.contains(e.target) || setBtn.contains(e.target)) return;
+    showSettings(false);
+    if (mine() && map.getCanvasContainer().contains(e.target)) tapClosedMenu = true;
+  }, true);
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || setMenu.hidden) return;
+    const inside = setMenu.contains(document.activeElement);
+    showSettings(false);
+    if (inside || document.activeElement === document.body) setBtn.focus();
+  });
 
   // The "?" after the heading: a few lines on what the words mean (the
   // user, 2026-11-30; UI.md "Help note"). A tap anywhere (the "?" too),
   // Esc or leaving the mode closes it; it changes nothing else.
   const helpBtn = $("p2p-help-btn"), help = $("p2p-help");
   function showHelp(on) {
+    if (on && !setMenu.hidden) showSettings(false);
     help.hidden = !on;
     helpBtn.setAttribute("aria-expanded", on);
+    fitCard(help);
   }
   helpBtn.addEventListener("click", own(() => showHelp(help.hidden)));
   document.addEventListener("pointerdown", (e) => {
@@ -1593,7 +1632,7 @@ export function createP2PMode(map, mapReady, opts) {
     showRoute();
   }
 
-  // The route's part of the panel (the distance, chart, warning, Export
+  // The route's part of the panel (the distance, chart, surface, Export
   // and heart) grows in with the first leg, so the panel's top glides up,
   // and then the map moves if it must, so the bigger panel covers none of
   // the route. When Undo or Clear take the last leg away it shrinks out,
@@ -1607,7 +1646,7 @@ export function createP2PMode(map, mapReady, opts) {
   let frameNext = false;
   function fillRoute() {
     if (route) $("p2p-distance").textContent = (route.distance / 1000).toFixed(2);
-    renderWarning();
+    renderSurfaceInfo();
     drawProfile();
     // No heights (GPS art, some GPX; 2026-11-26): no chart, but its header
     // line stays, saying so, with Reverse.
@@ -1713,7 +1752,7 @@ export function createP2PMode(map, mapReady, opts) {
       : `${end === "start" ? "Can't start there" : "Can't route to that spot"}: there's no path or street we can route on right there. It may be private or closed, or a road with nowhere to walk, even where the map draws one. ${drop ? "Drop it on a path or street." : "Tap on a path or street, or use Freehand."}`,
     no_nearer: () => "No path goes nearer: the closest a path or street comes to that point is where the route already ends. Use Freehand to go off the paths, or tap further along one.",
     no_route: () => "No route found: the map knows no way along paths and streets between these points. Try a point nearby, or use Freehand.",
-    no_map: () => "No map data here: routing covers the UK for now. Freehand works anywhere.",
+    no_map: () => "No map data here: routing covers the UK and Ireland for now. Freehand works anywhere.",
     offline: () => "Couldn't route that leg: no answer from the server. Check your connection and try again, or use Freehand.",
   };
   // A tap that found nothing to route on says what the map draws there
@@ -1727,22 +1766,17 @@ export function createP2PMode(map, mapReady, opts) {
     toast(msg, Math.min(9000, Math.max(4500, msg.length * 50)));
   }
 
-  // Uncertain paths: one small line, tap for the why (route info's card,
-  // made small for A to B, 2026-11-20). Dashed on the map, as in loops.
-  function renderWarning() {
-    const m = route?.info.countryPaths ?? 0;
-    const on = m >= COUNTRY_WARN_M;
-    body.classList.toggle("p2p-warnings", on);
-    labelGrip();
-    $("p2p-warn").hidden = !on;
-    if (on) $("p2p-warn-label").textContent = `${km(m)} km on uncertain paths`;
-    else showWhy(false);
+  // What the ground is like (js/surface.js, 2026-11-30; it replaced the
+  // line about uncertain paths): the km of each kind under the chart, its
+  // bar along the chart's bottom, soft ground dashed on the map. A route
+  // without heights has a bar of its own. surfaceLooking: a GPX file's or a
+  // favourite's surface is being looked up.
+  let surfaceLooking = false;
+  function renderSurfaceInfo() {
+    const s = route?.surface ?? null;
+    renderSurface($("p2p-surface"), s, { bar: s && !route.elevation ? runsOf(route.raw, s.spans, route.distance) : null, pending: !s && surfaceLooking });
   }
-  function showWhy(on) {
-    $("p2p-warn").setAttribute("aria-expanded", on);
-    $("p2p-warn-text").hidden = !on;
-  }
-  $("p2p-warn").addEventListener("click", own(() => showWhy($("p2p-warn-text").hidden)));
+  attachSurfaceHelp($("p2p-surface").querySelector(".help-btn"), $("p2p-surface-help"));
 
   // The elevation profile, drawn to the panel's width (so again when that
   // changes), with a dot on the route where you're reading it.
@@ -1815,7 +1849,7 @@ export function createP2PMode(map, mapReady, opts) {
   // the kind of the route it was given (a loop that no longer closes is A
   // to B now), and GPS art its shape's name.
   const favouriteOf = (r) => ({
-    ...(kindNow() !== "unknown" && { kind: kindNow() }), raw: r.raw, distance: r.distance, info: r.info,
+    ...(kindNow() !== "unknown" && { kind: kindNow() }), raw: r.raw, distance: r.distance, ...(r.surface && { surface: r.surface }),
     ...(r.elevation && { ...shrinkProfile(r.elevation, r.elevationStep), climb: r.climb }),
     ...(session.shape && { shape: session.shape }),
     ...(session.link && { id: session.link }),
@@ -1830,12 +1864,16 @@ export function createP2PMode(map, mapReady, opts) {
     return { wp, legs: state.legs.map(legCode) };
   }
   // A leg's routing as kept: "pleasant", "shortest" or "freehand", "+climb"
-  // with Minimise climb, "~" when its line isn't routed end to end (a
-  // joined or edited one), "!" when its parts were routed different ways.
-  const legCode = (l) => `${l.routing}${l.minimiseClimb && l.routing !== "freehand" ? "+climb" : ""}${l.joined ? "~" : ""}${l.mixed ? "!" : ""}`;
+  // with Minimise climb, "+soft" with Minimise soft ground (2026-11-30), "~"
+  // when its line isn't routed end to end (a joined or edited one), "!"
+  // when its parts were routed different ways.
+  const legCode = (l) => {
+    const free = l.routing === "freehand";
+    return `${l.routing}${l.minimiseClimb && !free ? "+climb" : ""}${l.minimiseSoft && !free ? "+soft" : ""}${l.joined ? "~" : ""}${l.mixed ? "!" : ""}`;
+  };
   function legOf(code) {
-    const m = /^(pleasant|shortest|freehand)(\+climb)?(~)?(!)?$/.exec(code ?? "");
-    return m ? { routing: m[1], minimiseClimb: !!m[2], joined: !!m[3], mixed: !!m[4] } : null;
+    const m = /^(pleasant|shortest|freehand)(\+climb)?(\+soft)?(~)?(!)?$/.exec(code ?? "");
+    return m ? { routing: m[1], minimiseClimb: !!m[2], minimiseSoft: !!m[3], joined: !!m[4], mixed: !!m[5] } : null;
   }
   const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
   // Saved: hearted, and still in favourites (it may have been removed in
@@ -1918,7 +1956,7 @@ export function createP2PMode(map, mapReady, opts) {
       distance: route.distance,
       points,
       ...(session.shape && { shape: session.shape }),
-      share: { kind, ...(session.shape && { shape: session.shape }), raw: route.raw, distance: route.distance, info: route.info, ...(route.elevation && { ...shrinkProfile(route.elevation, route.elevationStep), climb: route.climb }) }, // for Copy link, as favourites keep it
+      share: { kind, ...(session.shape && { shape: session.shape }), raw: route.raw, distance: route.distance, ...(route.surface && { surface: route.surface }), ...(route.elevation && { ...shrinkProfile(route.elevation, route.elevationStep), climb: route.climb }) }, // for Copy link, as favourites keep it
       ...(route.elevation && { heights: heightsAt(route, points), climb: route.climb }),
     });
   }));
@@ -2123,7 +2161,7 @@ export function createP2PMode(map, mapReady, opts) {
     }
   }
   // Route r ({ raw, and maybe elevation and elevationStep, or ele, a
-  // height for each point; info's uncertain stretches; wp and legs, the
+  // height for each point; surface (js/surface.js); wp and legs, the
   // waypoints and leg routings a favourite kept}) as points and legs. The
   // line stays exactly as it was: its legs are cut from it (as joined
   // legs: a leg's lit chip, or moving one of its points, routes it), with
@@ -2139,17 +2177,17 @@ export function createP2PMode(map, mapReady, opts) {
     const kept = keptWaypoints(r, raw.length);
     const idx = kept?.wp ?? spread(cum, closed);
     const heightAt = heightsFrom(r, cum);
-    const spans = r.info?.countryPathSpans ?? [];
+    const spans = r.surface?.spans ?? null;
     const points = idx.map((i) => raw[i]);
     if (closed) points[points.length - 1] = points[0]; // it ends at its start: the same point
     const legs = idx.slice(1).map((b, k) => {
       const a = idx[k], code = kept ? legOf(kept.legs[k]) : null;
       const length = cum[b] - cum[a], n = Math.max(2, Math.round(length / HEIGHT_STEP_M) + 1);
       const leg = {
-        routing: code?.routing ?? routing, minimiseClimb: code?.minimiseClimb ?? false,
+        routing: code?.routing ?? routing, minimiseClimb: code?.minimiseClimb ?? false, minimiseSoft: code?.minimiseSoft ?? false,
         points: raw.slice(a, b + 1),
         elevation: heightAt && Array.from({ length: n }, (_, j) => heightAt(cum[a] + (j / (n - 1)) * length)),
-        country: spans.filter(([sp, e]) => e > a && sp < b).map(([sp, e]) => [Math.max(sp, a) - a, Math.min(e, b) - a]),
+        surface: spans && spans.filter(([sp, e]) => e > a && sp < b).map(([sp, e, g]) => [Math.max(sp, a) - a, Math.min(e, b) - a, g]),
         joined: code ? code.joined : true, mixed: code?.mixed ?? false,
       };
       if (leg.joined) Object.assign(leg, { startFree: gpx, freeEnd: gpx });
@@ -2170,6 +2208,33 @@ export function createP2PMode(map, mapReady, opts) {
     // a favourite opened isn't saved again until it's changed
     clearTimeout(saveTimer);
     saveTimer = 0;
+    if (!spans) lookUpSurface(raw, legs.map((l, k) => ({ points: l.points, a: idx[k] })));
+  }
+  // A route opened without a surface (a GPX file; a favourite, loop or GPS
+  // art kept before surfaces were): looked up along its line (POST
+  // /surface), after it's on screen, as it can take a second or two on a
+  // long one. Its legs, as they were cut from it (parts: { points, a, the
+  // index of their first point in raw }), get their share, wherever they
+  // still are (on screen, or in Undo and Redo: legs are replaced, never
+  // changed, so one still there has the same points). Not an Undo step.
+  async function lookUpSurface(raw, parts) {
+    surfaceLooking = true;
+    if (mine()) renderSurfaceInfo();
+    const got = await surfaceAlong(raw);
+    surfaceLooking = false;
+    const share = new Map();
+    if (got) {
+      for (const { points, a } of parts) {
+        const b = a + points.length - 1;
+        share.set(points, got.spans.filter(([sp, e]) => e > a && sp < b).map(([sp, e, g]) => [Math.max(sp, a) - a, Math.min(e, b) - a, g]));
+      }
+    }
+    const fill = (legs) => legs.some((l) => share.has(l.points) && !l.surface) ? legs.map((l) => share.has(l.points) && !l.surface ? { ...l, surface: share.get(l.points) } : l) : legs;
+    const before = state.legs;
+    state.legs = fill(state.legs);
+    for (const e of [...undos, ...redos]) e.legs = fill(e.legs);
+    if (state.legs !== before) render(); // drawn again, dashed where soft; saved, if it's a favourite
+    else if (mine()) renderSurfaceInfo();
   }
   // The waypoints a favourite kept (places along its line, wp, and its legs'
   // routings, legs), if they fit its line of n points; else null.
@@ -2242,6 +2307,7 @@ export function createP2PMode(map, mapReady, opts) {
   }
   function leave() {
     showHelp(false);
+    showSettings(false);
     flushSave();
     drag.cancel();
     ready.then(() => {
@@ -2259,8 +2325,9 @@ export function createP2PMode(map, mapReady, opts) {
   renderChoices();
   render();
 
-  // Edit empty (its choice showing) leaves the map where it is, rather than
-  // going back to where it was last (the user, 2026-11-29: it jumped away
-  // from the route you'd come to edit).
-  return { enter, leave, prepare, canFocus, focus, keepsView: EDIT ? () => state.points.length > 0 : true };
+  // Empty, coming back leaves the map where it is, rather than going back
+  // to where it was last: Edit's choice showing (the user, 2026-11-29: it
+  // jumped away from the route you'd come to edit), and A to B with no
+  // points, like Loop (2026-11-30).
+  return { enter, leave, prepare, canFocus, focus, keepsView: () => state.points.length > 0 };
 }

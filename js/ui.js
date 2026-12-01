@@ -21,6 +21,24 @@ export function toast(msg, ms = 3800) {
   toastTimer = setTimeout(hide, ms);
 }
 
+// A card that opens over the map just above the panel (a Help note, the
+// Settings menu; UI.md; on laptops CSS puts it beside the panel) kept on
+// screen once shown: where a tall panel leaves little room above it
+// (route info open on a short phone), it may cover the top bar while it's
+// open, no higher, and scrolls inside past that (2026-11-30: one ran off
+// the top of the screen).
+export function fitCard(card) {
+  card.style.maxHeight = "";
+  card.style.overflowY = "";
+  if (card.hidden || getComputedStyle(card).position !== "absolute") return;
+  const top = document.querySelector(".hud-top")?.getBoundingClientRect().top ?? 8;
+  const room = card.getBoundingClientRect().bottom - top;
+  if (card.offsetHeight > room) {
+    card.style.maxHeight = `${Math.max(room, 120)}px`;
+    card.style.overflowY = "auto";
+  }
+}
+
 // Takes the toast away now (a dragged point back under the leg limit).
 export function hideToast() {
   clearTimeout(toastTimer);

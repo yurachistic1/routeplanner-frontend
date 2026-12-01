@@ -23,8 +23,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@800&text=RUNTHEFAVOIS&display=swap" rel="stylesheet" />
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <link href="./css/tonal.css?v=93" rel="stylesheet" />
-  <link href="./css/styles.css?v=124" rel="stylesheet" />
+  <link href="./css/tonal.css?v=94" rel="stylesheet" />
+  <link href="./css/styles.css?v=128" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -85,7 +85,7 @@
 
     <div class="results">
       <button class="info-tab" id="info-tab" aria-expanded="false" aria-controls="route-info">
-        <span class="info-dot" aria-hidden="true"></span>Route info
+        Route info
       </button>
       <section class="route-info" id="route-info" aria-label="Route info">
         <div class="profile" id="profile" hidden>
@@ -95,9 +95,22 @@
           </button><span class="profile-label">Elevation</span></span><span class="profile-value" aria-live="polite"></span></div>
           <div class="profile-chart" tabindex="0" role="slider"></div>
         </div>
-        <ul class="info-list" id="info-list"></ul>
-        <div class="info-legend" id="info-legend" aria-label="Map key"></div>
+        <!-- What the ground is like (js/surface.js, UI.md "Surface") -->
+        <div class="surface" id="surface" hidden>
+          <span class="surface-head">Surface</span>
+          <button class="icon-btn help-btn" type="button" aria-label="What the surfaces mean" title="What the surfaces mean" aria-expanded="false" aria-controls="surface-help">?</button>
+          <div class="surface-bar" aria-hidden="true" hidden></div>
+          <ul class="surface-kinds" aria-label="Surface"></ul>
+        </div>
       </section>
+      <div class="help-card surface-help" id="surface-help" role="note" hidden>
+        <p><i class="sw sw-soft" aria-hidden="true"></i><span><b>Soft</b> is earth, grass, mud or sand. It can wash out and get muddy.</span></p>
+        <p><i class="sw sw-probable" aria-hidden="true"></i><span><b>Probably soft:</b> countryside paths with no surface given.</span></p>
+        <p><i class="sw sw-firm" aria-hidden="true"></i><span><b>Firm</b> is gravel or compacted. Unpaved, but it won't turn to mud.</span></p>
+        <p><i class="sw sw-paved" aria-hidden="true"></i><span><b>Paved</b> is tarmac, concrete or paving.</span></p>
+        <p><i class="sw sw-unknown" aria-hidden="true"></i><span><b>Unknown:</b> paths in towns and parks with no surface given.</span></p>
+        <p><i class="key-soft" aria-hidden="true"></i><span>Soft ground is dashed on the map.</span></p>
+      </div>
       <div class="nav">
         <button class="icon-btn nav-btn" id="prev" aria-label="Previous route"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
         <button class="btn btn-primary" id="download">Export</button>
@@ -157,9 +170,9 @@
     </div>
 
     <!-- A to B mode (js/p2p.js): tap the map to place points; each leg is
-         routed the way chosen here when it's placed. Undo and Clear float
-         above the panel; on phones the grip folds it to the routing and
-         Export. -->
+         routed the way chosen here when it's placed. Undo, Redo and Clear
+         float above the panel (laptops: in the map's bottom-right corner);
+         on phones the grip folds it to the routing and Export. -->
     <div class="p2p">
       <div class="p2p-history">
         <!-- Lap: while the route ends on a spot it came through before -->
@@ -188,13 +201,22 @@
           <!-- What the words mean, in a few lines (UI.md "Help note"). -->
           <button class="icon-btn help-btn" id="p2p-help-btn" type="button" aria-label="What these mean" title="What these mean" aria-expanded="false" aria-controls="p2p-help">?</button>
         </div>
-        <button class="switch-row" id="p2p-climb" role="switch" aria-checked="false">Minimise climb<span class="switch" aria-hidden="true"></span></button>
+        <!-- Routing settings (UI.md "Settings menu", 2026-11-30): the switches for the next leg (or the last, or the selected one) -->
+        <button class="icon-btn settings-btn" id="p2p-settings" type="button" aria-label="Routing settings" title="Routing settings" aria-expanded="false" aria-controls="p2p-settings-menu">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/></svg>
+          <i class="settings-dot" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="settings-menu" id="p2p-settings-menu" role="group" aria-labelledby="p2p-settings-title" hidden>
+        <p class="settings-title" id="p2p-settings-title">Next leg</p>
+        <button class="switch-row" id="p2p-climb" role="switch" aria-checked="false"><span class="switch-text"><b>Minimise climb</b><span>Avoids hills where it can.</span></span><span class="switch" aria-hidden="true"></span></button>
+        <button class="switch-row" id="p2p-soft" role="switch" aria-checked="false"><span class="switch-text"><b>Minimise soft ground</b><span>Keeps off earth, grass and unsurfaced country paths where it can.</span></span><span class="switch" aria-hidden="true"></span></button>
       </div>
       <div class="help-card" id="p2p-help" role="note" hidden>
         <p><b>Pleasant</b> prefers parks and quiet streets.</p>
         <p><b>Shortest</b> takes the most direct way.</p>
         <p><b>Freehand</b> draws straight lines, anywhere.</p>
-        <p><b>Minimise climb</b> avoids hills where it can.</p>
+        <p><b>Settings</b> (the sliders) can keep off hills and soft ground.</p>
         <p>Tap <b>Next leg</b> to change the last leg instead.</p>
         <p>Tap a point or the route for more. <b>Hold a point</b> to move it.</p>
       </div>
@@ -211,11 +233,21 @@
           </button><span class="profile-label">Elevation</span></span><span class="profile-value" aria-live="polite"></span></div>
           <div class="profile-chart" tabindex="0" role="slider"></div>
         </div>
-        <button class="warn-line" id="p2p-warn" aria-expanded="false" aria-controls="p2p-warn-text" hidden>
-          <span class="warn-mark" aria-hidden="true">!</span><span id="p2p-warn-label"></span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <p class="warn-text" id="p2p-warn-text" hidden>We don't know their surface or whether they're looked after, so they may not be good for running in all conditions. They're dashed on the map.</p>
+        <!-- What the ground is like (js/surface.js, UI.md "Surface") -->
+        <div class="surface" id="p2p-surface" hidden>
+          <span class="surface-head">Surface</span>
+          <button class="icon-btn help-btn" type="button" aria-label="What the surfaces mean" title="What the surfaces mean" aria-expanded="false" aria-controls="p2p-surface-help">?</button>
+          <div class="surface-bar" aria-hidden="true" hidden></div>
+          <ul class="surface-kinds" aria-label="Surface"></ul>
+        </div>
+      </div>
+      <div class="help-card surface-help" id="p2p-surface-help" role="note" hidden>
+        <p><i class="sw sw-soft" aria-hidden="true"></i><span><b>Soft</b> is earth, grass, mud or sand. It can wash out and get muddy.</span></p>
+        <p><i class="sw sw-probable" aria-hidden="true"></i><span><b>Probably soft:</b> countryside paths with no surface given.</span></p>
+        <p><i class="sw sw-firm" aria-hidden="true"></i><span><b>Firm</b> is gravel or compacted. Unpaved, but it won't turn to mud.</span></p>
+        <p><i class="sw sw-paved" aria-hidden="true"></i><span><b>Paved</b> is tarmac, concrete or paving.</span></p>
+        <p><i class="sw sw-unknown" aria-hidden="true"></i><span><b>Unknown:</b> paths in towns and parks with no surface given.</span></p>
+        <p><i class="key-soft" aria-hidden="true"></i><span>Soft ground is dashed on the map.</span></p>
       </div>
       <div class="p2p-actions">
         <button class="btn btn-primary" id="p2p-export">Export</button>
@@ -250,17 +282,26 @@
     <div class="list-head">
       <div class="list-head-main">
         <h2 id="list-title">Routes</h2>
-        <button class="icon-btn sort-btn" id="list-sort" data-sort="none" aria-pressed="false" aria-label="Sort by climb" title="Sort by climb" hidden>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m2 19 5-8.5 3 4.5 2-3 3.5 7z"/>
-            <path class="sort-bar sort-bar-1" d="M17.5 6h4"/>
-            <path class="sort-bar sort-bar-2" d="M17.5 11.5h4"/>
-            <path class="sort-bar sort-bar-3" d="M17.5 17h4"/>
-          </svg><span aria-hidden="true">Climb</span>
+        <!-- Sort and filter (UI.md "Sort and filter menu", 2026-11-30) -->
+        <button class="icon-btn sort-btn" id="list-sort" aria-pressed="false" aria-expanded="false" aria-controls="list-menu" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg><span>Sort and filter</span>
         </button>
         <span class="sort-note" id="list-sort-note" aria-live="polite"></span>
       </div>
       <button class="icon-btn close-btn" id="list-close" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="list-menu" id="list-menu" role="group" aria-label="Sort and filter" hidden>
+      <p class="list-menu-title" id="list-menu-sort">Sort</p>
+      <div class="chips" id="list-sorts" role="radiogroup" aria-labelledby="list-menu-sort">
+        <button class="chip active" data-sort="none" role="radio" aria-checked="true">Suggested</button>
+        <button class="chip" data-sort="climb" role="radio" aria-checked="false">Least climb</button>
+        <button class="chip" data-sort="-climb" role="radio" aria-checked="false">Most climb</button>
+        <button class="chip" data-sort="soft" role="radio" aria-checked="false">Least soft ground</button>
+        <button class="chip" data-sort="-soft" role="radio" aria-checked="false">Most soft ground</button>
+      </div>
+      <div class="list-menu-row"><p class="list-menu-title" id="list-menu-dir">Direction</p><button class="btn btn-tertiary dir-any" id="list-dir-any" type="button" hidden>Any direction</button></div>
+      <div class="compass" id="list-dirs" role="group" aria-labelledby="list-menu-dir"></div>
+      <p class="list-menu-note">Which way each loop heads from the start. Pick as many as you like.</p>
     </div>
     <ul id="route-list"></ul>
   </aside>
@@ -434,32 +475,33 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=191",
-      "./js/api.js": "./js/api.js?v=191",
-      "./js/art.js": "./js/art.js?v=191",
-      "./js/export.js": "./js/export.js?v=191",
-      "./js/firebase.js": "./js/firebase.js?v=191",
-      "./js/garmin.js": "./js/garmin.js?v=191",
-      "./js/geometry.js": "./js/geometry.js?v=191",
-      "./js/lanes.js": "./js/lanes.js?v=191",
-      "./js/loop.js": "./js/loop.js?v=191",
-      "./js/main.js": "./js/main.js?v=191",
-      "./js/map.js": "./js/map.js?v=191",
-      "./js/mapicons.js": "./js/mapicons.js?v=191",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=191",
-      "./js/modes.js": "./js/modes.js?v=191",
-      "./js/p2p.js": "./js/p2p.js?v=191",
-      "./js/panel.js": "./js/panel.js?v=191",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=191",
-      "./js/polyline.js": "./js/polyline.js?v=191",
-      "./js/profile.js": "./js/profile.js?v=191",
-      "./js/share.js": "./js/share.js?v=191",
-      "./js/shapes.js": "./js/shapes.js?v=191",
-      "./js/spot.js": "./js/spot.js?v=191",
-      "./js/ui.js": "./js/ui.js?v=191"
+      "./js/account.js": "./js/account.js?v=200",
+      "./js/api.js": "./js/api.js?v=200",
+      "./js/art.js": "./js/art.js?v=200",
+      "./js/export.js": "./js/export.js?v=200",
+      "./js/firebase.js": "./js/firebase.js?v=200",
+      "./js/garmin.js": "./js/garmin.js?v=200",
+      "./js/geometry.js": "./js/geometry.js?v=200",
+      "./js/lanes.js": "./js/lanes.js?v=200",
+      "./js/loop.js": "./js/loop.js?v=200",
+      "./js/main.js": "./js/main.js?v=200",
+      "./js/map.js": "./js/map.js?v=200",
+      "./js/mapicons.js": "./js/mapicons.js?v=200",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=200",
+      "./js/modes.js": "./js/modes.js?v=200",
+      "./js/p2p.js": "./js/p2p.js?v=200",
+      "./js/panel.js": "./js/panel.js?v=200",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=200",
+      "./js/polyline.js": "./js/polyline.js?v=200",
+      "./js/profile.js": "./js/profile.js?v=200",
+      "./js/share.js": "./js/share.js?v=200",
+      "./js/shapes.js": "./js/shapes.js?v=200",
+      "./js/spot.js": "./js/spot.js?v=200",
+      "./js/surface.js": "./js/surface.js?v=200",
+      "./js/ui.js": "./js/ui.js?v=200"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=191"></script>
+  <script type="module" src="./js/main.js?v=200"></script>
 </body>
 </html>
