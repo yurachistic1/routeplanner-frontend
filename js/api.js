@@ -1,4 +1,5 @@
-// The backend, shared by every mode that asks it for routes.
+// The backend, shared by every mode that asks it for routes. Its Cloud Run
+// services are in Belgium (europe-west1) since 2026-12-01.
 
 // Served from this machine or another device on the home network (e.g. a
 // phone opening http://192.168.x.x:5173): use the backend on the same host.
@@ -10,8 +11,8 @@ const isLocal = ["localhost", "127.0.0.1"].includes(host)
 export const API_BASE = isLocal
   ? `http://${host}:8080`
   : host === "staging.runthe.uk"
-    ? "https://routes-staging-1068090158958.europe-west2.run.app"
-    : "https://routes-1068090158958.europe-west2.run.app";
+    ? "https://routes-staging-1068090158958.europe-west1.run.app"
+    : "https://routes-1068090158958.europe-west1.run.app";
 
 // The leg service, for A to B (a Cloud Run service of its own, so legs
 // never wait behind a loop or GPS art search). Locally the one backend
@@ -19,12 +20,12 @@ export const API_BASE = isLocal
 export const LEGS_BASE = isLocal
   ? `http://${host}:8080`
   : host === "staging.runthe.uk"
-    ? "https://legs-staging-1068090158958.europe-west2.run.app"
-    : "https://legs-1068090158958.europe-west2.run.app";
+    ? "https://legs-staging-1068090158958.europe-west1.run.app"
+    : "https://legs-1068090158958.europe-west1.run.app";
 
 // The share service: making, opening and deleting shared links (js/share.js),
-// and the links themselves (r.rnthe.com). It's in europe-west1, where Cloud
-// Run maps custom domains. Locally the one backend serves it too.
+// and the links themselves (r.rnthe.com). It's in europe-west1 too, where
+// Cloud Run maps custom domains. Locally the one backend serves it too.
 export const SHARE_BASE = isLocal
   ? `http://${host}:8080`
   : host === "staging.runthe.uk"
