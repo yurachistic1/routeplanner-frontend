@@ -25,6 +25,8 @@ import { smoothLine, metresPerPixel, endsMeet } from "./geometry.js";
 import { setSourceVisible, finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { createSmoother, attachGrip } from "./panel.js";
+import { hasProfile, heightsAt } from "./profile.js";
+import { lookUpInfo } from "./routeinfo.js";
 import { createIconPicker, createDrawPad, isTextIcon } from "./shapes.js";
 import { $, toast } from "./ui.js";
 
@@ -301,6 +303,19 @@ export function createArtMode(map, mapReady, opts) {
     syncHeart();
     drawIn(r, target ? half(target.zoom) : half(map.getZoom()));
     if (target) map.easeTo({ ...target, duration: 700 });
+    askInfo(r);
+  }
+  // Its heights and surface, looked up once it's shown (js/routeinfo.js;
+  // 2026-12-03, the user: not for every route a search tries). Not shown
+  // here, but they go with it: hearted (kept in the favourite even if it
+  // was hearted before they came), exported, linked to, or taken to Edit.
+  function askInfo(r) {
+    r.info ??= lookUpInfo(r).then((got) => {
+      Object.assign(r, got);
+      if (got.surface || got.elevation) opts.favourites.keepInfo?.(r);
+      return got;
+    });
+    return r.info;
   }
   // Focus (js/modes.js): the route on screen framed again, as when it was
   // shown, so New search goes back to where the search was, as if the map
@@ -343,15 +358,19 @@ export function createArtMode(map, mapReady, opts) {
     if (document.querySelector("dialog[open]") || body.classList.contains("loading")) return;
     goBack();
   });
-  $("art-download").addEventListener("click", () => {
+  $("art-download").addEventListener("click", async () => {
     const r = state.routes[state.index];
     if (!r) return;
+    // its heights for the GPX file and Garmin, if they're still on their way (a second or two at most, usually)
+    await Promise.race([askInfo(r), new Promise((ok) => setTimeout(ok, 3000))]);
+    if (r !== state.routes[state.index]) return; // another route was picked meanwhile
     opts.exportRoute?.({
       kind: "art",
       shape: state.shape?.name,
       distance: r.distance,
       points: r.path,
-      share: { ...r, kind: "art", shape: state.shape?.name }, // for Copy link
+      share: { ...r, kind: "art", shape: state.shape?.name }, // for Copy link, its heights and surface too
+      ...(hasProfile(r) && { heights: heightsAt(r, r.path), climb: r.climb }),
     });
   });
 

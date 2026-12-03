@@ -36,20 +36,20 @@
 // deck (#p2p-*) and #p2p-hint, #p2p-distance in the top bar. Body classes
 // (CSS reads them in this mode only): p2p-has-point, p2p-has-leg,
 // p2p-has-route (the route's part of the panel, as it grows and shrinks),
-// p2p-can-undo, p2p-can-redo, p2p-folded; edit-empty (Edit
+// p2p-can-undo, p2p-can-redo, p2p-info-open; edit-empty (Edit
 // with nothing in it). The Edit mode is a second copy, sharing all of
 // these (see "Edit").
 
 import { LEGS_BASE } from "./api.js";
-import { encodeLine } from "./polyline.js";
 import { keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
 import { routeFeatures, routePieces, samePoint } from "./lanes.js";
 import { boundsOf, fitZoom, frameOnMap, setSourceVisible, shrinkMarkers, syncMarkerSize } from "./map.js";
-import { attachGrip, createSmoother } from "./panel.js";
+import { createSmoother } from "./panel.js";
 import { createLongPress, createPointDrag } from "./pointdrag.js";
 import { climbOf, heightsAt, renderProfile, shrinkProfile, smoothHeights } from "./profile.js";
 import { whyNotHere } from "./spot.js";
 import { attachSurfaceHelp, renderSurface, runsOf, surfaceAlong, totalsOf } from "./surface.js";
+import { heightsAlong } from "./routeinfo.js";
 import { $, fitCard, hideToast, toast } from "./ui.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
@@ -138,7 +138,7 @@ export function createP2PMode(map, mapReady, opts) {
   // { at, before }: before if it's the leg's start), spot (where it is
   // now), far (metres to the furthest end, and before: whether that one's
   // the leg's start), over (further than a leg can be), id (in the queue,
-  // once let go), unfold (moving it folded the panel, to open again
+  // once let go), unfold (holding it shut Route info, to open again
   // after), view (the map's centre and zoom when it was taken, to go back
   // to with it) } (see "moving a point")
   let held = null;
@@ -594,9 +594,9 @@ export function createP2PMode(map, mapReady, opts) {
   // Where a tap would be refused, the toast says why and the point springs
   // back, and the map with it, to where it was when the point was taken
   // (the user, 2026-11-26: dragged past 20 km, the route was left off
-  // screen). Undo puts it back. On phones the panel folds while the point
+  // screen). Undo puts it back. On phones Route info shuts while the point
   // is held, for more map to drag it over (the user, 2026-11-26), and opens
-  // again once it has landed or gone back, unless it was folded already.
+  // again once it has landed or gone back, unless it was shut already.
   const drag = createPointDrag(map, {
     pick: (node) => (mine() && !held && !waiting.length ? node.closest?.(".wp-drag") ?? null : null),
     room: opts.room,
@@ -646,13 +646,13 @@ export function createP2PMode(map, mapReady, opts) {
     const { points, legs } = state;
     const j = Number(el.dataset.at);
     const { moving, touched, ends } = movingWith(j);
-    // the grip shows on phones once there's a leg
-    const unfold = getComputedStyle(grip).display !== "none" && !body.classList.contains("p2p-folded");
+    // on a phone, Route info open shuts while the point is held, for more map
+    const unfold = PHONE.matches && tabShown() && infoOpen();
     const view = { center: map.getCenter(), zoom: map.getZoom() };
     // whether the whole route was in view, or you'd zoomed in on a part
     const clear = routeClear();
     held = { points, legs, j, moving, touched, ends, spot: points[j], far: 0, before: true, over: false, id: 0, unfold, view, clear };
-    if (unfold) setFolded(true);
+    if (unfold) setInfo(false);
     // the route without its legs, in runs between them
     heldRuns = [];
     let run = [];
@@ -691,16 +691,17 @@ export function createP2PMode(map, mapReady, opts) {
     const was = held;
     if (!was || was.id) return;
     heldMarker?.getElement().classList.remove("wp-held");
+    // put back, or too far: the route hasn't changed, so isn't saved
     if (!ll || state.points !== was.points || samePoint(was.spot, was.points[was.j])) {
       if (was.over) hideToast();
       letGo(true);
-      return render();
+      return render({ save: false });
     }
     if (was.over) {
       letGo(true);
       const msg = tooFar(was.far, was.before);
       toast(msg, Math.min(9000, Math.max(4500, msg.length * 50)));
-      return render();
+      return render({ save: false });
     }
     // In the queue with the taps, so Undo can take it back meanwhile;
     // the dashed lines stay until the legs are in.
@@ -714,7 +715,7 @@ export function createP2PMode(map, mapReady, opts) {
       if (got.refused) {
         if (got.mixed) toast(mixedRefused(got.refused, got.detail), 8000);
         else refuse(got.refused, { ...got.detail, drop: true }); // a drop, not a tap: says so
-        return render();
+        return render({ save: false });
       }
       commit(got.points, got.legs);
     }).finally(() => {
@@ -722,15 +723,15 @@ export function createP2PMode(map, mapReady, opts) {
       dropped.delete(id);
     }).catch((err) => {
       console.error(err);
-      if (held === was) { letGo(true); render(); }
+      if (held === was) { letGo(true); render({ save: false }); }
       toast("Couldn't move that point. Try again?");
     });
   }
-  // The point has landed or gone back (back): the panel opens again if
-  // holding it folded it, and going back, the map eases back to where it
-  // was (it was clear there already, panel and all). Otherwise, as the
-  // panel opens: if the whole route was in view when the point was taken,
-  // the map keeps it so (as the grip does); if you'd zoomed in on a part of
+  // The point has landed or gone back (back): Route info opens again if
+  // holding it shut it, and going back, the map eases back to where it
+  // was (it was clear there already, panel and all). Otherwise, as it
+  // opens: if the whole route was in view when the point was taken,
+  // the map keeps it so (as opening it does); if you'd zoomed in on a part of
   // it, it only pans, if it must, so the point stays clear of the panel
   // (the user, 2026-11-30: a drop refused while zoomed in on a detail
   // zoomed out to the whole route).
@@ -741,7 +742,7 @@ export function createP2PMode(map, mapReady, opts) {
     const v = was.view;
     const moved = back && mine() && (Math.abs(map.getZoom() - v.zoom) > 0.01 || map.project(v.center).dist(map.project(map.getCenter())) > 1);
     if (moved) map.easeTo({ center: v.center, zoom: v.zoom, duration: 450 });
-    if (was.unfold) setFolded(false, moved ? false : was.clear ? {} : { panOnly: true, anchor: back ? was.points[was.j] : was.spot });
+    if (was.unfold) setInfo(true, moved ? false : was.clear ? {} : { panOnly: true, anchor: back ? was.points[was.j] : was.spot });
   }
   // The route with the held points at spot: { points, legs }, or why not,
   // { refused, detail }. Where the point lands is decided as a tap's is:
@@ -1302,30 +1303,31 @@ export function createP2PMode(map, mapReady, opts) {
 
   // ----- the panel and top bar -----
   const smooth = createSmoother();
-  const grip = $("p2p-grip");
-  function labelGrip() {
-    grip.setAttribute("aria-label", body.classList.contains("p2p-folded") ? "Show route details" : "Hide route details");
-  }
+  // Route info (UI.md "Disclosure", 2026-12-03, the user: as Loop's, in
+  // place of the grip A to B and Edit had on phones): the pill on the
+  // panel's top edge opens the chart and the surface in a drawer above the
+  // leg's controls, at every width. It starts shut (2026-11-30, the user:
+  // on a phone the chart took half the screen as soon as there was a leg,
+  // and grew and shrank again with Undo and Redo of the first one), and
+  // stays as you leave it, in A to B and Edit alike. Short screens have no
+  // tab and show the drawer always (CSS).
+  const infoTab = $("p2p-info-tab");
+  const PHONE = matchMedia("(max-width: 899px)");
+  const infoOpen = () => body.classList.contains("p2p-info-open");
+  const tabShown = () => getComputedStyle(infoTab).display !== "none";
   // keep: once opened, move the map so the panel covers none of the route
   // (keepInView; false: not when the map is going back to a view that was
   // clear already; or keepInView's options). true: zooming out only if the
   // whole route was in view before (zoomed in on a part of it, the map
   // stays, 2026-11-30).
-  function setFolded(on, keep = true) {
-    grip.setAttribute("aria-expanded", !on);
-    if (body.classList.contains("p2p-folded") === on) return;
+  function setInfo(open, keep = true) {
+    infoTab.setAttribute("aria-expanded", open);
+    if (infoOpen() === open) return;
     const how = keep === true ? (routeClear() ? {} : { panOnly: true }) : keep;
-    const moved = smooth([...document.querySelectorAll(".p2p-fold")], !on, () => { body.classList.toggle("p2p-folded", on); labelGrip(); });
-    if (!on && how) moved.then(() => keepInView(how), () => {}); // opened: it may cover the route now
+    const moved = smooth([$("p2p-details")], open, () => body.classList.toggle("p2p-info-open", open));
+    if (open && how) moved.then(() => keepInView(how), () => {}); // opened: it may cover the route now
   }
-  attachGrip(grip, { isFolded: () => body.classList.contains("p2p-folded"), setFolded: own(setFolded) });
-  // It starts folded (the user, 2026-11-30): on a phone the chart took
-  // half the screen as soon as there was a leg, and grew and shrank again
-  // with Undo and Redo of the first one. The first leg brings only Export
-  // and the heart; the grip opens the chart and the surface, and the panel
-  // stays as you leave it. (Folding only works on phones, CSS.)
-  body.classList.add("p2p-folded");
-  labelGrip();
+  infoTab.addEventListener("click", own(() => setInfo(!infoOpen())));
 
   // ----- the routing -----
   // The routing and Minimise climb sit under a heading that says what they
@@ -1573,7 +1575,10 @@ export function createP2PMode(map, mapReady, opts) {
     if (help.contains(document.activeElement) || document.activeElement === document.body) helpBtn.focus();
   });
 
-  function render() {
+  // save: false for what isn't a change of the route (heights or a surface
+  // looked up for one opened without them), so a favourite isn't moved or
+  // rewritten for it (keepFound keeps what came).
+  function render({ save = true } = {}) {
     closeMenu();
     // the route changed under a point being moved (Undo, Clear, a re-route): it goes back
     if (held && (state.points !== held.points || state.legs !== held.legs)) {
@@ -1586,7 +1591,7 @@ export function createP2PMode(map, mapReady, opts) {
     route = whole();
     if (route !== was) routeBounds = route ? boundsOf(route.raw) : null;
     pieces = routePieces(state.legs);
-    scheduleSave(); // a hearted route's favourite follows it
+    if (save) scheduleSave(); // a hearted route's favourite follows it
     if (!mine()) return; // the panel and map are the other copy's
     const n = state.points.length;
     body.classList.toggle("p2p-has-point", n > 0);
@@ -1667,20 +1672,20 @@ export function createP2PMode(map, mapReady, opts) {
     if (route) {
       const place = frameNext ? focus : keepInView;
       // Where that would leave hardly any map (a small phone, 320×568: ~36 px;
-      // 2026-11-26, the user), the panel folds instead; the grip opens it.
+      // 2026-11-26, the user), Route info, if open, shuts instead.
       smooth(routeParts(), true, () => { body.classList.add("p2p-has-route"); fillRoute(); })
         .then(() => {
           if (!tooLittleMap()) return place();
-          setFolded(true);
-          setTimeout(place, 320); // once folded (280 ms), in what's left
+          setInfo(false);
+          setTimeout(place, 320); // once shut (280 ms), in what's left
         }, () => {});
     } else {
       smooth(routeParts(), false, () => { body.classList.remove("p2p-has-route"); fillRoute(); });
     }
   }
-  const MIN_MAP_PX = 100; // less map than this between the top bar and the open panel: it folds
+  const MIN_MAP_PX = 100; // less map than this between the top bar and the panel with Route info open: it shuts
   const tooLittleMap = () => {
-    if (!mine() || body.classList.contains("p2p-folded") || getComputedStyle(grip).display === "none") return false;
+    if (!mine() || !infoOpen() || !tabShown()) return false;
     const r = opts.room();
     return r.bottom - r.top < MIN_MAP_PX;
   };
@@ -2082,7 +2087,7 @@ export function createP2PMode(map, mapReady, opts) {
       if (length < MIN_GPX_M) return toast(`That route is only ${Math.round(length)} m long, too short to edit.`);
       // heights only where every point has one that could be on Earth (a 99,999 m spike would flatten the chart)
       const fileHeights = ele.every((h) => Number.isFinite(h) && h > -450 && h < 9000) ? kept.map((i) => ele[i]) : null;
-      const ours = fileHeights ? null : await heightsAlong(line);
+      const ours = fileHeights ? null : await heightsAlong(line, HEIGHTS_WAIT_MS);
       if (!mine()) return; // left Edit meanwhile
       load({ raw: line, ...(fileHeights ? { ele: fileHeights } : ours ?? {}) }, { routing: "shortest", kind: "p2p", gpx: true });
     } finally {
@@ -2141,25 +2146,6 @@ export function createP2PMode(map, mapReady, opts) {
     }
     return { raw, ele };
   }
-  // Our heights along line ([lon, lat]), as { elevation, elevationStep }
-  // (evenly spaced along it, as a favourite's), or null: none known there
-  // (outside the map), no answer, or not within HEIGHTS_WAIT_MS.
-  async function heightsAlong(line) {
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), HEIGHTS_WAIT_MS);
-    try {
-      const res = await fetch(`${LEGS_BASE}/heights`, {
-        method: "POST", headers: { "Content-Type": "text/plain" }, signal: ctrl.signal,
-        body: JSON.stringify({ line: encodeLine(line) }),
-      });
-      if (!res.ok) return null;
-      const { elevation, elevationStep } = await res.json();
-      return Array.isArray(elevation) && elevation.length > 1 ? { elevation, elevationStep } : null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
   // Route r ({ raw, and maybe elevation and elevationStep, or ele, a
   // height for each point; surface (js/surface.js); wp and legs, the
   // waypoints and leg routings a favourite kept}) as points and legs. The
@@ -2208,7 +2194,15 @@ export function createP2PMode(map, mapReady, opts) {
     // a favourite opened isn't saved again until it's changed
     clearTimeout(saveTimer);
     saveTimer = 0;
-    if (!spans) lookUpSurface(raw, legs.map((l, k) => ({ points: l.points, a: idx[k] })));
+    const parts = legs.map((l, k) => ({ points: l.points, a: idx[k] }));
+    if (!spans) lookUpSurface(raw, parts);
+    // Heights 5 m apart, as A to B's legs have, for the chart and the climb:
+    // looked up for a route without, and for one with only a kept profile
+    // (about 200 heights), whose climb came out lower than the same route's
+    // anywhere else (2026-12-03: a 26 km favourite, 63 m here and 105 m in
+    // the viewer). A GPX file keeps its own.
+    const coarse = Array.isArray(r.elevation) && r.elevationStep > 2 * HEIGHT_STEP_M;
+    if (!heightAt || coarse) lookUpHeights(raw, cum, parts, session, coarse);
   }
   // A route opened without a surface (a GPX file; a favourite, loop or GPS
   // art kept before surfaces were): looked up along its line (POST
@@ -2233,8 +2227,40 @@ export function createP2PMode(map, mapReady, opts) {
     const before = state.legs;
     state.legs = fill(state.legs);
     for (const e of [...undos, ...redos]) e.legs = fill(e.legs);
-    if (state.legs !== before) render(); // drawn again, dashed where soft; saved, if it's a favourite
-    else if (mine()) renderSurfaceInfo();
+    if (state.legs !== before) {
+      render({ save: false }); // drawn again, dashed where soft
+      keepFound();
+    } else if (mine()) renderSurfaceInfo();
+  }
+  // Heights for a route opened without them (a favourite or GPS art kept
+  // before they were; a GPX file whose heights didn't come in time), looked
+  // up the same way (js/routeinfo.js; 2026-12-03, the user: the same
+  // everywhere). Its legs get theirs as lookUpSurface's get their surface
+  // (replace: over the coarse ones it opened with, too); the chart shows
+  // once every leg on screen has heights (s: the session it was opened
+  // in), not for bits of a route changed meanwhile. Not an Undo step.
+  async function lookUpHeights(raw, cum, parts, s, replace = false) {
+    const got = await heightsAlong(raw);
+    if (!got) return;
+    const heightAt = heightsFrom(got, cum);
+    const share = new Map();
+    for (const { points, a } of parts) {
+      const b = a + points.length - 1, length = cum[b] - cum[a], n = Math.max(2, Math.round(length / HEIGHT_STEP_M) + 1);
+      share.set(points, Array.from({ length: n }, (_, j) => heightAt(cum[a] + (j / (n - 1)) * length)));
+    }
+    const wants = (l) => share.has(l.points) && (replace || !l.elevation) && l.elevation !== share.get(l.points);
+    const fill = (legs) => legs.some(wants) ? legs.map((l) => wants(l) ? { ...l, elevation: share.get(l.points) } : l) : legs;
+    state.legs = fill(state.legs);
+    for (const e of [...undos, ...redos]) e.legs = fill(e.legs);
+    if (session === s && state.legs.every((l) => l.elevation)) delete s.noHeights;
+    render({ save: false });
+    keepFound();
+  }
+  // What was looked up for a favourite opened without it, kept in it
+  // (account.js keepInfo): not a change, so the favourite isn't moved or
+  // rewritten, only given what it lacked.
+  function keepFound() {
+    if (route && isSaved()) opts.favourites.keepInfo?.(favouriteOf(route));
   }
   // The waypoints a favourite kept (places along its line, wp, and its legs'
   // routings, legs), if they fit its line of n points; else null.
@@ -2303,7 +2329,9 @@ export function createP2PMode(map, mapReady, opts) {
     ready.then(() => setSourceVisible(map, "route", false));
     routeShown = body.classList.contains("p2p-has-route"); // the panel as the other copy left it
     renderChoices();
-    render();
+    // coming back isn't a change: until 2026-12-03 it saved a hearted route
+    // again, which moved a Loop or GPS art favourite to an id of its own
+    render({ save: false });
   }
   function leave() {
     showHelp(false);

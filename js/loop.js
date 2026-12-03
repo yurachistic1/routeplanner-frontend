@@ -22,7 +22,8 @@ import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNE
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
-import { attachSurfaceHelp, fromApi, isSoft, renderSurface, reversed, runsOf, softMetres, surfaceAlong } from "./surface.js";
+import { attachSurfaceHelp, fromApi, isSoft, renderSurface, reversed, runsOf, softMetres } from "./surface.js";
+import { lookUpInfo } from "./routeinfo.js";
 import { $, toast } from "./ui.js";
 
 const API_URL = `${API_BASE}/routes`;
@@ -620,11 +621,12 @@ export function createLoopMode(map, mapReady, opts) {
   // A drawer above the route controls, opened from the tab on the panel's
   // top edge: the climb's chart and what the ground is like (surface,
   // since 2026-11-30: it replaced the warning about uncertain paths and
-  // its amber dot). A route kept before surfaces were (a favourite, a
-  // shared link, GPS art) has its surface looked up when it's shown. The
+  // its amber dot). A route kept without heights or a surface (a favourite
+  // or shared link from before, GPS art until 2026-12-03) has them looked
+  // up when it's shown, and a favourite keeps them (js/routeinfo.js). The
   // tab shows whenever there's something in it.
   function renderInfo(r) {
-    if (r.surface === undefined && !r.surfaceAsking) askSurface(r);
+    if ((r.surface === undefined || (!hasProfile(r) && !r.heightsAsked)) && !r.surfaceAsking) askInfo(r);
     const s = r.surface ?? null;
     body.classList.toggle("has-info", hasProfile(r) || !!s || !!r.surfaceAsking);
     profileRoute = r;
@@ -634,23 +636,33 @@ export function createLoopMode(map, mapReady, opts) {
     renderSurface($("surface"), s, { bar: s && !hasProfile(r) ? runsOf(r.raw, s.spans, r.distance) : null, pending: !s && !!r.surfaceAsking });
   }
   attachSurfaceHelp($("surface")?.querySelector(".help-btn"), $("surface-help"));
-  // A kept route without a surface: asked for once (js/surface.js keeps the
-  // answer while the page is open). r.surface null: none known there.
-  function askSurface(r) {
-    r.surfaceAsking = true;
-    surfaceAlong(r.raw).then((got) => {
-      r.surface = got;
-      r.surfaceAsking = false;
-      // still on screen: shown, with its soft ground dashed
+  // A kept route without heights or a surface: asked for once
+  // (js/routeinfo.js keeps the answers while the page is open). r.surface
+  // null: none known there; heightsAsked: asked, whether or not any came.
+  // A favourite keeps what came (opts.onInfo).
+  function askInfo(r) {
+    r.surfaceAsking = true; // what the drawer says while it's asked: "Looking up the surface…"
+    r.heightsAsked = true;
+    lookUpInfo(r).then((got) => {
+      const fill = (x) => {
+        Object.assign(x, got);
+        x.heightsAsked = true;
+        x.surfaceAsking = false;
+        // an open route's finish sits at the chart's end
+        const finish = got.elevation && x.marks?.find((m) => m.kind === "finish");
+        if (finish) finish.m = got.elevationStep * (got.elevation.length - 1);
+      };
+      fill(r);
+      for (const x of state.routes) if (x !== r && x.raw === r.raw) fill(x);
+      // still on screen: shown, with its chart and its soft ground dashed
       const now = state.routes[state.index];
       if (now?.raw === r.raw) {
-        now.surface = got;
         delete now.cache;
         if (viewingRoutes()) renderInfo(now);
         if (viewingRoutes() && !drawing) { shownKey = zoomKey(); drawRoute(shapeAt(now, shownKey)); }
       }
-      for (const x of state.routes) if (x.raw === r.raw) x.surface = got;
       renderList();
+      if (got.surface || got.elevation) o.onInfo?.(r);
     });
   }
   // The elevation profile: drawn to the drawer's width, so again when that
