@@ -1752,7 +1752,7 @@ export function createP2PMode(map, mapReady, opts) {
       : `${end === "start" ? "Can't start there" : "Can't route to that spot"}: there's no path or street we can route on right there. It may be private or closed, or a road with nowhere to walk, even where the map draws one. ${drop ? "Drop it on a path or street." : "Tap on a path or street, or use Freehand."}`,
     no_nearer: () => "No path goes nearer: the closest a path or street comes to that point is where the route already ends. Use Freehand to go off the paths, or tap further along one.",
     no_route: () => "No route found: the map knows no way along paths and streets between these points. Try a point nearby, or use Freehand.",
-    no_map: () => "No map data here: routing covers Europe for now. Freehand works anywhere.",
+    no_map: () => "No map data here yet. Freehand works anywhere.",
     offline: () => "Couldn't route that leg: no answer from the server. Check your connection and try again, or use Freehand.",
   };
   // A tap that found nothing to route on says what the map draws there
