@@ -32,6 +32,9 @@ jobs:
           # keep staging out of search results
           find . -name '*.html' -not -path './.git/*' -exec \
             sed -i 's|<head>|<head>\n  <meta name="robots" content="noindex">|' {} +
+          # link previews (og:url, og:image) point at staging's own copy
+          find . -name '*.html' -not -path './.git/*' -exec \
+            sed -i 's|content="https://rnthe.com/|content="https://staging.runthe.uk/|g' {} +
       - name: Publish
         working-directory: site
         run: |

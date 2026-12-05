@@ -13,6 +13,7 @@ import { endsMeet } from "./geometry.js";
 import { createGarmin } from "./garmin.js";
 import { swipeAway } from "./ui.js";
 import { pack as packSurface, unpack as unpackSurface } from "./surface.js";
+import { hasProfile, shrinkProfile } from "./profile.js";
 import { SDK, CONFIG } from "./firebase.js";
 import { listShares, deleteAllShares } from "./share.js";
 const UNDO_MS = 5000;
@@ -123,10 +124,12 @@ async function placeOf(point) {
 // paths' stretches, which nothing reads now (a favourite without a surface
 // has it looked up when shown, and loses info when it's next changed).
 // Shared links (js/share.js) keep a route the same way.
-// The climb and height profile (js/profile.js), kept since 2026-11-18;
-// favourites saved before, and GPS art, have none.
-const heightsOf = (r) => Array.isArray(r.elevation) && r.elevation.length > 1 && r.elevationStep > 0
-  ? { climb: Math.max(0, Math.round(r.climb ?? 0)), elevation: [...r.elevation], elevationStep: r.elevationStep }
+// The climb and height profile (js/profile.js), kept since 2026-11-18,
+// cut down to the ~200 heights a favourite keeps (firestore.rules allows
+// 400; A to B's chart has up to 600). Favourites saved before, and GPS art
+// until 2026-12-03, have none, and get them when shown (js/routeinfo.js).
+const heightsOf = (r) => hasProfile(r)
+  ? { climb: Math.max(0, Math.round(r.climb ?? 0)), ...shrinkProfile([...r.elevation], r.elevationStep) }
   : {};
 
 // Waypoints (2026-11-26), from A to B and Edit: wp, where each is along
@@ -486,6 +489,29 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     }
   }
 
+  // What was looked up for a favourite that lacked it (its heights and its
+  // surface, js/routeinfo.js), kept in it, so it isn't asked for again
+  // (2026-12-03, the user): only those fields are written, only those it
+  // doesn't have yet, and only while it's still saved. Nothing else about
+  // it changes: not its id, its place in the list, or when it was saved.
+  async function keepInfo(r) {
+    const id = idOf(r), before = saved.get(id);
+    if (!user || !before) return;
+    const add = {
+      ...(!before.surface && r.surface && { surface: packSurface(r.surface) }),
+      ...(!hasProfile(before) && heightsOf(r)),
+    };
+    if (!Object.keys(add).length) return;
+    saved.set(id, { ...before, ...add });
+    try {
+      await moving.get(id); // one just moved here is written first
+      const { store, db } = await load();
+      await store.updateDoc(store.doc(db, favouritesPath(), id), add);
+    } catch (err) {
+      console.error(err); // kept here until the page is left, and looked up and written again after that
+    }
+  }
+
   // Whether favourite id is made from its line (idOf), as one hearted in
   // Loop, GPS art or the viewer is until it's changed.
   const madeFromLine = (id) => saved.has(id) && lineId(saved.get(id).line) === id;
@@ -645,6 +671,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     routeShown(r) { route = r; syncHeart(); },
     toggleFavourite,
     updateFavourite,
+    keepInfo,
     madeFromLine,
     moveFavourite,
     // For other modes' hearts: r is { raw: [[lon, lat], ...], distance }.

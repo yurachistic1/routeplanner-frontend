@@ -7,6 +7,22 @@
   <meta name="description" content="How Runthe handles your data." />
   <title>Privacy · Runthe</title>
   <link rel="canonical" href="https://rnthe.com/privacy/" />
+  <!-- What chat apps and social sites show for a link (2026-12-03): with
+       no image of their own they took the first on the page, the wide name,
+       and cropped it square to "TH". The name sits in the middle third, so
+       a square crop keeps all of it. Staging points these at itself
+       (publish-staging.yml). -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Runthe" />
+  <meta property="og:title" content="Privacy · Runthe" />
+  <meta property="og:description" content="How Runthe handles your data." />
+  <meta property="og:url" content="https://rnthe.com/privacy/" />
+  <meta property="og:image" content="https://rnthe.com/assets/link-preview.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Runthe" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -111,7 +127,7 @@
        local until Garmin's notice period ends): the same switch as the app.
        Keep the ?v= in step with index.html's garmin.js. -->
   <script type="module">
-    import { GARMIN_BASE } from "../js/garmin.js?v=201";
+    import { GARMIN_BASE } from "../js/garmin.js?v=208";
     if (GARMIN_BASE) {
       for (const el of document.querySelectorAll(".garmin")) el.hidden = false;
       for (const el of document.querySelectorAll(".no-garmin")) el.hidden = true;

@@ -492,10 +492,22 @@ export function routeFeatures(pieces, z, focus = -1) {
       if ((lu < tiny || lv < tiny) && ux * vx + uy * vy < -0.5 * lu * lv) { keep[i] = false; i++; }
     }
     if (keep.every(Boolean)) break;
+    // Where a point goes, the segment made of its two takes the piece of
+    // the longer one: a freehand leg is one long segment, and taking the
+    // few metres after it (a soft leg stepping back from the waypoint)
+    // dashed all of it, at the zooms where that step was under `tiny`
+    // (the user, Comeragh Mountains, 2026-12-01).
     const nO = [], nK = [], nD = [], nS = [];
     out.forEach((q, i) => {
       if (!keep[i]) return;
-      if (nO.length) nK.push(outK[i - 1]);
+      if (nO.length) {
+        let k = outK[i - 1];
+        if (i >= 2 && !keep[i - 1]) {
+          const a = out[i - 2], b = out[i - 1];
+          if (Math.hypot(b[0] - a[0], b[1] - a[1]) > Math.hypot(q[0] - b[0], q[1] - b[1])) k = outK[i - 2];
+        }
+        nK.push(k);
+      }
       nO.push(q); nD.push(outD[i]); nS.push(outS[i]);
     });
     [out, outK, outD, outS] = [nO, nK, nD, nS];

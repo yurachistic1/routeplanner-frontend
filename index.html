@@ -7,9 +7,25 @@
   <!-- What search results show. The name under the app's icon stays short:
        the manifest's, and the next line's on iPhones. -->
   <meta name="apple-mobile-web-app-title" content="Runthe" />
-  <meta name="description" content="Plan a run from wherever you start: loops of any distance, A to B routes and GPS art, on quiet streets and park paths across the UK. Free, with GPX export." />
-  <title>Runthe: running route planner for the UK</title>
+  <meta name="description" content="Plan a run from wherever you start: loops of any distance, A to B routes and GPS art, on quiet streets and park paths. Free, with GPX export." />
+  <title>Runthe: running route planner</title>
   <link rel="canonical" href="https://rnthe.com/" />
+  <!-- What chat apps and social sites show for a link (2026-12-03): with
+       no image of their own they took the first on the page, the wide name,
+       and cropped it square to "TH". The name sits in the middle third, so
+       a square crop keeps all of it. Staging points these at itself
+       (publish-staging.yml). -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Runthe" />
+  <meta property="og:title" content="Runthe: running route planner" />
+  <meta property="og:description" content="Plan a run from wherever you start: loops of any distance, A to B routes and GPS art, on quiet streets and park paths. Free, with GPX export." />
+  <meta property="og:url" content="https://rnthe.com/" />
+  <meta property="og:image" content="https://rnthe.com/assets/link-preview.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Runthe" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
   <!-- Google's results want a favicon in multiples of 48px (or SVG); also
        /favicon.ico, 48px, for whatever looks there (2026-11-30). -->
@@ -24,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=128" rel="stylesheet" />
+  <link href="./css/styles.css?v=131" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -191,7 +207,35 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
         </button>
       </div>
-      <button class="deck-grip" id="p2p-grip" aria-label="Show route details" aria-expanded="false" aria-controls="p2p-details"><i aria-hidden="true"></i></button>
+      <!-- Route info (UI.md "Disclosure"), as Loop's (2026-12-03, the user: the
+           same in Loop, A to B and Edit; the grip stays GPS art's, for its
+           search settings): the chart and surface in a drawer above the
+           leg's controls, which stay where they are. -->
+      <button class="info-tab" id="p2p-info-tab" aria-expanded="false" aria-controls="p2p-details">Route info</button>
+      <section class="p2p-details" id="p2p-details" aria-label="Route info">
+        <div class="profile" id="p2p-profile" hidden>
+          <!-- Reverse route (2026-11-26): beside the climb and descent it swaps -->
+          <div class="profile-head"><span class="profile-title"><button class="icon-btn reverse-btn" id="p2p-reverse" type="button" aria-label="Reverse route" title="Reverse route">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H10c-2.6 0-4.6 1-6 3"/><path d="m8 21-4-4 4-4"/><path d="M4 17h10c2.6 0 4.6-1 6-3"/></svg>
+          </button><span class="profile-label">Elevation</span></span><span class="profile-value" aria-live="polite"></span></div>
+          <div class="profile-chart" tabindex="0" role="slider"></div>
+        </div>
+        <!-- What the ground is like (js/surface.js, UI.md "Surface") -->
+        <div class="surface" id="p2p-surface" hidden>
+          <span class="surface-head">Surface</span>
+          <button class="icon-btn help-btn" type="button" aria-label="What the surfaces mean" title="What the surfaces mean" aria-expanded="false" aria-controls="p2p-surface-help">?</button>
+          <div class="surface-bar" aria-hidden="true" hidden></div>
+          <ul class="surface-kinds" aria-label="Surface"></ul>
+        </div>
+      </section>
+      <div class="help-card surface-help" id="p2p-surface-help" role="note" hidden>
+        <p><i class="sw sw-soft" aria-hidden="true"></i><span><b>Soft</b> is earth, grass, mud or sand. It can wash out and get muddy.</span></p>
+        <p><i class="sw sw-probable" aria-hidden="true"></i><span><b>Probably soft:</b> countryside paths with no surface given.</span></p>
+        <p><i class="sw sw-firm" aria-hidden="true"></i><span><b>Firm</b> is gravel or compacted. Unpaved, but it won't turn to mud.</span></p>
+        <p><i class="sw sw-paved" aria-hidden="true"></i><span><b>Paved</b> is tarmac, concrete or paving.</span></p>
+        <p><i class="sw sw-unknown" aria-hidden="true"></i><span><b>Unknown:</b> paths in towns and parks with no surface given.</span></p>
+        <p><i class="key-soft" aria-hidden="true"></i><span>Soft ground is dashed on the map.</span></p>
+      </div>
       <div class="p2p-head">
         <!-- What the routing changes (js/p2p.js): Next leg; tap it for Last leg (UI.md "Scope heading"). -->
         <div class="p2p-title-row">
@@ -224,30 +268,6 @@
         <button class="chip active" data-routing="pleasant" role="radio" aria-checked="true">Pleasant</button>
         <button class="chip" data-routing="shortest" role="radio" aria-checked="false">Shortest</button>
         <button class="chip" data-routing="freehand" role="radio" aria-checked="false">Freehand</button>
-      </div>
-      <div class="p2p-details p2p-fold" id="p2p-details">
-        <div class="profile" id="p2p-profile" hidden>
-          <!-- Reverse route (2026-11-26): beside the climb and descent it swaps -->
-          <div class="profile-head"><span class="profile-title"><button class="icon-btn reverse-btn" id="p2p-reverse" type="button" aria-label="Reverse route" title="Reverse route">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H10c-2.6 0-4.6 1-6 3"/><path d="m8 21-4-4 4-4"/><path d="M4 17h10c2.6 0 4.6-1 6-3"/></svg>
-          </button><span class="profile-label">Elevation</span></span><span class="profile-value" aria-live="polite"></span></div>
-          <div class="profile-chart" tabindex="0" role="slider"></div>
-        </div>
-        <!-- What the ground is like (js/surface.js, UI.md "Surface") -->
-        <div class="surface" id="p2p-surface" hidden>
-          <span class="surface-head">Surface</span>
-          <button class="icon-btn help-btn" type="button" aria-label="What the surfaces mean" title="What the surfaces mean" aria-expanded="false" aria-controls="p2p-surface-help">?</button>
-          <div class="surface-bar" aria-hidden="true" hidden></div>
-          <ul class="surface-kinds" aria-label="Surface"></ul>
-        </div>
-      </div>
-      <div class="help-card surface-help" id="p2p-surface-help" role="note" hidden>
-        <p><i class="sw sw-soft" aria-hidden="true"></i><span><b>Soft</b> is earth, grass, mud or sand. It can wash out and get muddy.</span></p>
-        <p><i class="sw sw-probable" aria-hidden="true"></i><span><b>Probably soft:</b> countryside paths with no surface given.</span></p>
-        <p><i class="sw sw-firm" aria-hidden="true"></i><span><b>Firm</b> is gravel or compacted. Unpaved, but it won't turn to mud.</span></p>
-        <p><i class="sw sw-paved" aria-hidden="true"></i><span><b>Paved</b> is tarmac, concrete or paving.</span></p>
-        <p><i class="sw sw-unknown" aria-hidden="true"></i><span><b>Unknown:</b> paths in towns and parks with no surface given.</span></p>
-        <p><i class="key-soft" aria-hidden="true"></i><span>Soft ground is dashed on the map.</span></p>
       </div>
       <div class="p2p-actions">
         <button class="btn btn-primary" id="p2p-export">Export</button>
@@ -475,33 +495,34 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=201",
-      "./js/api.js": "./js/api.js?v=201",
-      "./js/art.js": "./js/art.js?v=201",
-      "./js/export.js": "./js/export.js?v=201",
-      "./js/firebase.js": "./js/firebase.js?v=201",
-      "./js/garmin.js": "./js/garmin.js?v=201",
-      "./js/geometry.js": "./js/geometry.js?v=201",
-      "./js/lanes.js": "./js/lanes.js?v=201",
-      "./js/loop.js": "./js/loop.js?v=201",
-      "./js/main.js": "./js/main.js?v=201",
-      "./js/map.js": "./js/map.js?v=201",
-      "./js/mapicons.js": "./js/mapicons.js?v=201",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=201",
-      "./js/modes.js": "./js/modes.js?v=201",
-      "./js/p2p.js": "./js/p2p.js?v=201",
-      "./js/panel.js": "./js/panel.js?v=201",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=201",
-      "./js/polyline.js": "./js/polyline.js?v=201",
-      "./js/profile.js": "./js/profile.js?v=201",
-      "./js/share.js": "./js/share.js?v=201",
-      "./js/shapes.js": "./js/shapes.js?v=201",
-      "./js/spot.js": "./js/spot.js?v=201",
-      "./js/surface.js": "./js/surface.js?v=201",
-      "./js/ui.js": "./js/ui.js?v=201"
+      "./js/account.js": "./js/account.js?v=208",
+      "./js/api.js": "./js/api.js?v=208",
+      "./js/art.js": "./js/art.js?v=208",
+      "./js/export.js": "./js/export.js?v=208",
+      "./js/firebase.js": "./js/firebase.js?v=208",
+      "./js/garmin.js": "./js/garmin.js?v=208",
+      "./js/geometry.js": "./js/geometry.js?v=208",
+      "./js/lanes.js": "./js/lanes.js?v=208",
+      "./js/loop.js": "./js/loop.js?v=208",
+      "./js/main.js": "./js/main.js?v=208",
+      "./js/map.js": "./js/map.js?v=208",
+      "./js/mapicons.js": "./js/mapicons.js?v=208",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=208",
+      "./js/modes.js": "./js/modes.js?v=208",
+      "./js/p2p.js": "./js/p2p.js?v=208",
+      "./js/panel.js": "./js/panel.js?v=208",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=208",
+      "./js/polyline.js": "./js/polyline.js?v=208",
+      "./js/profile.js": "./js/profile.js?v=208",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=208",
+      "./js/share.js": "./js/share.js?v=208",
+      "./js/shapes.js": "./js/shapes.js?v=208",
+      "./js/spot.js": "./js/spot.js?v=208",
+      "./js/surface.js": "./js/surface.js?v=208",
+      "./js/ui.js": "./js/ui.js?v=208"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=201"></script>
+  <script type="module" src="./js/main.js?v=208"></script>
 </body>
 </html>

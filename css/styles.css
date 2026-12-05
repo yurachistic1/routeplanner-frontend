@@ -379,8 +379,9 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
   transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
 }
 .info-tab:active { transform: scale(.96); }
-.show-results.has-info .info-tab { display: flex; }
-.info-open .info-tab { background: var(--ltone); color: var(--lime-ink); }
+.show-results.has-info #info-tab { display: flex; }
+/* open: lime, Loop's (body.info-open) and A to B's and Edit's (aria-expanded) alike */
+.info-open #info-tab, .info-tab[aria-expanded="true"] { background: var(--ltone); color: var(--lime-ink); }
 .route-info { display: none; }
 .info-open.has-info .route-info { display: block; animation: info-in .2s ease-out; }
 @keyframes info-in { from { opacity: 0; transform: translateY(6px); } }
@@ -920,11 +921,12 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
   #art-new { grid-column: 1 / -1; }
 }
 
-/* Phones: the grip folds the panel (GPS art to its shape row, A to B to its
-   routing and Export; js/panel.js). */
+/* Phones: the grip folds GPS art's panel to its shape row (js/panel.js).
+   A to B and Edit had one too until 2026-12-03, for their chart and
+   surface; now they have Route info, as Loop does. */
 @media (max-width: 899px) {
   body[data-mode="art"]:not(.art-results) .deck { padding-top: 28px; }
-  body[data-mode="art"]:not(.art-results) #art-grip, body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg #p2p-grip {
+  body[data-mode="art"]:not(.art-results) #art-grip {
     display: block; position: absolute; top: -14px; left: 0; right: 0; height: 44px; padding: 0;
     background: none; border: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
   }
@@ -992,7 +994,7 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    show. Its body classes (p2p-*) only count in this mode. */
 body:not(:is([data-mode="p2p"], [data-mode="edit"])) :is(.p2p-hint, .p2p-info) { display: none !important; }
 .p2p { display: none; }
-:is([data-mode="p2p"], [data-mode="edit"]) .setup, :is([data-mode="p2p"], [data-mode="edit"]) .results, :is([data-mode="p2p"], [data-mode="edit"]) .list, :is([data-mode="p2p"], [data-mode="edit"]) .info-tab,
+:is([data-mode="p2p"], [data-mode="edit"]) .setup, :is([data-mode="p2p"], [data-mode="edit"]) .results, :is([data-mode="p2p"], [data-mode="edit"]) .list, :is([data-mode="p2p"], [data-mode="edit"]) #info-tab,
 :is([data-mode="p2p"], [data-mode="edit"]) .route-info, :is([data-mode="p2p"], [data-mode="edit"]) .hud-top .hint:not(.p2p-hint), :is([data-mode="p2p"], [data-mode="edit"]) .hud-top .info:not(.p2p-info),
 :is([data-mode="p2p"], [data-mode="edit"]) .start-marker { display: none !important; }
 /* A column, like GPS art's: the parts that grow in and shrink away take
@@ -1089,17 +1091,20 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
    comes off once they're gone); p2p-has-leg, for everything else that
    comes with a route, changes at once, so it all moves together. */
 .p2p-details, .p2p-actions { display: none; }
-:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-details {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 10px; border-top: 1px solid var(--edge);
+:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route.p2p-info-open .p2p-details {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--edge);
 }
+/* Route info (UI.md "Disclosure"), on the panel's top edge from the first
+   leg, as Loop's is on a found route; the panel leaves room under it, at
+   every width (2026-12-03, it replaced the grip, phones only) */
+body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg #p2p-info-tab { display: flex; }
+body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { padding-top: 26px; }
 :is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-actions { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 10px; }
-/* Folded (the grip, phones only: a short screen has no grip, and laptops
-   always show it all) */
-@media (max-width: 899px) and (min-height: 501px) { .p2p-folded .p2p-fold { display: none !important; } }
 .p2p-details .profile { padding-top: 0; margin-bottom: 0; }
 /* Short screens (a landscape phone; 2026-11-26, the user: not designed
    for, but presentable at a glance): A to B and Edit's chart goes (its
-   header line stays, with Reverse), and so does the grip; the panel never
+   header line stays, with Reverse, and the surface under it, always shown:
+   no Route info tab, as there was no grip); the panel never
    reaches above the top bar, scrolling inside instead, with Undo, Redo
    and Clear as its first row rather than floating above it (where its
    scrolling would cut them off). */
@@ -1109,7 +1114,8 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .hud-top .p2p-info { 
     overflow-y: auto; overscroll-behavior: contain; padding-top: 16px !important;
   }
   body:is([data-mode="p2p"], [data-mode="edit"]) .p2p .profile-chart,
-  body:is([data-mode="p2p"], [data-mode="edit"]) .deck-grip { display: none !important; }
+  body:is([data-mode="p2p"], [data-mode="edit"]) #p2p-info-tab { display: none !important; }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-details { display: grid; }
   body:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history { position: static; max-width: none; margin-bottom: 10px; }
   /* the panel scrolls inside, so the help note and settings open in it, under the heading */
   .help-card, .settings-menu { position: static; margin-top: 10px; box-shadow: none; width: auto; }
@@ -1259,11 +1265,11 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 @media (max-width: 899px) {
   /* a shorter chart leaves more map when the panel is opened */
   .p2p .profile-chart { height: 84px; }
-  /* room for the grip: the panel, and everything floating above it, moves up */
-  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { padding-top: 28px; }
-  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .locate-btn { bottom: calc(100% + 72px); }
-  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg :is(.p2p-history, .focus-btn) { bottom: calc(100% + 18px); }
-  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .sat-btn { bottom: calc(100% + 126px); }
+  /* room for Route info on the panel's edge: everything floating above it
+     moves up, clear of the pill (Clear sits over it on a narrow phone) */
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .locate-btn { bottom: calc(100% + 80px); }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg :is(.p2p-history, .focus-btn) { bottom: calc(100% + 26px); }
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .sat-btn { bottom: calc(100% + 134px); }
   /* clear of Focus, at the panel's left end */
   .p2p-history { max-width: calc(100% - 54px); }
 }

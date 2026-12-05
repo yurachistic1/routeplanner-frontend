@@ -132,6 +132,8 @@ const app = createLoopMode(map, ready, {
   onExitFavourites: () => { if (currentMode() === "favourites") setMode("loop"); },
   onShow: (_, route) => account.routeShown(route),
   onRouteAction: (route) => account.toggleFavourite(route),
+  // heights or a surface looked up for a route shown without them: a favourite keeps them
+  onInfo: (route) => account.keepInfo(route),
   // The hearts in the route list start filled for saved routes (in favourites, all).
   isFavourite: (route) => account.isFavourite(route),
   formatIndex: (i) => String(i + 1).padStart(2, "0"),
@@ -182,6 +184,7 @@ registerMode("favourites", {
 const favourites = {
   toggle: (r) => account.toggleFavourite(r), has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
+  keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
   madeFromLine: (id) => account.madeFromLine(id), move: (from, r) => account.moveFavourite(from, r), // Edit's, on a first change
 };
 
