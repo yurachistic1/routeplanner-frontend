@@ -90,7 +90,10 @@ function syncFocus() {
   if (btn) btn.disabled = !(current && handlers.get(current).canFocus());
 }
 
-export function setMode(id) {
+// stay: the map stays where it is rather than going back to where this
+// mode was left (the Edit button: Edit frames the route it's given, so
+// jumping to the last one's view first only flashes it).
+export function setMode(id, { stay = false } = {}) {
   if (id === current) return handlers.get(id).reselect();
   const mode = MODES.find((m) => m.id === id);
   if (!mode) return;
@@ -114,7 +117,7 @@ export function setMode(id) {
   // Back where this mode's map was, at once. A mode seen for the first
   // time, or left empty, starts where the map is.
   const view = views.get(id);
-  if (view && keeps(handlers.get(id)) && from?.restores !== id) map.jumpTo(view);
+  if (view && !stay && keeps(handlers.get(id)) && from?.restores !== id) map.jumpTo(view);
   handlers.get(id).enter(was);
   syncMarkerSize(); // the start and finish sized for this mode's route (js/map.js)
 }

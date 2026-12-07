@@ -634,7 +634,7 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
     z-index: 5; padding-top: calc(12px + env(safe-area-inset-top));
     bottom: calc(var(--modebar-h) + env(safe-area-inset-bottom)); padding-bottom: 12px;
   }
-  .list-open .credits, .list-open .hud-top, .list-open .locate-btn { visibility: hidden; }
+  .list-open .credits, .list-open .hud-top, .list-open .locate-btn, .list-open .edit-pill { visibility: hidden; }
   .in-favourites .list.list { animation-name: page-in-phone; }
   .vignette { display: none; }
 
@@ -987,6 +987,23 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 .lap-count:empty { display: none; }
 /* a detail after the words, as Lap's length: quieter, numbers in mono */
 .map-pill-note { margin-left: -2px; color: var(--dim); font: 500 14px "JetBrains Mono", monospace; }
+/* The Edit button (js/editbutton.js, UI.md "Map pill", 2026-12-07): on the
+   route on screen in Loop (found routes, a shared link's), Favourites and
+   GPS art, where A to B and Edit have Undo, Redo and Clear: above the
+   panel's right end, level with Focus; on laptops in the map's
+   bottom-right corner, left of the route list while it's out. It goes
+   with Focus where a tall panel leaves no room above it (js/map.js), and
+   with the route list open on phones. */
+.edit-pill { display: none; position: absolute; right: 0; bottom: calc(100% + 10px); }
+body:is([data-mode="loop"], [data-mode="favourites"]).show-results .edit-pill,
+body[data-mode="art"].art-results .edit-pill { display: inline-flex; }
+.no-focus-btn .edit-pill { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (min-width: 900px) {
+  .edit-pill { right: calc(411px + 16px - 100vw); bottom: calc(16px - 1px - var(--above-modebar)); }
+  body:is([data-mode="loop"], [data-mode="favourites"]).show-results:not(.shared-route) .edit-pill {
+    right: calc(411px + 12px + var(--list-w) + 16px - 100vw);
+  }
+}
 
 /* ----- A to B mode (js/p2p.js) -----
    It shares the deck with the other modes: here loop's and GPS art's panels,

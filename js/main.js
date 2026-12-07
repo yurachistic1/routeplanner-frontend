@@ -3,6 +3,7 @@
 
 import { createAccount } from "./account.js";
 import { createArtMode } from "./art.js";
+import { createEditButton } from "./editbutton.js";
 import { createExport } from "./export.js";
 import { createLoopMode } from "./loop.js";
 import { createMap, addCredits, addLocate, addSatellite, placeMapTools } from "./map.js";
@@ -77,9 +78,9 @@ function routePadding({ list = false, over = null } = {}) {
     if (desktop.matches) {
       const out = list && document.body.classList.contains("show-results");
       const listW = out ? document.querySelector(".list").offsetWidth : 0; // none for a shared link's route
-      // A to B and Edit: room for Undo, Redo and Clear in the bottom-right corner
-      const corner = document.body.matches(':is([data-mode="p2p"], [data-mode="edit"])');
-      return { top: 60, bottom: corner ? 90 : 60, left: deck.right + 40, right: listW ? listW + 40 : 60 };
+      // room for what sits in the bottom-right corner: A to B's and Edit's
+      // Undo, Redo and Clear, the other modes' Edit button (2026-12-07)
+      return { top: 60, bottom: 90, left: deck.right + 40, right: listW ? listW + 40 : 60 };
     }
     const floor = floorOf(deck, over);
     // Clear of the round buttons standing above the panel on the left
@@ -138,7 +139,7 @@ const app = createLoopMode(map, ready, {
   isFavourite: (route) => account.isFavourite(route),
   formatIndex: (i) => String(i + 1).padStart(2, "0"),
   exportRoute: (r) => exporter.open(r),
-  padding: routePadding({ list: true }),
+  padding: routePadding({ list: true, over: "#edit-route" }),
   // Soft ground (js/surface.js; uncertain paths until 2026-11-30) is dashed
   // (see shapeRoute in loop.js).
   // The route draws under the map's labels and icons, so they stay readable.
@@ -193,7 +194,7 @@ const favourites = {
 const artMode = createArtMode(map, ready, {
   favourites,
   exportRoute: (r) => exporter.open(r),
-  padding: routePadding(),
+  padding: routePadding({ over: "#edit-route" }),
   addArtLayers(map) {
     const add = (layer) => map.addLayer(layer, FIRST_LABEL);
     add({ id: "art-halo", type: "line", source: "art", layout,
@@ -261,20 +262,27 @@ registerMode("p2p", createP2PMode(map, ready, { ...p2pOptions, addP2PLayers: p2p
 // own route, Undo and map layers, for a route it's given: the one on
 // screen in the mode it came from (a found loop, a favourite, GPS art), or
 // a GPX file.
-registerMode("edit", createP2PMode(map, ready, {
-  ...p2pOptions, mode: "edit", source: "edit", addP2PLayers: p2pLayers("edit"),
-  routeOnScreen(from) {
-    if (from === "loop" || from === "favourites") {
-      const route = app.currentRoute();
-      return route && { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber() };
-    }
-    if (from === "art") {
-      const route = artMode.currentRoute();
-      return route && { route, kind: "art" };
-    }
-    return null;
-  },
-}));
+// The route on screen in mode from, for Edit: a found loop, a favourite, a
+// shared link's route (in loop mode's viewer, named as its top bar names
+// it), GPS art.
+function routeOnScreen(from) {
+  if (from === "loop" || from === "favourites") {
+    const route = app.currentRoute();
+    if (!route) return null;
+    if (from === "loop" && app.state.shared) return { route, kind: "shared", name: app.state.shared };
+    return { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber() };
+  }
+  if (from === "art") {
+    const route = artMode.currentRoute();
+    return route && { route, kind: "art" };
+  }
+  return null;
+}
+const editMode = createP2PMode(map, ready, { ...p2pOptions, mode: "edit", source: "edit", addP2PLayers: p2pLayers("edit"), routeOnScreen });
+registerMode("edit", editMode);
+// The Edit button on the route on screen in Loop, Favourites and GPS art
+// (2026-12-07, the user), straight into Edit with it
+createEditButton({ routeOnScreen, edit: editMode, currentMode, setMode });
 
 // ----- the shelf of modes along the bottom -----
 // The favourites heart sits in the middle.

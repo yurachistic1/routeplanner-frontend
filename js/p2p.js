@@ -95,9 +95,24 @@ const MAX_LEG_M = 20000;
  *     mode is a second copy of this one, with its own route, Undo and map
  *     layers (source: their source's name), sharing the panel, so only the
  *     copy on screen acts on it (see "Edit")
- *   routeOnScreen(from): Edit: { route, kind, favourite } for the route on
+ *   routeOnScreen(from): Edit: { route, kind (loop, favourite, shared or
+ *     art), number (the list's), name (a shared link's) } for the route on
  *     screen in mode from (loop, favourites, art), or null
  */
+// A route on offer to Edit (opts.routeOnScreen: { route, kind, number,
+// name }) as Edit's choice and the Edit button's question name it:
+// "Loop #03", "Favourite #37", GPS art's shape ("Heart"), or a shared
+// link's name as the top bar gives it ("Loop from Regent's Park").
+export function offerName({ route: r, kind, number, name }) {
+  if (kind === "favourite") return `Favourite #${number}`;
+  if (kind === "shared") return name || "Shared route";
+  if (kind === "art") return r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "GPS art";
+  return `Loop #${number}`;
+}
+// What it is itself: a favourite or a shared link's route keeps its own
+// kind (one saved before kinds were has none, and keeps none).
+const ownKind = ({ route: r, kind }) => (kind === "favourite" || kind === "shared" ? r.kind ?? "unknown" : kind);
+
 export function createP2PMode(map, mapReady, opts) {
   // points: the waypoints, [lon, lat]. Leg i runs from points[i] to
   // points[i + 1]: { routing, minimiseClimb, minimiseSoft, tap (the tap
@@ -145,6 +160,11 @@ export function createP2PMode(map, mapReady, opts) {
   let heldMarker = null; // its marker
   let heldRuns = []; // the route without the legs being moved, as runs of pieces, drawn meanwhile
   let shownKey = null; // the half zoom the line on screen was smoothed for
+  // The last leg was selected from its menu (Select this leg), which makes
+  // it Last leg: a tap on the map unselects it, as a selected leg
+  // (2026-12-07). Not Last leg from the heading, where a tap places a point.
+  let selectedLast = false;
+  const legSelected = () => state.scope === "leg" || (state.scope === "last" && selectedLast);
 
   const MODE = opts.mode ?? "p2p", EDIT = MODE === "edit";
   const SRC = opts.source ?? "p2p", DRAG = `${SRC}-drag`; // its map sources
@@ -568,6 +588,11 @@ export function createP2PMode(map, mapReady, opts) {
   map.on("click", (e) => {
     if (!mine()) return;
     if (tapClosedMenu) return void (tapClosedMenu = false); // it only closed a menu
+    // With a leg selected, a tap anywhere on the map only unselects it,
+    // back to Next leg (the user, 2026-12-07: it used to place a point,
+    // routed with the next leg's routing, so there was no plain way out).
+    // The last leg selected from its menu too (it's Last leg then).
+    if (legSelected()) return toScope("next");
     const mouse = e.originalEvent?.pointerType === "mouse";
     if (!waiting.length && !held) {
       const j = pointAt(e.point);
@@ -935,6 +960,14 @@ export function createP2PMode(map, mapReady, opts) {
     if (menu && !menu.card.contains(e.target)) closeMenu();
   }, true);
   addEventListener("keydown", (e) => { if (menu && e.key === "Escape") closeMenu(); });
+  // Esc unselects a selected leg too, once nothing else is open that Esc
+  // closes first (the Map menu, the Help note, the Settings menu, a point
+  // held). Capturing, so it sees them before their own Esc closes them.
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !mine() || !legSelected() || menu || held || document.querySelector("dialog[open]")) return;
+    if (!$("p2p-help").hidden || !$("p2p-settings-menu").hidden) return;
+    toScope("next");
+  }, true);
 
   // Splits leg k (hit, from legAt) in two at the spot: the same line,
   // heights and surface, cut there, and the same routing. Its
@@ -1059,7 +1092,11 @@ export function createP2PMode(map, mapReady, opts) {
   // Selecting the last leg is Last leg (when a tap placed it); any other,
   // the selected leg.
   function selectLeg(k) {
-    if (k === state.legs.length - 1 && canCompare()) return toScope("last");
+    if (k === state.legs.length - 1 && canCompare()) {
+      toScope("last");
+      selectedLast = true; // selected, so a tap unselects it as any selected leg (2026-12-07)
+      return;
+    }
     state.pick = k;
     toScope("leg", true);
   }
@@ -1394,6 +1431,7 @@ export function createP2PMode(map, mapReady, opts) {
   // Leaving Selected leg ends the selection and brings back the next leg's
   // routing.
   function toScope(s, picked = false) {
+    selectedLast = false;
     closeMenu();
     choiceGen++; // a re-route on its way was for the scope before
     if (s === "leg") {
@@ -1419,6 +1457,7 @@ export function createP2PMode(map, mapReady, opts) {
     nextChoice = null;
     state.scope = "next";
     state.pick = null;
+    selectedLast = false;
   }
   function choose(change) {
     Object.assign(state, change);
@@ -1995,12 +2034,12 @@ export function createP2PMode(map, mapReady, opts) {
       $("edit-note").textContent = `Upload a GPX file (up to ${(MAX_GPX_M / 1000).toLocaleString("en-GB")} km), or come here from a loop, a favourite or GPS art to edit it.`;
       return;
     }
-    const { route: r, kind, number, places } = offer;
-    const k = kind === "favourite" ? r.kind ?? "unknown" : kind;
+    const { route: r, kind, places } = offer;
+    const k = ownKind(offer);
     const shape = r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "";
-    $("edit-name").textContent = kind === "favourite" ? `Favourite #${number}` : kind === "art" ? shape || "GPS art" : `Loop #${number}`;
+    $("edit-name").textContent = offerName(offer);
     const dist = `${(r.distance / 1000).toFixed(2)} km`;
-    const what = k === "art" ? [kind === "favourite" && shape, "GPS art", dist].filter(Boolean).join(", ")
+    const what = k === "art" ? [kind !== "art" && shape, "GPS art", dist].filter(Boolean).join(", ")
       : kind === "loop" ? dist : `${dist} ${{ loop: "loop", p2p: "A to B route" }[k] ?? "route"}`;
     const where = !places.start ? "" : places.open
       ? `starting at ${places.start}${places.finish ? ` and finishing at ${places.finish}` : ""}`
@@ -2037,15 +2076,15 @@ export function createP2PMode(map, mapReady, opts) {
       if (file) await openGpx(file);
     }));
   }
-  function editRoute({ route: r, kind }) {
+  function editRoute(o) {
+    const { route: r, kind } = o;
     const fav = kind === "favourite";
-    // a favourite keeps its own kind; one saved before kinds were has none, and keeps none
-    const k = fav ? r.kind ?? "unknown" : kind;
     // Every leg Shortest, so moving a point re-routes it as Shortest (the
     // user, 2026-11-29): loops were Pleasant until then, and a nudge could
     // change a 5 km loop by 3 km, as Pleasant between two points needn't
     // follow the line the loop router drew. GPS art hugs its shape anyway.
-    load(r, { routing: "shortest", kind: k, link: fav ? r.id : null, shape: r.shape ?? null });
+    // title: what it was, for the Edit button's question (js/editbutton.js)
+    load(r, { routing: "shortest", kind: ownKind(o), link: fav ? r.id : null, shape: r.shape ?? null, title: offerName(o) });
   }
   // A GPX file's track (or its route points), segments end to end, with
   // heights where every point has one; up to MAX_GPX_M. Read here, sent
@@ -2089,7 +2128,8 @@ export function createP2PMode(map, mapReady, opts) {
       const fileHeights = ele.every((h) => Number.isFinite(h) && h > -450 && h < 9000) ? kept.map((i) => ele[i]) : null;
       const ours = fileHeights ? null : await heightsAlong(line, HEIGHTS_WAIT_MS);
       if (!mine()) return; // left Edit meanwhile
-      load({ raw: line, ...(fileHeights ? { ele: fileHeights } : ours ?? {}) }, { routing: "shortest", kind: "p2p", gpx: true });
+      const title = file.name.replace(/\.gpx$/i, "").trim() || "Your GPX file"; // as you'd know it
+      load({ raw: line, ...(fileHeights ? { ele: fileHeights } : ours ?? {}) }, { routing: "shortest", kind: "p2p", gpx: true, title });
     } finally {
       btn.removeAttribute("aria-busy");
       btn.innerHTML = label;
@@ -2154,7 +2194,7 @@ export function createP2PMode(map, mapReady, opts) {
   // a few waypoints evenly along it, unless it kept its own. routing: the
   // legs'. gpx: the line may be off the paths. An Undo step (back to the
   // choice).
-  function load(r, { routing, kind, link = null, shape = null, gpx = false }) {
+  function load(r, { routing, kind, link = null, shape = null, gpx = false, title = null }) {
     const raw = r.raw.map(([lon, lat]) => [lon, lat]);
     if (raw.length < 2) return toast("That route has no line to edit.");
     const cum = [0];
@@ -2189,7 +2229,7 @@ export function createP2PMode(map, mapReady, opts) {
     // or a route off screen, and those before the panel grew, so it covered
     // some of the route)
     frameNext = true;
-    commit(points, legs, { link, kind, shape, ...(!heightAt && { noHeights: true }) });
+    commit(points, legs, { link, kind, shape, title, ...(!heightAt && { noHeights: true }) });
     frameNext = false;
     // a favourite opened isn't saved again until it's changed
     clearTimeout(saveTimer);
@@ -2357,5 +2397,13 @@ export function createP2PMode(map, mapReady, opts) {
   // to where it was last: Edit's choice showing (the user, 2026-11-29: it
   // jumped away from the route you'd come to edit), and A to B with no
   // points, like Loop (2026-11-30).
-  return { enter, leave, prepare, canFocus, focus, keepsView: () => state.points.length > 0 };
+  // For the Edit button in the other modes (js/editbutton.js): whether
+  // Edit holds a route, what it is (its name when it was opened, its
+  // distance, whether it's saved), and opening what was on offer, as
+  // Edit this route does, without the choice.
+  const holding = () => state.points.length > 0;
+  const heldRoute = () => holding() && { title: session.title || "Your route", distance: route?.distance ?? 0, saved: isSaved() };
+  const openOffer = () => offer && editRoute(offer);
+
+  return { enter, leave, prepare, canFocus, focus, keepsView: holding, holding, heldRoute, openOffer };
 }
