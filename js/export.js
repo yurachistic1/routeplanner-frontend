@@ -205,6 +205,12 @@ export function createExport({ account, share }) {
   }
 
   async function open(r) {
+    // A saved route's own name (2026-12-08), from wherever it's exported:
+    // Saved's viewer gives it; Loop's, GPS art's, A to B's and Edit's copy
+    // of a saved route is known by its id or its line. It names the Garmin
+    // course and the GPX file, and goes with Copy link.
+    const own = r.name ?? (r.share ? account.nameOf(r.share) : null);
+    if (own) r = { ...r, name: own, share: r.share && { ...r.share, name: own } };
     route = r;
     sent = false;
     link = null;

@@ -2007,7 +2007,8 @@ export function createP2PMode(map, mapReady, opts) {
       distance: route.distance,
       points,
       ...(session.shape && { shape: session.shape }),
-      share: { kind, ...(session.shape && { shape: session.shape }), raw: route.raw, distance: route.distance, ...(route.surface && { surface: route.surface }), ...(route.elevation && { ...shrinkProfile(route.elevation, route.elevationStep), climb: route.climb }) }, // for Copy link, as favourites keep it
+      // a saved route being edited is that route (its name for the export: export.js)
+      share: { ...(session.link && { id: session.link }), kind, ...(session.shape && { shape: session.shape }), raw: route.raw, distance: route.distance, ...(route.surface && { surface: route.surface }), ...(route.elevation && { ...shrinkProfile(route.elevation, route.elevationStep), climb: route.climb }) }, // for Copy link, as favourites keep it
       ...(route.elevation && { heights: heightsAt(route, points), climb: route.climb }),
     });
   }));
