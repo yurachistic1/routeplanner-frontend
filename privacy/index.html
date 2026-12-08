@@ -62,7 +62,7 @@
   <p class="no-garmin">An account is only needed to save routes. Runthe stores:</p>
   <p class="garmin" hidden>An account is only needed to save routes and to connect Garmin Connect. Runthe stores:</p>
   <ul>
-    <li><strong>Sign-in details:</strong> your email address, sign-in dates and a unique ID. If you use Google, also the name and profile picture link Google shares.</li>
+    <li><strong>Sign-in details:</strong> your email address, sign-in dates and a unique ID, and the name and profile picture link Google shares.</li>
     <li><strong>Saved routes:</strong> each saved route's line, distance, the notes shown in Route info (uncertain paths, its climb and height profile), the time you saved it, and the name you give it, if any. The line includes its start point.</li>
     <li><strong>Lists:</strong> the names you give your lists of saved routes, when you made each one, and which list each saved route is in.</li>
   </ul>
@@ -96,7 +96,7 @@
   <h2>Who else is involved</h2>
   <p>Like any website, these services receive your IP address when your browser contacts them:</p>
   <ul>
-    <li><strong>Google:</strong> runs the route server (London), runs sharing (Belgium) and keeps shared routes (London), runs accounts and saved routes (Firebase, with saved routes stored in London), sends sign-in emails and serves the fonts.</li>
+    <li><strong>Google:</strong> runs the route server (London), runs sharing (Belgium) and keeps shared routes (London), runs accounts and saved routes (Firebase, with saved routes stored in London) and serves the fonts.</li>
     <li><strong>GitHub:</strong> hosts this website.</li>
     <li><strong>OpenFreeMap:</strong> supplies the map, so it can see which areas you view.</li>
     <li><strong>Esri:</strong> supplies the satellite images when you turn on the satellite view, so it can see which areas you view then.</li>
@@ -108,7 +108,7 @@
   <p>Some of these companies may handle data outside the UK, including in the United States, under their own legal safeguards.</p>
 
   <h2>Stored on your device</h2>
-  <p>Runthe doesn't set tracking cookies. Your browser stores your signed-in session, a note that you have an account, your email address while a sign-in link is pending, and area names for your saved routes. These are needed for the app to work, and the area names are cleared when you sign out.<span class="garmin" hidden> If you connect Garmin Connect from the Export window, the route you were exporting is kept in that browser tab until you come back from Garmin's page, then removed.</span></p>
+  <p>Runthe doesn't set tracking cookies. Your browser stores your signed-in session, a note that you have an account, and area names for your saved routes. These are needed for the app to work, and the area names are cleared when you sign out.<span class="garmin" hidden> If you connect Garmin Connect from the Export window, the route you were exporting is kept in that browser tab until you come back from Garmin's page, then removed.</span></p>
 
   <h2>Your rights</h2>
   <p>You can ask for a copy of your data, or ask for it to be corrected, deleted or restricted, and you can object to how it's used. Email <a href="mailto:hello@runthe.uk">hello@runthe.uk</a> to do any of these.</p>
@@ -129,7 +129,7 @@
        local until Garmin's notice period ends): the same switch as the app.
        Keep the ?v= in step with index.html's garmin.js. -->
   <script type="module">
-    import { GARMIN_BASE } from "../js/garmin.js?v=223";
+    import { GARMIN_BASE } from "../js/garmin.js?v=224";
     if (GARMIN_BASE) {
       for (const el of document.querySelectorAll(".garmin")) el.hidden = false;
       for (const el of document.querySelectorAll(".no-garmin")) el.hidden = true;

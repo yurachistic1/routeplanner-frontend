@@ -18,13 +18,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .loading .go .t1 { display: none; }
 .loading .go .t2 { display: inline-flex; }
 .loading .go:disabled { background: var(--neon); color: #0b1004; cursor: progress; }
-/* Fields: email, icon search and the distance. */
-.field, .drawer input, .sheet-head input {
+/* Fields: icon search and the distance. */
+.field, .sheet-head input {
   height: 50px; padding: 0 16px; border-radius: 16px; border: 2px solid transparent;
   background: var(--card); color: var(--text); font: inherit; font-size: 16px; outline: none;
 }
-:is(.field, .drawer input, .sheet-head input)::placeholder { color: var(--dim-2); }
-:is(.field, .drawer input, .sheet-head input):focus { border-color: var(--neon); }
+:is(.field, .sheet-head input)::placeholder { color: var(--dim-2); }
+:is(.field, .sheet-head input):focus { border-color: var(--neon); }
 
 /* Vignette over the map */
 .vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -174,8 +174,6 @@ dialog.account[open]::backdrop { background: rgba(7, 9, 13, .6); }
 }
 .drawer > [data-view] { display: none; gap: 12px; }
 dialog.account[data-view="signin"] .drawer > [data-view="signin"],
-dialog.account[data-view="sent"] .drawer > [data-view="sent"],
-dialog.account[data-view="confirm"] .drawer > [data-view="confirm"],
 dialog.account[data-view="account"] .drawer > [data-view="account"],
 dialog.account[data-view="delete"] .drawer > [data-view="delete"] { display: grid; }
 /* The heading row is as tall as the close button and lines up with it, so
@@ -186,7 +184,6 @@ dialog.account[data-view="delete"] .drawer > [data-view="delete"] { display: gri
 .drawer strong { color: var(--text); font-weight: 600; }
 .drawer form { display: grid; gap: 10px; }
 .drawer .btn:not(.btn-tertiary) { padding-inline: 12px; }
-.drawer .or { text-align: center; font-size: 14px; color: var(--dim); }
 .drawer-user { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .drawer-user p { min-width: 0; }
 .drawer-user .btn { flex: none; height: 44px; padding: 0 16px; font-size: 15px; }

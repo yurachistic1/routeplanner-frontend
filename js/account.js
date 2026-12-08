@@ -1,7 +1,12 @@
-// Accounts and favourites: Firebase Auth (Google and email link) and Firestore.
+// Accounts and favourites: Firebase Auth (Google) and Firestore.
 //
 // Route planning needs none of this, so the Firebase code only loads once
-// someone opens sign-in, follows an email link, or has signed in here before.
+// someone opens sign-in or has signed in here before.
+//
+// Email-link sign-in was dropped on 2026-12-08 (the user): Firebase's free
+// plan sends only 5 sign-in emails a day, and it let a friend make a second
+// account by mistake. Accounts made with it can use Google with the same
+// Gmail address.
 //
 // Page elements: #account, #account-dialog (the side menu) and its [data-view]
 // sections, #fav, #undo, #undo-btn. Favourites are a mode on the shelf
@@ -19,7 +24,6 @@ import { listShares, deleteAllShares } from "./share.js";
 const UNDO_MS = 5000;
 const RECENT_SIGN_IN_MS = 4 * 60 * 1000;
 const HAS_ACCOUNT = "runthe.hasAccount";
-const PENDING_EMAIL = "runthe.signInEmail";
 
 const $ = (id) => document.getElementById(id);
 
@@ -329,13 +333,6 @@ export function createAccount({ openFavourites = () => {} } = {}) {
         return "";
       case "auth/popup-blocked":
         return "Your browser blocked the Google window. Allow pop-ups and try again.";
-      case "auth/invalid-email":
-        return "That email address doesn't look right.";
-      case "auth/quota-exceeded":
-        return "Email sign-in has hit its daily limit. Use Google, or try again tomorrow.";
-      case "auth/invalid-action-code":
-      case "auth/expired-action-code":
-        return "That sign-in link has expired or was already used. Ask for a new one.";
       default:
         return "Something went wrong. Please try again.";
     }
@@ -346,32 +343,6 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       const { auth, a } = await load();
       await auth.signInWithPopup(a, new auth.GoogleAuthProvider());
     } catch (err) {
-      showError(explain(err));
-    }
-  }
-
-  async function sendLink(email) {
-    try {
-      const { auth, a } = await load();
-      const url = location.origin + location.pathname;
-      await auth.sendSignInLinkToEmail(a, email, { url, handleCodeInApp: true });
-      localStorage.setItem(PENDING_EMAIL, email);
-      $("sent-email").textContent = email;
-      setView("sent");
-    } catch (err) {
-      showError(explain(err));
-    }
-  }
-
-  async function finishLink(email) {
-    try {
-      const { auth, a } = await load();
-      await auth.signInWithEmailLink(a, email, location.href);
-      localStorage.removeItem(PENDING_EMAIL);
-      history.replaceState(null, "", location.pathname);
-      dialog.close();
-    } catch (err) {
-      if (!dialog.open) open("signin");
       showError(explain(err));
     }
   }
@@ -1019,14 +990,6 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
   // The bookmark (#fav) is wired by js/saved.js, which opens its sheet.
   $("google-signin").addEventListener("click", signInGoogle);
-  $("email-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    sendLink($("email").value.trim());
-  });
-  $("confirm-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    finishLink($("confirm-email").value.trim());
-  });
   $("delete-account").addEventListener("click", () => setView("delete"));
   $("delete-cancel").addEventListener("click", () => setView("account"));
   $("delete-confirm").addEventListener("click", deleteAccount);
@@ -1041,16 +1004,12 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     dialog.close();
   });
 
-  // Back from an email link, or someone who has signed in here before.
+  // Someone who has signed in here before.
   async function start() {
-    const fromEmail = new URLSearchParams(location.search).get("mode") === "signIn";
-    if (!fromEmail && !localStorage.getItem(HAS_ACCOUNT)) return;
+    localStorage.removeItem("runthe.signInEmail"); // a pending email link's address, from before 2026-12-08
+    if (!localStorage.getItem(HAS_ACCOUNT)) return;
     try {
-      const { auth, a } = await load();
-      if (!fromEmail || !auth.isSignInWithEmailLink(a, location.href)) return;
-      const email = localStorage.getItem(PENDING_EMAIL);
-      if (email) return finishLink(email);
-      open("confirm"); // opened on a different device or browser
+      await load();
     } catch (err) {
       console.error(err);
     }
@@ -1067,8 +1026,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     storedRoute,
     viewerRoute,
     rememberPlace,
-    // Opens sign-in, then runs then() once signed in (Google; an email link
-    // leaves the page, so it's lost).
+    // Opens sign-in, then runs then() once signed in.
     signIn(then) {
       afterSignIn = then;
       open("signin");

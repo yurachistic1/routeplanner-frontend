@@ -84,7 +84,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Role | Class | Look | Used for |
 |---|---|---|---|
 | Primary | `.btn.btn-primary` | 52px lime pill, dark 16px semibold text, soft lime glow | Generate (loops and GPS art, 2026-11-16: GPS art's was Find) · Export (routes, GPS art and A to B) · Send to Garmin Connect and Done (export dialog), or Download GPX there when Send can't be done · Use it · Continue with Google · Finish signing in · Plan your own run (a shared link's page when it no longer works) · Plan a run (About) · Edit … instead (the Edit button's question) |
-| Secondary | `.btn.btn-secondary` | 48px pill, `--ltone` fill, `--lime-ink` text | Back · All routes · New search · Email me a sign-in link · Undo · Clear · Sign out · Keep my account · Connect (Garmin Connect) · Download GPX and Copy link (export dialog) · Open, Copy link and Try again (Shared links, 44px) · Cancel (the Edit button's question) |
+| Secondary | `.btn.btn-secondary` | 48px pill, `--ltone` fill, `--lime-ink` text | Back · All routes · New search · Undo · Clear · Sign out · Keep my account · Connect (Garmin Connect) · Download GPX and Copy link (export dialog) · Open, Copy link and Try again (Shared links, 44px) · Cancel (the Edit button's question) |
 | Tertiary | `.btn.btn-tertiary`, `.drawer-link` | Lime words, no fill (faint lime when pressed) | Undo in the message bar · About · Privacy · Delete account · Disconnect (Garmin Connect) · Delete (Shared links) · Back to Runthe (settings pages, with a chevron) |
 | Danger | `.btn.btn-danger` | Red `#ff6a5f` pill, dark text | Delete my account |
 | Icon button | `.icon-btn` (+ `.close-btn`, `.nav-btn`, `.step`) | 48px circle (`.close-btn` 44px), `--tone` fill, white icon; `.nav-btn` is a 52px pill | − and + · previous and next · close (drawer, dialogs, route list) |
@@ -144,7 +144,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Modes `#modebar` | bottom shelf | Tabs. Edit works since 2026-11-26. Five fit a 320px phone (columns `minmax(0, 1fr)`; "Favourites" was the widest label, 60px, until it became "Saved" on 2026-12-08). Each mode comes back as it was left, the map too, but only while it has something on the map (a start, a point, a route, GPS art's own shape placed); an empty one leaves the map where it is (2026-11-30, the user: found yourself in A to B, Loop jumped back to Regent's Park) |
 | Close `#account-close`, `.sheet-close` | drawer, dialogs | Icon buttons |
 | Continue with Google, Finish signing in | drawer | Primary |
-| Email me a sign-in link, Sign out, Keep my account | drawer | Secondary |
+| Sign out, Keep my account | drawer | Secondary |
 | Garmin Connect card `#garmin`: Connect `#garmin-connect`, Disconnect `#garmin-disconnect` | drawer, signed in (staging and local only until Garmin's notice period ends, 2026-12-17) | Connection card: Secondary / Tertiary |
 | Delete my account `#delete-confirm` | drawer | Danger |
 | Privacy, Delete account `.drawer-link` | drawer | Tertiary |
