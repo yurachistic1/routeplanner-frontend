@@ -2,7 +2,9 @@
 // signed-in person has shared (js/share.js), newest first, each with its
 // preview, Open, Copy link and Delete. Delete takes the row away with an
 // Undo bar, as removing a favourite does, and deletes the link when the bar
-// goes; the link then says the route was taken down.
+// goes; the link then says the route was taken down. Shared lists
+// (2026-12-08) are here too, opening as #l=<id>; deleting one's link here
+// stops it, and the list stays in Saved.
 
 import { SDK, CONFIG } from "./firebase.js";
 import { SHARE_BASE } from "./api.js";
@@ -51,6 +53,11 @@ const el = (tag, cls, text) => {
   return e;
 };
 
+const isList = (item) => item.kind === "list";
+const routesWord = (n) => (n === 1 ? "1 route" : `${n || "No"} routes`);
+// the link's path on the Shared links API: a list's is l/<id>
+const linkPath = (item) => (isList(item) ? `l/${item.id}` : item.id);
+
 function row(item) {
   const li = el("li", "share");
   const img = el("img", "thumb");
@@ -58,12 +65,12 @@ function row(item) {
   const text = el("div", "share-text");
   text.append(
     el("span", "share-title", item.title),
-    el("span", "share-meta", `Shared ${when(item.created)}`),
+    el("span", "share-meta", isList(item) ? `List · ${routesWord(item.routes)} · shared ${when(item.created)}` : `Shared ${when(item.created)}`),
     el("span", "share-url mono", item.url.replace(/^https?:\/\//, "")),
   );
   const actions = el("div", "share-actions");
   const open = el("a", "btn btn-secondary btn-small", "Open");
-  open.href = `../#s=${item.id}`;
+  open.href = `../#${isList(item) ? "l" : "s"}=${item.id}`;
   open.setAttribute("aria-label", `Open ${item.title}`);
   const copy = el("button", "btn btn-secondary btn-small", "Copy link");
   copy.setAttribute("aria-label", `Copy the link to ${item.title}`);
@@ -117,11 +124,11 @@ async function commit({ leaving = false } = {}) {
   if (leaving) {
     // The page is going (or hidden): sent now, with nothing to wait for
     // first, and the request carries on without the page.
-    fetch(`${SHARE_BASE}/shares/${p.item.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, keepalive: true });
+    fetch(`${SHARE_BASE}/shares/${linkPath(p.item)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, keepalive: true });
     return;
   }
   try {
-    await deleteShare(await user.getIdToken(), p.item.id);
+    await deleteShare(await user.getIdToken(), linkPath(p.item));
   } catch (err) {
     console.error(err);
     if (err.status === 404) return; // already gone
@@ -168,7 +175,7 @@ async function load() {
     setInterval(refreshToken, 20 * 60 * 1000);
     const items = await listShares(token);
     list.replaceChildren(...items.map(row));
-    $("lede").textContent = "Anyone with one of these links can open its route. Deleting a link stops it working straight away.";
+    $("lede").textContent = "Anyone with one of these links can open its route or list. Deleting a link stops it working straight away.";
     $("foot").hidden = false;
     showEmpty();
   } catch (err) {

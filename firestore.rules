@@ -53,7 +53,7 @@ service cloud.firestore {
       }
       function isValid() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['line', 'distance', 'savedAt', 'info', 'surface', 'shape', 'kind', 'climb', 'elevation', 'elevationStep', 'wp', 'legs'])
+        return d.keys().hasOnly(['line', 'distance', 'savedAt', 'info', 'surface', 'shape', 'kind', 'climb', 'elevation', 'elevationStep', 'wp', 'legs', 'list', 'name'])
           && d.keys().hasAll(['line', 'distance', 'savedAt'])
           && d.line is string && d.line.size() > 0 && d.line.size() <= 200000
           // up to 1,050 km: Edit takes GPX files up to 1,000 km (2026-11-30; 250 km before)
@@ -67,7 +67,12 @@ service cloud.firestore {
           // before don't have it.
           && (!('kind' in d) || d.kind in ['loop', 'art', 'p2p'])
           && isValidHeights(d)
-          && isValidWaypoints(d);
+          && isValidWaypoints(d)
+          // The list it's in (2026-12-08, ROADMAP section 13), optional: a
+          // list's id under lists/ below; none means it's only in All saved.
+          && (!('list' in d) || (d.list is string && d.list.size() > 0 && d.list.size() <= 40))
+          // Its own name, given in Saved (2026-12-08), optional.
+          && (!('name' in d) || (d.name is string && d.name.size() > 0 && d.name.size() <= 60));
       }
       // Waypoints (2026-11-26), optional, from A to B and Edit: wp, where
       // each is along the line (point indices), and legs, each leg's routing
@@ -82,6 +87,23 @@ service cloud.firestore {
       // An A to B favourite follows its route as it's changed (2026-11-21),
       // keeping when it was first saved.
       allow update: if isOwner() && isValid() && request.resource.data.savedAt == resource.data.savedAt;
+    }
+    // Lists of saved routes (2026-12-08): a name and when it was made; which
+    // routes are in it is the routes' own "list". Renaming keeps createdAt.
+    match /users/{uid}/lists/{id} {
+      function isListOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function isValidList() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'createdAt'])
+          && d.keys().hasAll(['name', 'createdAt'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.createdAt is timestamp && d.createdAt <= request.time;
+      }
+      allow read, delete: if isListOwner();
+      allow create: if isListOwner() && isValidList();
+      allow update: if isListOwner() && isValidList() && request.resource.data.createdAt == resource.data.createdAt;
     }
   }
 }

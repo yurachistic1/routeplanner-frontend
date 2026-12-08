@@ -10,6 +10,8 @@ import { createMap, addCredits, addLocate, addSatellite, placeMapTools } from ".
 import { ATTRIBUTION, buildStyle, FIRST_LABEL } from "./mapstyle.js";
 import { registerMode, createModeBar, setMode, currentMode, focusMode } from "./modes.js";
 import { createP2PMode } from "./p2p.js";
+import { createSaved } from "./saved.js";
+import { createListShare } from "./listshare.js";
 import { createShare } from "./share.js";
 
 // Route: lime line on a soft lime-tinted band. Both are solid at normal
@@ -126,13 +128,17 @@ function mapRoom({ over = null } = {}) {
 const account = createAccount({ openFavourites: () => setMode("favourites") });
 const share = createShare({ account });
 const exporter = createExport({ account, share });
+let saved = null; // Saved's lists, sheet and menus (js/saved.js), made once the viewer is
 const app = createLoopMode(map, ready, {
   animate: true,
   // Closed from the top bar's back arrow, by signing out or by removing the
   // last one: the shelf goes back to Loop.
   onExitFavourites: () => { if (currentMode() === "favourites") setMode("loop"); },
   onShow: (_, route) => account.routeShown(route),
-  onRouteAction: (route) => account.toggleFavourite(route),
+  // a row's bookmark (found routes), and its ⋯ in Saved
+  onRouteAction: (route) => saved.bookmark(route),
+  onRouteMenu: (route, button, e) => saved.onRouteMenu(route, button, e),
+  onListRendered: () => saved?.listRendered(),
   // heights or a surface looked up for a route shown without them: a favourite keeps them
   onInfo: (route) => account.keepInfo(route),
   // The hearts in the route list start filled for saved routes (in favourites, all).
@@ -162,16 +168,16 @@ const app = createLoopMode(map, ready, {
 });
 
 account.attach(app);
+saved = createSaved({ account, app, listShare: createListShare({ account }) });
 registerMode("loop", app);
 
-// ----- favourites mode -----
-// Saved routes of every kind, so a mode of its own, the heart in the middle
-// of the shelf, shown only when signed in. For now it borrows loop mode's
-// route viewer; when A to B or GPS art arrive, that viewer should become
-// shared, with favourites as its own module.
+// ----- Saved mode (internally "favourites") -----
+// Saved routes of every kind, so a mode of its own, the bookmark in the
+// middle of the shelf, shown only when signed in. It borrows loop mode's
+// route viewer, with its lists, sheet and menus from js/saved.js.
 registerMode("favourites", {
   canEnter: () => account.hasFavourites(),
-  enter: () => account.showFavourites(),
+  enter: () => saved.enter(),
   leave: () => app.exitFavourites(),
   // Tapping the heart again while in favourites opens or closes their list.
   reselect: () => app.toggleList(),
@@ -181,9 +187,12 @@ registerMode("favourites", {
   restores: "loop",
 });
 
-// Hearts in the other modes save to the same favourites.
+// Bookmarks in the other modes save to the same Saved, with the same sheet.
 const favourites = {
-  toggle: (r) => account.toggleFavourite(r), has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
+  bookmark: (r, how) => saved.bookmark(r, how), // GPS art's
+  sheet: (r, how) => saved.openSheet(r, how), // A to B's, once saved: how.remove is its own removal
+  remove: (r, how) => account.removeRoute(r, how),
+  has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
   madeFromLine: (id) => account.madeFromLine(id), move: (from, r) => account.moveFavourite(from, r), // Edit's, on a first change
@@ -270,7 +279,8 @@ function routeOnScreen(from) {
     const route = app.currentRoute();
     if (!route) return null;
     if (from === "loop" && app.state.shared) return { route, kind: "shared", name: app.state.shared };
-    return { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber() };
+    return { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber(),
+      ...(from === "favourites" && { list: saved.viewListName() }) };
   }
   if (from === "art") {
     const route = artMode.currentRoute();
@@ -304,8 +314,10 @@ matchMedia("(orientation: portrait)").addEventListener("change", () => {
 });
 
 // A shared link (https://r.rnthe.com/<id>) comes here as #s=<id>: its route
-// opens in loop mode's route viewer (js/share.js).
-const sharedId = share.linkInAddress();
-if (sharedId) share.openShared(sharedId, app);
+// opens in loop mode's route viewer (js/share.js); a shared list's
+// (r.rnthe.com/l/<id>) as #l=<id>, its routes in the viewer.
+const sharedLink = share.linkInAddress();
+if (sharedLink?.list) share.openSharedList(sharedLink.id, app);
+else if (sharedLink) share.openShared(sharedLink.id, app);
 
 document.getElementById("list-close").addEventListener("click", () => document.body.classList.remove("list-open"));

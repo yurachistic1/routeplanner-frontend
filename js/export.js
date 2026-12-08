@@ -110,6 +110,7 @@ export function createExport({ account, share }) {
   // "Runthe St Pancras 3.0 km"; the day was dd.mm until later that day). The
   // GPX file is named the same.
   function courseName() {
+    if (route.name) return route.name; // a saved route's own name (2026-12-08)
     const shape = route.kind === "art" && route.shape ? shapeLabel(route.shape) : "";
     const where = shape && place ? `${shape}, ${place}` : shape || place;
     const climb = route.heights && route.climb != null ? `${Math.round(route.climb)} m` : "";
@@ -117,6 +118,7 @@ export function createExport({ account, share }) {
     return ["Runthe", where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
   }
   function routeLine() {
+    if (route.name) return `${route.name}, ${km(route.distance)} km`; // a saved route's own name
     const shape = route.shape ? shapeLabel(route.shape) : "GPS art";
     const what = route.kind === "art" ? `${shape}, ${km(route.distance)} km`
       : `${km(route.distance)} km ${route.kind === "loop" ? "loop" : "route"}`; // A to B, or not known

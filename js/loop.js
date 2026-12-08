@@ -123,10 +123,11 @@ export function createLoopMode(map, mapReady, opts) {
   // renumbering the rest (the user, 2026-11-16; names will come later).
   const number = (i) => o.formatIndex(state.favourites ? state.routes.length - 1 - i : i);
 
-  // shared: a shared link's route's name (showRoutes); sort: "none" (the
+  // shared: a shared link's route's name (showRoutes); sharedList: a shared
+  // list's { id, name, savedAs? } while its routes are shown; sort: "none" (the
   // router's order), "climb" or "soft" (least first), "-climb" or "-soft"
   // (most first); dirs: the directions picked (empty: any), see Sort and filter
-  const state = { start: null, routes: [], index: 0, target: 0, sort: "none", dirs: new Set(), shared: null };
+  const state = { start: null, routes: [], index: 0, target: 0, sort: "none", dirs: new Set(), shared: null, sharedList: null };
   let marker = null;
   let anim = 0;
 
@@ -258,11 +259,13 @@ export function createLoopMode(map, mapReady, opts) {
   // favourites: back to the view you left). shared: a shared link's route
   // (one), named so in the top bar ("Loop from Regent's Park"), with no
   // previous, next or route list (2026-11-30, the user: it looked like a
-  // results page of one, "Route 01 / 1").
-  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = "none", dirs = new Set(), camera = null, shared = null }) {
+  // results page of one, "Route 01 / 1"). sharedList: a shared list's
+  // routes ({ id, name }; js/share.js), named so in the list, with Save list
+  // (js/saved.js).
+  async function showRoutes(routes, { target = null, start, index = 0, favourites = false, sort = "none", dirs = new Set(), camera = null, shared = null, sharedList = null }) {
     if (favourites && !state.favourites) {
       state.before = {
-        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort, dirs: state.dirs, shared: state.shared,
+        routes: state.routes, index: state.index, target: state.target, routeStart: state.routeStart, sort: state.sort, dirs: state.dirs, shared: state.shared, sharedList: state.sharedList,
         start: state.start, camera: { center: map.getCenter(), zoom: map.getZoom() },
         viewing: viewingRoutes(), listOpen: body.classList.contains("list-open"),
       };
@@ -280,6 +283,7 @@ export function createLoopMode(map, mapReady, opts) {
     }
     state.favourites = favourites;
     state.shared = favourites ? null : shared;
+    state.sharedList = favourites ? null : sharedList;
     body.classList.toggle("in-favourites", favourites);
     cancelAnimationFrame(anim);
     setStart(start);
@@ -321,7 +325,7 @@ export function createLoopMode(map, mapReady, opts) {
       // the routes as you were looking at them, the map where you left it
       // (it re-framed the route until 2026-11-29: even after a small pan, it
       // came back elsewhere, unlike planning, which came back exactly)
-      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? "none", dirs: b.dirs ?? new Set(), camera: b.camera, shared: b.shared });
+      const shown = showRoutes(b.routes, { target: b.target, start: b.routeStart, index: b.index, sort: b.sort ?? "none", dirs: b.dirs ?? new Set(), camera: b.camera, shared: b.shared, sharedList: b.sharedList });
       o.onExitFavourites?.();
       if (b.viewing) {
         if (b.listOpen) body.classList.add("list-open");
@@ -427,7 +431,11 @@ export function createLoopMode(map, mapReady, opts) {
 
   // ----- list -----
   const icon = (path) => `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
-  const HEART = (i, on) => `<button class="ri-action ri-heart${on ? " on" : ""}" data-i="${i}" aria-label="Favourite this route" aria-pressed="${on}">${icon("M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z")}</button>`;
+  const HEART = (i, on) => `<button class="ri-action ri-heart${on ? " on" : ""}" data-i="${i}" aria-label="Save this route" aria-pressed="${on}"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" stroke-linejoin="miter"/></svg></button>`;
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // In Saved, every route is saved: its row has a ⋯ for its menu instead
+  // (js/saved.js: Move to list…, Rename, Duplicate, Edit, Share link, Remove).
+  const MORE = (i) => `<button class="ri-action ri-more" data-i="${i}" aria-label="More for route ${number(i)}" aria-haspopup="menu"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>`;
   const km = (m) => (m / 1000).toFixed(2);
   // An arrow pointing the way a loop heads from its start (dirOf).
   const DIR_ICON = (deg) => `<svg viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(${deg}deg)" aria-hidden="true"><path d="M12 2 19.5 21 12 16.5 4.5 21Z"/></svg>`;
@@ -442,7 +450,7 @@ export function createLoopMode(map, mapReady, opts) {
     // whose routes have a place key). Area names are looked up later
     // (account.js); keep the ones already shown, so redrawing the list (a
     // favourite removed) doesn't blank them.
-    const places = new Map([...ul.querySelectorAll(".ri-place")].map((p) => [p.dataset.key, p.textContent]));
+    const places = new Map([...ul.querySelectorAll(".ri-place[data-key]")].map((p) => [p.dataset.key, p.textContent]));
     // Each also says which way it heads (found routes: Direction filters
     // by it) and, with its climb, how much soft ground it has (2026-11-30).
     ul.innerHTML = order().map((i) => state.routes[i]).map((r) => {
@@ -451,13 +459,16 @@ export function createLoopMode(map, mapReady, opts) {
       return `<li class="route-cell" data-id="${r.id ?? r.i}"><button class="route-item" data-i="${r.i}">
         ${thumbnail(r.raw, 48)}
         <span class="ri-dist">${km(r.distance)}<small> km</small></span>
-        <span class="ri-meta"><span class="ri-num">${number(r.i)}</span>${dir ? `<span class="ri-dir" aria-label="heads ${DIR_NAMES[dir.name]}">${DIR_ICON(dir.bearing)}${dir.name}</span>` : ""}${r.place ? `<span class="ri-place" data-key="${r.place}"></span>` : ""}</span>
+        <span class="ri-meta"><span class="ri-num">${number(r.i)}</span>${dir ? `<span class="ri-dir" aria-label="heads ${DIR_NAMES[dir.name]}">${DIR_ICON(dir.bearing)}${dir.name}</span>` : ""}${r.name ? `<span class="ri-place ri-name" title="${esc(r.name)}">${esc(r.name)}</span>` : r.place ? `<span class="ri-place" data-key="${r.place}"></span>` : ""}</span>
         <span class="ri-stats">${r.climb == null ? "" : `<span class="ri-climb" aria-label="${Math.round(r.climb)} metres of climb">${CLIMB_ICON}${Math.round(r.climb)}<small> m</small></span>`}${soft == null ? "" : `<span class="ri-soft" aria-label="${(soft / 1000).toFixed(1)} km of soft ground"><i aria-hidden="true"></i>${(soft / 1000).toFixed(1)}<small> km</small></span>`}</span>
-      </button>${o.onRouteAction ? HEART(r.i, !!o.isFavourite?.(r)) : ""}</li>`;
+      </button>${state.favourites && o.onRouteMenu ? MORE(r.i) : o.onRouteAction ? HEART(r.i, !!o.isFavourite?.(r)) : ""}</li>`;
     }).join("");
-    for (const p of ul.querySelectorAll(".ri-place")) p.textContent = p.title = places.get(p.dataset.key) ?? "";
-    for (const b of ul.querySelectorAll(".ri-action")) {
+    for (const p of ul.querySelectorAll(".ri-place[data-key]")) p.textContent = p.title = places.get(p.dataset.key) ?? "";
+    for (const b of ul.querySelectorAll(".ri-heart")) {
       b.addEventListener("click", () => o.onRouteAction(state.routes[+b.dataset.i]));
+    }
+    for (const b of ul.querySelectorAll(".ri-more")) {
+      b.addEventListener("click", (e) => o.onRouteMenu(state.routes[+b.dataset.i], b, e));
     }
     for (const b of ul.querySelectorAll(".route-item")) {
       b.addEventListener("click", () => {
@@ -474,12 +485,13 @@ export function createLoopMode(map, mapReady, opts) {
     // to, so previous and next are disabled (2026-11-26, the user).
     for (const id of ["prev", "next"]) if ($(id)) $(id).disabled = state.routes.length < 2;
     renderSort();
-    const name = state.favourites ? "favourites" : "routes";
-    if ($("list-title")) $("list-title").textContent = state.favourites ? `${state.routes.length} saved` : "Routes";
-    if ($("list-toggle")) $("list-toggle").textContent = `All ${name}`;
+    const name = state.favourites ? "saved" : "routes";
+    if ($("list-title")) $("list-title").textContent = state.favourites ? `${state.routes.length} saved` : state.sharedList?.name ?? "Routes";
+    if ($("list-toggle")) $("list-toggle").textContent = state.sharedList?.name ?? `All ${name}`;
     // Phones show just "Back", so the full label is also the button's name.
     if ($("back-label")) $("back-label").textContent = `Back to ${name}`;
     $("back")?.setAttribute("aria-label", `Back to ${name}`);
+    o.onListRendered?.(); // Saved's heading and lists (js/saved.js)
   }
 
   // ----- sort and filter -----
@@ -532,7 +544,9 @@ export function createLoopMode(map, mapReady, opts) {
   function renderSort() {
     const btn = $("list-sort");
     if (!btn) return;
-    const can = !state.favourites && state.routes.length > 0;
+    // found routes only: Saved and a shared list keep their owner's order,
+    // and the list's heading needs the room (Save list, its name)
+    const can = !state.favourites && !state.sharedList && state.routes.length > 0;
     const one = state.routes.length < 2; // nothing to sort: shown but disabled, like previous and next
     btn.hidden = !can;
     btn.disabled = one;
@@ -831,6 +845,8 @@ export function createLoopMode(map, mapReady, opts) {
   function markCurrent(scroll = true) {
     const r = state.routes[state.index];
     if ($("route-title")) $("route-title").textContent = number(state.index);
+    // "Morning loop · 02 / 37" for a saved route with a name of its own, else "Route 02 / 37"
+    if ($("route-word")) $("route-word").textContent = r.name ? `${r.name} ·` : "Route";
     if ($("route-distance")) $("route-distance").textContent = km(r.distance);
     renderInfo(r);
     for (const b of document.querySelectorAll(".route-item")) {
@@ -917,6 +933,7 @@ export function createLoopMode(map, mapReady, opts) {
     o.exportRoute?.({
       kind: r.kind,
       shape: r.shape,
+      ...(r.name && { name: r.name }), // a saved route's own name
       distance: r.distance,
       points,
       share: r, // for Copy link: the route as favourites keep it

@@ -101,10 +101,11 @@ const MAX_LEG_M = 20000;
  */
 // A route on offer to Edit (opts.routeOnScreen: { route, kind, number,
 // name }) as Edit's choice and the Edit button's question name it:
-// "Loop #03", "Favourite #37", GPS art's shape ("Heart"), or a shared
+// "Loop #03", "Saved route #37", GPS art's shape ("Heart"), or a shared
 // link's name as the top bar gives it ("Loop from Regent's Park").
-export function offerName({ route: r, kind, number, name }) {
-  if (kind === "favourite") return `Favourite #${number}`;
+export function offerName({ route: r, kind, number, name, list }) {
+  // its own name, or its list's when one is open, with its number (2026-12-08)
+  if (kind === "favourite") return r?.name ?? `${list ?? "Saved route"} #${number}`;
   if (kind === "shared") return name || "Shared route";
   if (kind === "art") return r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "GPS art";
   return `Loop #${number}`;
@@ -1930,22 +1931,28 @@ export function createP2PMode(map, mapReady, opts) {
     $("p2p-fav").setAttribute("aria-pressed", on);
   }
   opts.favourites.onChange(syncHeart);
+  // The bookmark saves the route and opens the save sheet (js/saved.js);
+  // filled, it opens the sheet to move it to a list or remove it, and
+  // removing it here stops the route following it (no Undo: the route on
+  // screen is no longer that saved one).
   $("p2p-fav").addEventListener("click", own(() => {
     if (!route) return;
-    if (isSaved()) {
-      clearTimeout(saveTimer);
-      saveTimer = 0;
-      const fav = favouriteOf(route);
-      session.link = null;
-      return opts.favourites.toggle(fav); // removes it
-    }
+    if (isSaved()) return opts.favourites.sheet(favouriteOf(route), { remove: unsave });
     // favourites hold routes up to 1,050 km (firestore.rules); A to B can go further
     if (route.distance > MAX_SAVED_M) return toast(TOO_LONG);
     session.link = newId();
     tooLongSaid = false;
-    opts.favourites.toggle(favouriteOf(route));
+    opts.favourites.bookmark(favouriteOf(route));
   }));
-  const TOO_LONG = `Favourites hold routes up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km for now. Export it as a GPX instead?`;
+  function unsave() {
+    if (!isSaved()) return;
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    const fav = favouriteOf(route);
+    session.link = null;
+    opts.favourites.remove(fav, { undo: false });
+  }
+  const TOO_LONG = `Saved routes can be up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km for now. Export it as a GPX instead?`;
 
   // Changes reach the favourite SAVE_AFTER_MS after the last, so quick taps
   // make one write; before Clear, leaving the mode or the page, at once.
@@ -1964,7 +1971,7 @@ export function createP2PMode(map, mapReady, opts) {
     saveTimer = 0;
     if (!isSaved()) return;
     if (route.distance > MAX_SAVED_M) {
-      if (!tooLongSaid) toast(`Favourites hold routes up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km, so yours stays as it was. Export this one as a GPX?`);
+      if (!tooLongSaid) toast(`Saved routes can be up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km, so yours stays as it was. Export this one as a GPX?`);
       tooLongSaid = true;
       return;
     }
@@ -2031,7 +2038,7 @@ export function createP2PMode(map, mapReady, opts) {
     $("edit-back").hidden = !undos.length; // after a Clear: back to the route
     $("edit-title").textContent = has ? "You were looking at" : "Edit a route";
     if (!has) {
-      $("edit-note").textContent = `Upload a GPX file (up to ${(MAX_GPX_M / 1000).toLocaleString("en-GB")} km), or come here from a loop, a favourite or GPS art to edit it.`;
+      $("edit-note").textContent = `Upload a GPX file (up to ${(MAX_GPX_M / 1000).toLocaleString("en-GB")} km), or come here from a loop, a saved route or GPS art to edit it.`;
       return;
     }
     const { route: r, kind, places } = offer;

@@ -6,6 +6,12 @@
 // Signed in, the links are listed on the Shared links page (links/,
 // js/links.js) to delete; signed out, a link lasts a year after it was
 // last opened.
+//
+// A list in Saved can be shared too (2026-12-08, ROADMAP section 13 (d);
+// the backend's sharelist.go), signed in: https://r.rnthe.com/l/<id>, which
+// comes back as /#l=<id>. Its link is live (js/listshare.js sends the list
+// again as it changes), and openSharedList shows its routes in the route
+// viewer, where anyone can save them, or the whole list, as their own.
 
 import { SHARE_BASE } from "./api.js";
 
@@ -34,16 +40,24 @@ async function call(method, path, { token = null, body } = {}) {
 }
 
 // The signed-in person's links, newest first: [{ id, url, image, title,
-// kind, distance, created }].
+// kind, distance, created }]; a list's has kind "list", and list (its id in
+// Saved), routes (how many) and sum (what it was last sent as).
 export async function listShares(token) {
   return (await call("GET", "/shares", { token })).shares;
 }
+// id: a route's link's; a list's is "l/<id>"
 export const deleteShare = (token, id) => call("DELETE", `/shares/${id}`, { token });
 // All of them, when they delete their account.
 export const deleteAllShares = (token) => call("DELETE", "/shares", { token });
 
 // A shared route, as it was kept (storedRoute in js/account.js, plus place).
 export const fetchShared = (id) => call("GET", `/share/${id}`);
+
+// Keeps a list ({ list, name, routes, sum, update }; js/listshare.js) and
+// returns its link: { id, url, skipped }. update: only if it's shared (404 if not).
+export const sendList = (token, body) => call("POST", "/share-list", { token, body });
+// A shared list: { name, routes } (each route as fetchShared's).
+export const fetchSharedList = (id) => call("GET", `/share-list/${id}`);
 
 // account: from createAccount, for who's signed in and how routes are kept.
 export function createShare({ account }) {
@@ -68,11 +82,12 @@ export function createShare({ account }) {
     return making.get(key);
   }
 
-  // The link in the address (#s=<id>), if any, taken out of it.
+  // The link in the address, if any, taken out of it: { list, id }, list
+  // true for a list's (#l=<id>), false for a route's (#s=<id>).
   function linkInAddress() {
-    const m = location.hash.match(/^#s=([0-9A-Za-z]{8,12})$/);
+    const m = location.hash.match(/^#([sl])=([0-9A-Za-z]{8,12})$/);
     if (m) history.replaceState(history.state, "", location.pathname + location.search);
-    return m?.[1] ?? null;
+    return m ? { list: m[1] === "l", id: m[2] } : null;
   }
 
   // Opens a shared route in loop mode's route viewer (app: createLoopMode's),
@@ -85,7 +100,8 @@ export function createShare({ account }) {
       const route = account.viewerRoute(kept);
       if (kept.place) account.rememberPlace([route.start[1], route.start[0]], kept.place);
       const what = route.kind === "loop" ? "Loop" : route.kind === "art" ? (route.shape ? route.shape[0].toUpperCase() + route.shape.slice(1) : "GPS art") : "Route";
-      const name = kept.place ? `${what} from ${kept.place}` : `Shared ${what === "Loop" || what === "Route" ? what.toLowerCase() : `${what} route`}`;
+      // the name it was shared with, if it has one
+      const name = kept.name ? kept.name : kept.place ? `${what} from ${kept.place}` : `Shared ${what === "Loop" || what === "Route" ? what.toLowerCase() : `${what} route`}`;
       await app.showRoutes([route], { start: route.start, shared: name });
     } catch (err) {
       console.error(err);
@@ -95,5 +111,28 @@ export function createShare({ account }) {
     }
   }
 
-  return { make, linkInAddress, openShared };
+  // Opens a shared list in loop mode's route viewer: its routes, newest
+  // first as its owner has them, under the list's name, each to save (a
+  // copy of your own) or edit, and Save list for them all (js/saved.js).
+  // Nothing says who shared it.
+  async function openSharedList(id, app) {
+    try {
+      const kept = await fetchSharedList(id);
+      if (!kept.routes?.length) return app.toast("There are no routes in this shared list yet.");
+      const routes = kept.routes.map((k) => {
+        const r = account.viewerRoute(k);
+        if (k.place) account.rememberPlace([r.start[1], r.start[0]], k.place);
+        return r;
+      });
+      await app.showRoutes(routes, { start: routes[0].start, sharedList: { id, name: kept.name || "Shared list" } });
+      account.namePlaces(routes);
+    } catch (err) {
+      console.error(err);
+      app.toast(err.status === 410 ? "The person who shared this list has deleted its link."
+        : err.status === 404 ? "There's no list at this link. Check it's complete."
+        : "Couldn't open the shared list. Check your connection and try again.");
+    }
+  }
+
+  return { make, linkInAddress, openShared, openSharedList };
 }

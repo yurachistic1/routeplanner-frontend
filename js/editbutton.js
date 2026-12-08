@@ -31,7 +31,7 @@ export function createEditButton({ routeOnScreen, edit, currentMode, setMode }) 
     if (!held) return go();
     $("edit-swap-name").textContent = held.title;
     const km = `${(held.distance / 1000).toFixed(2)} km`;
-    $("edit-swap-note").textContent = held.saved ? `${km}, saved in your favourites.` : `${km}, not saved. Your changes will be lost.`;
+    $("edit-swap-note").textContent = held.saved ? `${km}, in your saved routes.` : `${km}, not saved. Your changes will be lost.`;
     $("edit-swap-go").textContent = `Edit ${offerName(offer)} instead`;
     dialog.showModal();
   });

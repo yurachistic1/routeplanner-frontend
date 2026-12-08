@@ -145,8 +145,9 @@ const favouriteData = (r) => ({
 });
 
 // Route r ({ raw: [[lon, lat], ...], distance, ... }) as it's kept, for a
-// shared link.
-export const storedRoute = (r) => favouriteData({ ...r, line: r.line ?? encodeLine(r.raw) });
+// shared link, with its own name if it has one (the link is then called by
+// it; the share service drops one that reads as a web address).
+export const storedRoute = (r) => ({ ...favouriteData({ ...r, line: r.line ?? encodeLine(r.raw) }), ...(r.name && { name: r.name }) });
 
 // A kept route (a favourite, or a shared link's) as the route viewer shows it.
 export function viewerRoute(f, id = lineId(f.line)) {
@@ -164,6 +165,8 @@ export function viewerRoute(f, id = lineId(f.line)) {
     // left out where it wasn't kept, so it's looked up (loop.js renderInfo)
     ...(f.surface && { surface: unpackSurface(f.surface) }),
     ...(kind && { kind }), ...(f.shape && { shape: f.shape }), ...heights, ...waypointsOf(f),
+    // a saved route's own name, given in Saved (2026-12-08)
+    ...(f.name && { name: f.name }),
     ...((open || kind === "p2p") && { closed: false }),
     ...(open && { marks: [{ m: chartEnd, kind: "finish" }] }),
   };
@@ -179,10 +182,27 @@ function rememberPlace([lat, lon], name) {
   } catch {} // blocked storage: it's looked up when shown
 }
 
+// A kept time (a Firestore Timestamp, or { seconds } kept here until it's
+// written) in milliseconds, so routes saved within a second (a duplicate,
+// 1 ms after its original) still sort.
+const millis = (t) => (t ? t.seconds * 1000 + (t.nanoseconds ?? 0) / 1e6 : 0);
+// A new id of our own: a list's, or a route's that isn't its line's (a duplicate).
+const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
 export function createAccount({ openFavourites = () => {} } = {}) {
   const dialog = $("account-dialog");
   const heart = $("fav");
-  const saved = new Map(); // favourite id -> { line, distance, surface?, savedAt }
+  const saved = new Map(); // favourite id -> { line, distance, surface?, savedAt, list? }
+  // Lists of saved routes (2026-12-08, ROADMAP section 13): list id ->
+  // { name, createdAt }. A route's list is its own "list" (one at most);
+  // every saved route is in All saved, whatever its list.
+  const lists = new Map();
+  // Which routes the route viewer holds while Saved is open: "all", or a
+  // list's id (js/saved.js picks it).
+  let viewList = "all";
+  // whether the lists were read when the routes were (a failed read leaves
+  // every route in All saved, and mustn't look like no lists at all)
+  let listsRead = false;
   let app = null;
   let fb = null;
   let user = null;
@@ -195,6 +215,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   const toast = (msg) => app?.toast(msg);
   const garmin = createGarmin({ idToken: () => user.getIdToken() });
   const favouritesPath = () => `users/${user.uid}/favourites`;
+  const listsPath = () => `users/${user.uid}/lists`;
 
   function load() {
     fb ??= (async () => {
@@ -218,6 +239,9 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   async function onUser(next) {
     user = next;
     saved.clear();
+    lists.clear();
+    listsRead = false;
+    viewList = "all";
     document.body.classList.toggle("signed-in", !!user);
     if (user) localStorage.setItem(HAS_ACCOUNT, "1");
     else localStorage.removeItem(HAS_ACCOUNT);
@@ -236,7 +260,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       await loadFavourites();
     } catch (err) {
       console.error(err);
-      toast("Couldn't load your favourites.");
+      toast("Couldn't load your saved routes.");
     }
     syncHeart();
     const next_ = afterSignIn;
@@ -249,9 +273,21 @@ export function createAccount({ openFavourites = () => {} } = {}) {
 
   async function loadFavourites() {
     const { store, db } = await load();
-    const snap = await store.getDocs(store.collection(db, favouritesPath()));
+    let listsOk = true;
+    const [snap, listSnap] = await Promise.all([
+      store.getDocs(store.collection(db, favouritesPath())),
+      // the lists can't hold up the routes: without them, every route is in All saved
+      store.getDocs(store.collection(db, listsPath())).catch((err) => {
+        console.error(err);
+        listsOk = false;
+        return { docs: [] };
+      }),
+    ]);
     saved.clear();
     for (const d of snap.docs) saved.set(d.id, d.data());
+    lists.clear();
+    for (const d of listSnap.docs) lists.set(d.id, d.data());
+    listsRead = listsOk;
   }
 
   // ----- dialog -----
@@ -372,11 +408,15 @@ export function createAccount({ openFavourites = () => {} } = {}) {
         return showError("Couldn't delete your shared links, so nothing was deleted. Try again.");
       }
       const { auth, store, db } = await load();
-      const snap = await store.getDocs(store.collection(db, favouritesPath()));
-      await Promise.all(snap.docs.map((d) => store.deleteDoc(d.ref)));
+      const [snap, listSnap] = await Promise.all([
+        store.getDocs(store.collection(db, favouritesPath())),
+        // lists that can't be read (rules without them) can't have been made
+        store.getDocs(store.collection(db, listsPath())).catch(() => ({ docs: [] })),
+      ]);
+      await Promise.all([...snap.docs, ...listSnap.docs].map((d) => store.deleteDoc(d.ref)));
       await auth.deleteUser(user);
       dialog.close();
-      toast("Your account, favourites and shared links have been deleted.");
+      toast("Your account, saved routes and shared links have been deleted.");
     } catch (err) {
       showError(explain(err));
     } finally {
@@ -408,58 +448,409 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     }
   }
 
-  function favouriteRoutes() {
-    const newestFirst = [...saved.entries()].sort(([, a], [, b]) => (b.savedAt?.seconds ?? 0) - (a.savedAt?.seconds ?? 0));
-    return newestFirst.map(([id, f]) => viewerRoute(f, id));
+  // A saved route's list: its id, if that list is still there (one deleted
+  // elsewhere, or never written, leaves it in All saved only).
+  const listOfEntry = (f) => (f?.list && lists.has(f.list) ? f.list : null);
+
+  // Saved routes as the viewer shows them, newest first: all of them, or
+  // one list's.
+  function favouriteRoutes(list = viewList) {
+    const newestFirst = [...saved.entries()].sort(([, a], [, b]) => millis(b.savedAt) - millis(a.savedAt));
+    return newestFirst
+      .filter(([, f]) => list === "all" || listOfEntry(f) === list)
+      .map(([id, f]) => viewerRoute(f, id));
   }
 
   // Keeps the favourites list right after a change, staying on the route on
   // screen if it's still there. moved: [from, to], a favourite's ids before
-  // and after a move.
+  // and after a move. A list left empty (its last route moved out or
+  // removed) or deleted hands the viewer back to All saved.
   function refreshFavourites(moved) {
     if (!app.state.favourites) return;
     if (!saved.size) return app.exitFavourites();
-    const routes = favouriteRoutes();
+    let routes = favouriteRoutes();
+    if (!routes.length) {
+      viewList = "all";
+      routes = favouriteRoutes();
+    }
     const shown = route && idOf(route), want = shown && moved?.[0] === shown ? moved[1] : shown;
     const i = want ? routes.findIndex((r) => r.id === want) : -1;
     app.updateRoutes(routes, Math.max(i, 0), i < 0);
     namePlaces(routes);
   }
+  // After any change: the viewer's list, then the bookmarks and whatever
+  // watches (GPS art's and A to B's bookmarks, Saved's lists and sheet).
+  const changed = (moved) => {
+    refreshFavourites(moved);
+    syncHeart();
+  };
 
-  // savedAt is only given when undoing, to put a route back where it was.
-  async function toggleFavourite(r, savedAt) {
+  // Writes to one document go in the order they were asked for: moving a
+  // route into a list waits for its save, its removal for both.
+  const writing = new Map(); // document id -> its last write
+  function inOrder(id, job) {
+    const p = (writing.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+      await moving.get(id); // one just moved here (Edit) is written first
+      return job(await load());
+    });
+    writing.set(id, p);
+    p.finally(() => { if (writing.get(id) === p) writing.delete(id); }).catch(() => {});
+    return p;
+  }
+  // A time for Firestore: as kept, or now where it was only kept here (a
+  // route saved a moment ago: the device's clock may run ahead of the
+  // server's, which refuses a time to come).
+  const keptTime = (store, t) => (t instanceof store.Timestamp ? t : store.serverTimestamp());
+  // After a write that took the server's time: that time, read back and kept
+  // here in place of the device's, so a copy or an Undo keeps its place
+  // after a reload too. key: savedAt (routes) or createdAt (lists).
+  async function serverTime(store, ref, map, id, key) {
+    const t = (await store.getDoc(ref).catch(() => null))?.data()?.[key];
+    const now = map.get(id);
+    if (!(t instanceof store.Timestamp) || !now || now[key] instanceof store.Timestamp) return;
+    map.set(id, { ...now, [key]: t });
+    changed();
+  }
+
+  // Saves route r if it isn't already: in no list, so only in All saved.
+  // then(): once it's saved here (js/saved.js opens its sheet). Signed out,
+  // sign-in comes first, and then it's saved.
+  function saveRoute(r, then) {
     if (!user) {
-      afterSignIn = () => { if (!saved.has(idOf(r))) toggleFavourite(r); };
+      afterSignIn = () => saveRoute(r, then);
       return open("signin");
     }
     const id = idOf(r);
-    const before = saved.get(id);
-    const change = (entry) => {
-      if (entry) saved.set(id, entry);
-      else saved.delete(id);
-      syncHeart();
-      refreshFavourites();
-    };
-    const fav = favouriteData(r);
-    const wasInFavourites = app.state.favourites;
-    change(before ? null : { ...fav, savedAt: savedAt ?? { seconds: Date.now() / 1000 } });
-    const write = (async () => {
-      await moving.get(id); // one just moved here is written first
-      const { store, db } = await load();
+    if (saved.has(id)) return then?.();
+    // a shared one keeps the name it was shared with
+    const fav = { ...favouriteData(r), ...(r.name && { name: r.name.slice(0, 60) }) };
+    saved.set(id, { ...fav, savedAt: { seconds: Date.now() / 1000 } });
+    changed();
+    then?.();
+    inOrder(id, async ({ store, db }) => {
       const ref = store.doc(db, favouritesPath(), id);
-      if (before) return store.deleteDoc(ref);
-      const time = savedAt ? store.Timestamp.fromMillis(savedAt.seconds * 1000) : store.serverTimestamp();
-      return store.setDoc(ref, { ...fav, savedAt: time });
-    })();
-    if (before && wasInFavourites) offerUndo(r, before.savedAt, write);
-    try {
-      await write;
-    } catch (err) {
+      await store.setDoc(ref, { ...fav, savedAt: store.serverTimestamp() });
+      await serverTime(store, ref, saved, id, "savedAt");
+    })
+      .catch((err) => {
+        console.error(err);
+        saved.delete(id);
+        changed();
+        toast("Couldn't save the route. Try again?");
+      });
+  }
+
+  // Removes route r from saved, offering Undo (which puts it back as it
+  // was, its list too), except where the mode it's in can't take it back
+  // (A to B's route on screen stops following it: undo false).
+  function removeRoute(r, { undo = true } = {}) {
+    const id = idOf(r), before = saved.get(id);
+    if (!user || !before) return;
+    const wasInFavourites = app.state.favourites;
+    saved.delete(id);
+    changed();
+    const wasLast = !saved.size;
+    const write = inOrder(id, ({ store, db }) => store.deleteDoc(store.doc(db, favouritesPath(), id)));
+    if (undo) {
+      offerUndo("Removed from saved", async () => {
+        await write.catch(() => {});
+        restoreRoute(id, before);
+        if (wasLast && wasInFavourites) openFavourites(); // removing the last one left Saved
+      });
+    }
+    write.catch((err) => {
       console.error(err);
       hideUndo();
-      change(before);
-      toast("Couldn't update your favourites. Try again?");
+      saved.set(id, before);
+      changed();
+      toast("Couldn't update your saved routes. Try again?");
+    });
+  }
+  // Undo: a removed route back as it was kept, at its old place in the list.
+  function restoreRoute(id, entry) {
+    if (!user || saved.has(id)) return;
+    const { list, ...rest } = entry;
+    const back = lists.has(list) ? entry : rest; // its list deleted meanwhile: All saved only
+    saved.set(id, back);
+    changed();
+    inOrder(id, async ({ store, db }) => {
+      const ref = store.doc(db, favouritesPath(), id);
+      await store.setDoc(ref, { ...back, savedAt: keptTime(store, back.savedAt) });
+      await serverTime(store, ref, saved, id, "savedAt");
+    })
+      .catch((err) => {
+        console.error(err);
+        saved.delete(id);
+        changed();
+        toast("Couldn't put the route back. Try again?");
+      });
+  }
+
+  // Moves route r into a list (its id), or out of any (null: only in All saved).
+  function setList(r, list) {
+    const id = idOf(r), before = saved.get(id);
+    if (!user || !before || listOfEntry(before) === list) return Promise.resolve();
+    const put = (entry, l) => {
+      const { list: _, ...rest } = entry;
+      return l ? { ...rest, list: l } : rest;
+    };
+    saved.set(id, put(before, list));
+    changed();
+    return inOrder(id, async ({ store, db }) => {
+      // a list made a moment ago is stored first: if it can't be, the
+      // route stays out of it (and only the list's failure is said)
+      if (list) await writing.get(list);
+      await store.updateDoc(store.doc(db, favouritesPath(), id), { list: list ?? store.deleteField() });
+    })
+      .catch((err) => {
+        console.error(err);
+        const now = saved.get(id);
+        if (now) saved.set(id, put(now, listOfEntry(before)));
+        changed();
+        if (!list || lists.has(list)) toast("Couldn't move the route. Try again?");
+      });
+  }
+
+  // Names saved route r: the user's own name for it (2026-12-08), shown
+  // in Saved, the top bar, Export and Edit; an empty name takes it away.
+  function renameRoute(r, name) {
+    const id = idOf(r), before = saved.get(id), next = name || null;
+    if (!user || !before || (before.name ?? null) === next) return;
+    const put = (entry, n) => {
+      const { name: _, ...rest } = entry;
+      return n ? { ...rest, name: n } : rest;
+    };
+    saved.set(id, put(before, next));
+    changed();
+    inOrder(id, ({ store, db }) => store.updateDoc(store.doc(db, favouritesPath(), id), { name: next ?? store.deleteField() }))
+      .catch((err) => {
+        console.error(err);
+        const now = saved.get(id);
+        if (now) saved.set(id, put(now, before.name ?? null));
+        changed();
+        toast("Couldn't rename the route. Try again?");
+      });
+  }
+  // Saved route r's own name, if it has one (r may be another mode's copy of it).
+  const nameOf = (r) => saved.get(idOf(r))?.name ?? null;
+
+  // A new list, empty; returns its id at once (routes can go into it
+  // straight away: their writes wait for the list's, in setList).
+  function createList(name) {
+    const id = newId();
+    lists.set(id, { name, createdAt: { seconds: Date.now() / 1000 } });
+    changed();
+    inOrder(id, async ({ store, db }) => {
+      const ref = store.doc(db, listsPath(), id);
+      await store.setDoc(ref, { name, createdAt: store.serverTimestamp() });
+      await serverTime(store, ref, lists, id, "createdAt");
+    })
+      .catch((err) => {
+        console.error(err);
+        lists.delete(id); // routes moved into it are in All saved only again (listOfEntry)
+        changed();
+        toast("Couldn't make the list. Try again?");
+      });
+    return id;
+  }
+
+  function renameList(id, name) {
+    const before = lists.get(id);
+    if (!user || !before || before.name === name) return;
+    lists.set(id, { ...before, name });
+    changed();
+    inOrder(id, ({ store, db }) => store.updateDoc(store.doc(db, listsPath(), id), { name }))
+      .catch((err) => {
+        console.error(err);
+        if (lists.has(id)) lists.set(id, { ...lists.get(id), name: before.name });
+        changed();
+        toast("Couldn't rename the list. Try again?");
+      });
+  }
+
+  // Deletes a list; its routes stay saved, in All saved only. Undo brings
+  // the list back with the routes that were in it (those still saved).
+  function deleteList(id) {
+    const entry = lists.get(id);
+    if (!user || !entry) return;
+    const members = [...saved].filter(([, f]) => listOfEntry(f) === id).map(([rid]) => rid);
+    lists.delete(id);
+    for (const rid of members) {
+      const { list: _, ...rest } = saved.get(rid);
+      saved.set(rid, rest);
     }
+    changed();
+    const write = inOrder(id, async ({ store, db }) => {
+      await Promise.all(members.map((rid) => writing.get(rid)?.catch(() => {})));
+      const batch = store.writeBatch(db);
+      batch.delete(store.doc(db, listsPath(), id));
+      for (const rid of members) batch.update(store.doc(db, favouritesPath(), rid), { list: store.deleteField() });
+      await batch.commit();
+    });
+    offerUndo(`Deleted ${entry.name}`, async () => {
+      await write.catch(() => {});
+      restoreList(id, entry, members);
+    });
+    write.catch((err) => {
+      console.error(err);
+      hideUndo();
+      putListBack(id, entry, members);
+      toast("Couldn't delete the list. Try again?");
+    });
+  }
+  function putListBack(id, entry, members) {
+    lists.set(id, entry);
+    for (const rid of members) if (saved.has(rid)) saved.set(rid, { ...saved.get(rid), list: id });
+    changed();
+  }
+  function restoreList(id, entry, members) {
+    if (!user || lists.has(id)) return;
+    putListBack(id, entry, members);
+    const back = members.filter((rid) => saved.has(rid));
+    inOrder(id, async ({ store, db }) => {
+      const batch = store.writeBatch(db);
+      batch.set(store.doc(db, listsPath(), id), { name: entry.name, createdAt: keptTime(store, entry.createdAt) });
+      for (const rid of back) batch.update(store.doc(db, favouritesPath(), rid), { list: id });
+      await batch.commit();
+      await serverTime(store, store.doc(db, listsPath(), id), lists, id, "createdAt");
+    }).catch((err) => {
+      console.error(err);
+      lists.delete(id);
+      changed();
+      toast("Couldn't bring the list back. Try again?");
+    });
+  }
+
+  // A copy of saved route r, with an id of its own, just after it in the
+  // list (1 ms newer, or more past copies already there) and in the same
+  // list, so one can be changed in Edit and the other kept. A named route's
+  // copy is "Copy of Morning loop" (a copy of that, the same; the user,
+  // 2026-12-08); an unnamed one's stays unnamed, its number telling them
+  // apart. Resolves to the copy's id, or null.
+  async function duplicate(r) {
+    const from = idOf(r), original = saved.get(from);
+    if (!user || !original) return null;
+    const before = original.name && !original.name.startsWith("Copy of ")
+      ? { ...original, name: `Copy of ${original.name}`.slice(0, 60) } : original;
+    const id = newId();
+    // 1 ms after the original, or the first free millisecond after that
+    const after = (orig) => {
+      const taken = new Set([...saved].filter(([k]) => k !== id).map(([, f]) => millis(f.savedAt)));
+      let t = millis(orig) + 1;
+      while (taken.has(t)) t += 1;
+      return t;
+    };
+    saved.set(id, { ...before, savedAt: { seconds: after(before.savedAt) / 1000 } });
+    changed();
+    try {
+      await inOrder(id, async ({ store, db }) => {
+        // the original's save first: then its time is the server's (serverTime)
+        await writing.get(from)?.catch(() => {});
+        const orig = saved.get(from)?.savedAt ?? before.savedAt;
+        const time = orig instanceof store.Timestamp ? store.Timestamp.fromMillis(after(orig)) : store.serverTimestamp();
+        const ref = store.doc(db, favouritesPath(), id);
+        await store.setDoc(ref, { ...before, savedAt: time });
+        if (time instanceof store.Timestamp) {
+          if (saved.has(id)) saved.set(id, { ...saved.get(id), savedAt: time });
+          changed();
+        } else await serverTime(store, ref, saved, id, "savedAt");
+      });
+      return id;
+    } catch (err) {
+      console.error(err);
+      saved.delete(id);
+      changed();
+      toast("Couldn't duplicate the route. Try again?");
+      return null;
+    }
+  }
+
+  // A shared list saved as your own (Save list, js/saved.js): a new list of
+  // its name with its routes (viewer routes, newest first), each saved as
+  // one saved from the viewer is (its id its line's), keeping its name. One
+  // you'd saved already stays as it was, except that one in no list goes
+  // into the new one. then({ id, stayed }) once it's here (stayed: how many
+  // stayed in lists of yours); if every route is in one already, there's
+  // no new list (id null). Signed out, sign-in comes first.
+  function saveList(name, routes, then) {
+    if (!user) {
+      afterSignIn = () => saveList(name, routes, then);
+      return open("signin");
+    }
+    const id = newId(), now = Date.now();
+    const added = [], moved = [];
+    let stayed = 0;
+    for (const r of routes) {
+      const rid = idOf(r), have = saved.get(rid);
+      if (have) {
+        if (listOfEntry(have)) stayed += 1;
+        else if (!moved.includes(rid)) moved.push(rid);
+      } else if (!added.some((a) => a.rid === rid)) { // not the same route twice
+        added.push({ rid, fav: { ...favouriteData(r), ...(r.name && { name: r.name.slice(0, 60) }), list: id } });
+      }
+    }
+    if (!added.length && !moved.length) return then?.({ id: null, stayed });
+    lists.set(id, { name, createdAt: { seconds: now / 1000 } });
+    for (const rid of moved) saved.set(rid, { ...saved.get(rid), list: id });
+    // newest first as they came: each a millisecond older than the one before
+    added.forEach(({ rid, fav }, i) => saved.set(rid, { ...fav, savedAt: { seconds: (now - 1 - i) / 1000 } }));
+    changed();
+    then?.({ id, stayed });
+    inOrder(id, async ({ store, db }) => {
+      const ref = store.doc(db, listsPath(), id);
+      await store.setDoc(ref, { name, createdAt: store.serverTimestamp() });
+      // the server's time, so no route's is ahead of it (the rules refuse a time to come)
+      const t = (await store.getDoc(ref).catch(() => null))?.data()?.createdAt;
+      if (t instanceof store.Timestamp && lists.has(id)) lists.set(id, { ...lists.get(id), createdAt: t });
+      const base = t instanceof store.Timestamp ? t.toMillis() : Date.now() - 120000;
+      await Promise.all(moved.map((rid) => writing.get(rid)?.catch(() => {})));
+      const batch = store.writeBatch(db);
+      added.forEach(({ rid, fav }, i) => {
+        const savedAt = store.Timestamp.fromMillis(base - 1 - i);
+        batch.set(store.doc(db, favouritesPath(), rid), { ...fav, savedAt });
+        if (saved.has(rid)) saved.set(rid, { ...saved.get(rid), savedAt });
+      });
+      for (const rid of moved) batch.update(store.doc(db, favouritesPath(), rid), { list: id });
+      await batch.commit();
+      changed();
+    }).catch((err) => {
+      console.error(err);
+      // the list may be written without its routes: it goes, and they with it
+      load().then(({ store, db }) => store.deleteDoc(store.doc(db, listsPath(), id))).catch(() => {});
+      lists.delete(id);
+      for (const { rid } of added) saved.delete(rid);
+      for (const rid of moved) {
+        const { list: _, ...rest } = saved.get(rid) ?? {};
+        if (saved.has(rid)) saved.set(rid, rest);
+      }
+      changed();
+      toast("Couldn't save the list. Try again?");
+    });
+  }
+
+  // A list as its shared link keeps it (js/listshare.js): its name, and its
+  // routes, newest first, as they're kept (with their own names), each with
+  // the start's area name where it's known. Null if there's no such list.
+  function keptList(id) {
+    const l = lists.get(id);
+    if (!l) return null;
+    const routes = [...saved.values()]
+      .filter((f) => listOfEntry(f) === id)
+      .sort((a, b) => millis(b.savedAt) - millis(a.savedAt))
+      .map(({ savedAt: _, list: __, ...f }) => {
+        const [lon, lat] = decodeLine(f.line)[0] ?? [];
+        const place = lat == null ? null : knownPlace([lat, lon]);
+        return { ...f, ...(place && { place }) };
+      });
+    return { name: l.name, routes };
+  }
+
+  // The lists, oldest first, each with its routes (newest first), for Saved
+  // and the save sheet.
+  function listsInfo() {
+    return [...lists.entries()]
+      .sort(([, a], [, b]) => millis(a.createdAt) - millis(b.createdAt))
+      .map(([id, l]) => ({ id, name: l.name, routes: favouriteRoutes(id) }));
   }
 
   // "info" too: kept before surfaces were, and dropped when changed
@@ -474,9 +865,9 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     if (!user || !before) return;
     r.line = encodeLine(r.raw); // the route's line now
     const fav = favouriteData(r);
-    saved.set(id, { ...fav, savedAt: before.savedAt });
-    syncHeart();
-    refreshFavourites();
+    // its list and name stay (updateDoc below leaves those fields as they are)
+    saved.set(id, { ...fav, savedAt: before.savedAt, ...(before.list && { list: before.list }), ...(before.name && { name: before.name }) });
+    changed();
     try {
       await moving.get(id); // one just moved here is written first
       const { store, db } = await load();
@@ -485,7 +876,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       await store.updateDoc(store.doc(db, favouritesPath(), id), { ...fav, ...gone });
     } catch (err) {
       console.error(err);
-      toast("Couldn't save the changes to your favourite. They'll go with the next one.");
+      toast("Couldn't save the changes to your saved route. They'll go with the next one.");
     }
   }
 
@@ -526,13 +917,14 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     const before = saved.get(from), id = r.id;
     if (!user || !before) return false;
     r.line = encodeLine(r.raw);
-    const fav = favouriteData(r);
+    // it stays in its list, with its name
+    const fav = { ...favouriteData(r), ...(before.list && { list: before.list }), ...(before.name && { name: before.name }) };
     saved.delete(from);
     saved.set(id, { ...fav, savedAt: before.savedAt });
-    syncHeart();
-    refreshFavourites([from, id]); // staying on it
+    changed([from, id]); // staying on it
     app.favouriteMoved(from, id); // Favourites come back on it
     const write = (async () => {
+      await writing.get(from)?.catch(() => {}); // its save, or a move into a list, first
       const { store, db } = await load();
       const t = before.savedAt;
       const savedAt = t instanceof store.Timestamp ? t : store.Timestamp.fromMillis(t.seconds * 1000);
@@ -553,24 +945,21 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       }
       saved.delete(id);
       saved.set(from, before);
-      syncHeart();
-      refreshFavourites([id, from]);
+      changed([id, from]);
       app.favouriteMoved(id, from);
-      toast("Couldn't save the changes to your favourite. They'll go with the next one.");
+      toast("Couldn't save the changes to your saved route. They'll go with the next one.");
       return false;
     } finally {
       moving.delete(id);
     }
   }
 
-  // A newer removal replaces this offer, so clearing out several isn't held up.
-  function offerUndo(r, savedAt, write) {
-    const wasLast = !saved.size;
-    undoAction = async () => {
-      await write.catch(() => {});
-      await toggleFavourite(r, savedAt);
-      if (wasLast) openFavourites(); // removing the last one left favourites
-    };
+  // The Undo bar: what was done ("Removed from saved", "Deleted Long runs")
+  // and the way back. A newer offer replaces this one, so clearing out
+  // several isn't held up.
+  function offerUndo(text, action) {
+    undoBar.querySelector("span").textContent = text;
+    undoAction = action;
     undoBar.classList.remove("show");
     void undoBar.offsetWidth; // restart the animation, so a new offer is noticeable
     undoBar.classList.add("show");
@@ -593,15 +982,33 @@ export function createAccount({ openFavourites = () => {} } = {}) {
 
   // Whether there's anything to show, saying so if not.
   function hasFavourites() {
-    if (!saved.size) toast("No favourites yet. Tap the heart on a route to save it.");
+    if (!saved.size) toast("Nothing saved yet. Tap the bookmark on a route to save it.");
     return saved.size > 0;
   }
+  // Saved opens on the routes of the list it was left on (js/saved.js),
+  // or All saved if that list has gone or emptied.
   async function showFavourites() {
     dialog.close();
     if (!saved.size) return;
+    if (viewList !== "all" && !favouriteRoutes().length) viewList = "all";
     const routes = favouriteRoutes();
     await app.showRoutes(routes, { favourites: true, start: routes[0].start });
     namePlaces(routes);
+  }
+  // Puts one list's routes ("all", or a list's id) in the viewer, staying
+  // on the route on screen if it's in it. False if the list is empty, and
+  // then the viewer keeps what it had.
+  function viewListOf(list) {
+    if (list !== "all" && !favouriteRoutes(list).length) return false;
+    viewList = list;
+    if (!app.state.favourites) return true;
+    const routes = favouriteRoutes();
+    const shown = route && idOf(route);
+    const i = shown ? routes.findIndex((r) => r.id === shown) : -1;
+    // a list of other routes: its newest is shown, as the map moves to it
+    app.updateRoutes(routes, Math.max(i, 0), i < 0);
+    namePlaces(routes);
+    return true;
   }
 
   // ----- wiring -----
@@ -610,7 +1017,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   dialog.addEventListener("close", () => { afterSignIn = null; });
   // The panel fills the dialog, so a click on the dialog itself is the backdrop.
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
-  heart.addEventListener("click", () => { if (route) toggleFavourite(route); });
+  // The bookmark (#fav) is wired by js/saved.js, which opens its sheet.
   $("google-signin").addEventListener("click", signInGoogle);
   $("email-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -669,15 +1076,37 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     knownPlace,
     placeOf,
     routeShown(r) { route = r; syncHeart(); },
-    toggleFavourite,
+    shownRoute: () => route, // the route on screen in Loop's viewer (Loop, Saved, a shared link's)
+    saveRoute,
+    removeRoute,
     updateFavourite,
     keepInfo,
     madeFromLine,
     moveFavourite,
-    // For other modes' hearts: r is { raw: [[lon, lat], ...], distance }.
+    // For other modes' bookmarks: r is { raw: [[lon, lat], ...], distance }.
     isFavourite: (r) => saved.has(idOf(r)),
     onFavouritesChange(tell) { watchers.push(tell); },
     hasFavourites,
     showFavourites,
+    // lists (js/saved.js)
+    listOf: (r) => listOfEntry(saved.get(idOf(r))),
+    listName: (id) => lists.get(id)?.name ?? null,
+    listsInfo,
+    routesIn: (list) => favouriteRoutes(list),
+    viewList: () => viewList,
+    viewListOf,
+    setList,
+    renameRoute,
+    nameOf,
+    createList,
+    renameList,
+    deleteList,
+    duplicate,
+    namePlaces,
+    // shared lists (js/listshare.js, js/saved.js)
+    saveList,
+    keptList,
+    hasList: (id) => lists.has(id),
+    listsRead: () => listsRead,
   };
 }

@@ -2,7 +2,7 @@
 // bottom of the screen (#modebar), like the tab bars in Strava or Garmin
 // Connect. Only Loop works so far; the rest say they're coming.
 //
-// Favourites, the heart in the middle, is a mode too: it will hold saved
+// Saved (internally "favourites"), the bookmark in the middle, is a mode too: it will hold saved
 // routes of every kind (loops, A to B, GPS art), so it isn't part of any one
 // mode. A mode marked signedIn only shows while signed in (body.signed-in).
 //
@@ -45,8 +45,8 @@ export const MODES = [
   { id: "p2p", label: "A to B", icon: icon(
     '<circle cx="5.5" cy="18.5" r="2.5"/><path d="M8 17.3c3.2-1.4 2.8-5.6 6.4-7" stroke-dasharray="2 2.6"/>' +
     '<path d="M18 3a3.5 3.5 0 0 1 3.5 3.5c0 2.6-3.5 6.3-3.5 6.3s-3.5-3.7-3.5-6.3A3.5 3.5 0 0 1 18 3z"/><circle cx="18" cy="6.5" r="1" fill="currentColor" stroke="none"/>') },
-  { id: "favourites", label: "Favourites", signedIn: true, icon: icon(
-    '<path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z" fill="currentColor"/>') },
+  { id: "favourites", label: "Saved", signedIn: true, icon: icon(
+    '<path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" stroke-linejoin="miter" fill="currentColor"/>') },
   { id: "edit", label: "Edit", icon: icon(
     '<path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/>') },
   // The roadmap's GPS art (Phase 7). Never "Strava art": see ROADMAP.md.
