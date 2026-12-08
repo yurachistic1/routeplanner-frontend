@@ -20,7 +20,7 @@
 
 import { thumbnail, shapeLabel } from "./loop.js";
 import { MAX_SHARED_ROUTES } from "./listshare.js";
-import { $ } from "./ui.js";
+import { $, unfold } from "./ui.js";
 
 const HOLD_MS = 450; // a press this long on a row opens its menu (touch)
 const CLOSE_AFTER_MS = 450; // a list picked in the sheet: its dot shows, then it closes
@@ -209,6 +209,7 @@ export function createSaved({ account, app, listShare }) {
 
   // ----- the Saved list: its lists, or one list's routes -----
   const listsEl = $("saved-lists");
+  let listsHtml = ""; // what renderLists last drew
   function renderPanel() {
     const on = !!app.state.favourites;
     body.classList.toggle("saved-lists-view", on && panel === "lists");
@@ -252,8 +253,12 @@ export function createSaved({ account, app, listShare }) {
         ? `<button class="ri-action ri-more" data-list="${id}" aria-label="More for ${esc(name)}" aria-haspopup="menu">${ICON.more}</button>`
         : `<span class="li-chev" aria-hidden="true">${ICON.chev}</span>`}</li>`;
     };
-    listsEl.innerHTML = row("all", "All saved", all) + account.listsInfo().map((l) => row(l.id, l.name, l.routes)).join("");
+    const html = row("all", "All saved", all) + account.listsInfo().map((l) => row(l.id, l.name, l.routes)).join("");
+    // drawn again only if it changed, so rows unfolding (or hovered) stay
+    if (html !== listsHtml) listsEl.innerHTML = listsHtml = html;
   }
+  // The one showing, Saved's lists or a list's routes, unfolding (ui.js).
+  const unfoldShown = () => unfold(panel === "lists" ? listsEl : $("route-list"));
   // Opens a list: its routes in the list, and in the viewer if it has any
   // (staying on the route on screen if it's in it).
   function openList(id) {
@@ -261,11 +266,13 @@ export function createSaved({ account, app, listShare }) {
     account.viewListOf(id);
     renderPanel();
     $("route-list").scrollTop = 0;
+    unfoldShown();
   }
   function backToLists() {
     panel = "lists";
     renderPanel();
     listsEl.scrollTop = 0;
+    unfoldShown();
   }
   listsEl.addEventListener("click", (e) => {
     const more = e.target.closest(".ri-more");
@@ -281,6 +288,7 @@ export function createSaved({ account, app, listShare }) {
     if (!app.state.favourites) return;
     panel = account.viewList();
     renderPanel();
+    unfoldShown();
   });
 
   // ----- menus -----
@@ -519,22 +527,33 @@ export function createSaved({ account, app, listShare }) {
   // Its routes are in the viewer (js/share.js); the list's heading has how
   // many and how far, and Save list, which makes it a list of your own
   // (account.saveList), then opens it in Saved.
+  // Your own list's link is that list: "Your list", and Open in Saved
+  // (2026-12-08, the user: Save list made a copy of it).
+  const ownList = (sl) => {
+    const list = listShare.listOfLink(sl.id);
+    return list && account.listName(list) ? list : null;
+  };
   function renderSharedList() {
     const sl = app.state.sharedList;
     $("save-list").hidden = !sl;
     if (!sl) return;
-    const routes = app.state.routes, savedAs = sl.savedAs && account.listName(sl.savedAs);
+    const routes = app.state.routes, own = ownList(sl);
+    const savedAs = !own && sl.savedAs && account.listName(sl.savedAs);
+    // every route in a list of yours already: said from the start, no Save list
+    const allIn = !own && !savedAs && (sl.allIn || account.allInLists(routes));
     const sub = $("list-sub");
     sub.hidden = false;
     const stayed = savedAs && sl.stayed ? ` (${sl.stayed === 1 ? "1 was" : `${sl.stayed} were`} in another list already)` : "";
-    const done = savedAs ? ` · Saved as ${esc(savedAs)}${stayed}` : sl.allIn ? " · All of them are in your lists already" : "";
+    const done = own ? " · Your list" : savedAs ? ` · Saved as ${esc(savedAs)}${stayed}` : allIn ? " · All of them are in your lists already" : "";
     sub.innerHTML = `${routesWord(routes.length)} · <b>${total(routes)}</b> km${done}`;
-    $("save-list").innerHTML = savedAs ? "Open in Saved" : `${ICON.empty}Save list`;
-    $("save-list").hidden = !!sl.allIn;
+    $("save-list").innerHTML = own || savedAs ? "Open in Saved" : `${ICON.empty}Save list`;
+    $("save-list").hidden = allIn;
   }
   $("save-list").addEventListener("click", () => {
     const sl = app.state.sharedList;
     if (!sl) return;
+    const own = ownList(sl);
+    if (own) return openInSaved(own);
     if (sl.savedAs && account.listName(sl.savedAs)) return openInSaved(sl.savedAs);
     account.saveList(sl.name, app.state.routes, ({ id, stayed }) => {
       Object.assign(sl, { savedAs: id, stayed, allIn: !id });
@@ -568,6 +587,7 @@ export function createSaved({ account, app, listShare }) {
     async enter() {
       await account.showFavourites();
       renderPanel();
+      unfoldShown();
     },
     // js/loop.js: after the list is drawn, and a route row's ⋯
     listRendered: renderPanel,

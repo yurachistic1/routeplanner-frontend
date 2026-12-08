@@ -24,7 +24,7 @@ import { goBack } from "./modes.js";
 import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
 import { attachSurfaceHelp, fromApi, isSoft, renderSurface, reversed, runsOf, softMetres } from "./surface.js";
 import { lookUpInfo } from "./routeinfo.js";
-import { $, toast } from "./ui.js";
+import { $, toast, unfold } from "./ui.js";
 
 const API_URL = `${API_BASE}/routes`;
 const EMPTY = { type: "FeatureCollection", features: [] };
@@ -299,6 +299,8 @@ export function createLoopMode(map, mapReady, opts) {
     renderList();
     body.classList.add("has-results", "show-results");
     if (favourites && (left?.listOpen ?? true) && matchMedia("(max-width: 899px)").matches) body.classList.add("list-open");
+    // a shared list's link: its rows unfold as Saved's do (js/saved.js)
+    if (sharedList) unfold($("route-list"));
     marker?.setDraggable(false);
     await ready;
     show(index, true, camera);
@@ -361,9 +363,10 @@ export function createLoopMode(map, mapReady, opts) {
   // Swaps the list without redrawing the route, unless the one on screen
   // went. The list stays where it's scrolled to. A card that went (a
   // favourite removed) fades and shrinks away first, then the others slide
-  // into place; one that came back (Undo) fades in.
+  // into place; one that came back (Undo) fades in. swap: another list
+  // altogether (Saved's lists), drawn at once, as its opener unfolds it.
   let leaving = 0;
-  function updateRoutes(routes, index, redraw) {
+  function updateRoutes(routes, index, redraw, { swap = false } = {}) {
     const apply = () => {
       leaving = 0;
       const ul = $("route-list");
@@ -374,7 +377,7 @@ export function createLoopMode(map, mapReady, opts) {
       renderList();
       if (redraw) show(index, false);
       else markCurrent(false);
-      if (!ul || calm()) return;
+      if (!ul || swap || calm()) return;
       for (const el of ul.children) {
         const a = before.get(key(el));
         if (!a) { el.animate([{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" }); continue; }
@@ -385,6 +388,7 @@ export function createLoopMode(map, mapReady, opts) {
       }
     };
     clearTimeout(leaving);
+    if (swap) return apply();
     const keep = new Set(routes.map((r) => String(r.id ?? "")));
     const gone = [...document.querySelectorAll("#route-list .route-cell")].filter((c) => !keep.has(c.dataset.id));
     if (!gone.length || calm()) return apply();

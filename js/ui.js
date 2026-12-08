@@ -2,6 +2,23 @@
 
 export const $ = (id) => document.getElementById(id);
 
+// A list opening (UI.md "Lists", 2026-12-08, the user): its rows unfold
+// from the top, each fading in as it drops 12px into place, 30 ms after
+// the one above; rows out of view come at once, and past the tenth
+// together. Nothing for a list not shown, or with reduced motion.
+export function unfold(list) {
+  if (!list || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = list.getBoundingClientRect();
+  if (!box.height) return;
+  let n = 0;
+  for (const row of list.children) {
+    const r = row.getBoundingClientRect();
+    if (r.bottom <= box.top || r.top >= box.bottom) continue;
+    row.animate([{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1, transform: "none" }],
+      { duration: 250, delay: Math.min(n++, 10) * 30, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" });
+  }
+}
+
 // A short message under the top bar (#toast), gone after ms; on touch
 // screens it can be swiped away.
 let toastTimer, toastSwipe;

@@ -149,6 +149,13 @@ export function createListShare({ account }) {
     },
     // The list's link, if it's shared: { id, url }.
     linkOf: (list) => links.get(list) ?? null,
+    // The list of yours whose link this is (a link's id), or null: opening
+    // your own list's link offers Open in Saved, not Save list (2026-12-08).
+    listOfLink(id) {
+      whoChanged();
+      for (const [list, link] of links) if (link.id === id) return list;
+      return null;
+    },
     onChange(f) { watchers.push(f); },
   };
 }

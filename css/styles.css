@@ -110,10 +110,11 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
 .row2 { display: grid; grid-template-columns: 52px repeat(2, minmax(max-content, 1fr)); gap: 10px; }
 :is(.row2, .art-row, .draw-row) .btn { padding-inline: 8px; }
 
-/* Viewing Saved, a mode left from the shelf: the list arrives like a new
-   page, and there's no New search button. (The top bar's pink edge went on
+/* Viewing Saved, a mode left from the shelf: there's no New search button.
+   Its rows unfold as a list opens (ui.js unfold); until 2026-12-08 the
+   whole list slid in from the side as well, and rows already on screen
+   travelled to their new places. (The top bar's pink edge went on
    2026-12-08, the user: a leftover from the first favourites.) */
-.in-favourites .list { animation: page-in .3s cubic-bezier(.2, .8, .2, 1); }
 .in-favourites #edit { display: none; }
 .in-favourites .row2 { grid-template-columns: 52px 1fr; }
 /* A shared link's route (js/share.js, 2026-11-30): named in the top bar
@@ -128,10 +129,6 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
 .shared-route :is(#prev, #next, #list-toggle) { display: none; }
 .shared-route .nav { grid-template-columns: minmax(0, 1fr); }
 .shared-route .row2 { grid-template-columns: 52px minmax(0, 1fr); }
-@keyframes page-in { from { opacity: 0; transform: translateX(32px); } }
-@media (prefers-reduced-motion: reduce) {
-  .in-favourites .list { animation: none; }
-}
 
 /* The bookmark: a toggle. On (saved), it's filled lime on olive, the look
    of things switched on (2026-12-08, the user: pink was jarring once it
@@ -634,7 +631,6 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
     bottom: calc(var(--modebar-h) + env(safe-area-inset-bottom)); padding-bottom: 12px;
   }
   .list-open .credits, .list-open .hud-top, .list-open .locate-btn, .list-open .edit-pill { visibility: hidden; }
-  .in-favourites .list.list { animation-name: page-in-phone; }
   .vignette { display: none; }
 
   .deck { padding: 12px; border-radius: 24px; }
@@ -666,8 +662,6 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
   .readout .tag::after { content: "km"; font-size: 15px; }
   .show-results .results { gap: 10px; }
 }
-
-@keyframes page-in-phone { from { transform: translateX(100%); } }
 
 /* Narrow phones: keep the name and the hint on one line in the top bar. */
 @media (max-width: 380px) {

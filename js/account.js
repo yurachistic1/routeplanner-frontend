@@ -405,15 +405,39 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     r.id ??= lineId(r.line);
     return r.id;
   }
+  // The saved route that route r is, if it's saved: by its id, or else by
+  // its line, as one changed since it was saved has an id of its own
+  // (moveFavourite) while the same route reached another way (a shared
+  // list's) has its line's (2026-12-08, the user: their own list's link
+  // showed four of its six routes as not saved, and Save list copied
+  // them). Null if it isn't saved.
+  function savedIdOf(r) {
+    const id = idOf(r);
+    if (saved.has(id)) return id;
+    const line = lineIdOf(r);
+    for (const [k, f] of saved) if (lineIdOf(f) === line) return k;
+    return null;
+  }
+  // The saved route r is, or the id it would be saved under.
+  const keyOf = (r) => savedIdOf(r) ?? idOf(r);
+  // A line's id, worked out once per route or saved route (and again if its line changes).
+  const lineIds = new WeakMap();
+  function lineIdOf(x) {
+    const known = lineIds.get(x);
+    if (known?.line === x.line) return known.id;
+    const id = lineId(x.line);
+    lineIds.set(x, { line: x.line, id });
+    return id;
+  }
 
   // The heart under the map, and the hearts in the route list.
   function syncHeart() {
     for (const tell of watchers) tell();
-    const on = !!route && saved.has(idOf(route));
+    const on = !!route && !!savedIdOf(route);
     heart.classList.toggle("on", on);
     heart.setAttribute("aria-pressed", on);
     for (const b of document.querySelectorAll(".ri-heart")) {
-      const liked = saved.size > 0 && saved.has(idOf(app.state.routes[+b.dataset.i]));
+      const liked = saved.size > 0 && !!savedIdOf(app.state.routes[+b.dataset.i]);
       b.classList.toggle("on", liked);
       b.setAttribute("aria-pressed", liked);
     }
@@ -444,7 +468,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       viewList = "all";
       routes = favouriteRoutes();
     }
-    const shown = route && idOf(route), want = shown && moved?.[0] === shown ? moved[1] : shown;
+    const shown = route && keyOf(route), want = shown && moved?.[0] === shown ? moved[1] : shown;
     const i = want ? routes.findIndex((r) => r.id === want) : -1;
     app.updateRoutes(routes, Math.max(i, 0), i < 0);
     namePlaces(routes);
@@ -491,7 +515,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       afterSignIn = () => saveRoute(r, then);
       return open("signin");
     }
-    const id = idOf(r);
+    const id = keyOf(r);
     if (saved.has(id)) return then?.();
     // a shared one keeps the name it was shared with
     const fav = { ...favouriteData(r), ...(r.name && { name: r.name.slice(0, 60) }) };
@@ -515,7 +539,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // was, its list too), except where the mode it's in can't take it back
   // (A to B's route on screen stops following it: undo false).
   function removeRoute(r, { undo = true } = {}) {
-    const id = idOf(r), before = saved.get(id);
+    const id = keyOf(r), before = saved.get(id);
     if (!user || !before) return;
     const wasInFavourites = app.state.favourites;
     saved.delete(id);
@@ -559,7 +583,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
 
   // Moves route r into a list (its id), or out of any (null: only in All saved).
   function setList(r, list) {
-    const id = idOf(r), before = saved.get(id);
+    const id = keyOf(r), before = saved.get(id);
     if (!user || !before || listOfEntry(before) === list) return Promise.resolve();
     const put = (entry, l) => {
       const { list: _, ...rest } = entry;
@@ -585,7 +609,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // Names saved route r: the user's own name for it (2026-12-08), shown
   // in Saved, the top bar, Export and Edit; an empty name takes it away.
   function renameRoute(r, name) {
-    const id = idOf(r), before = saved.get(id), next = name || null;
+    const id = keyOf(r), before = saved.get(id), next = name || null;
     if (!user || !before || (before.name ?? null) === next) return;
     const put = (entry, n) => {
       const { name: _, ...rest } = entry;
@@ -603,7 +627,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       });
   }
   // Saved route r's own name, if it has one (r may be another mode's copy of it).
-  const nameOf = (r) => saved.get(idOf(r))?.name ?? null;
+  const nameOf = (r) => saved.get(keyOf(r))?.name ?? null;
 
   // A new list, empty; returns its id at once (routes can go into it
   // straight away: their writes wait for the list's, in setList).
@@ -699,7 +723,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // 2026-12-08); an unnamed one's stays unnamed, its number telling them
   // apart. Resolves to the copy's id, or null.
   async function duplicate(r) {
-    const from = idOf(r), original = saved.get(from);
+    const from = keyOf(r), original = saved.get(from);
     if (!user || !original) return null;
     const before = original.name && !original.name.startsWith("Copy of ")
       ? { ...original, name: `Copy of ${original.name}`.slice(0, 60) } : original;
@@ -752,7 +776,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     const added = [], moved = [];
     let stayed = 0;
     for (const r of routes) {
-      const rid = idOf(r), have = saved.get(rid);
+      const rid = keyOf(r), have = saved.get(rid);
       if (have) {
         if (listOfEntry(have)) stayed += 1;
         else if (!moved.includes(rid)) moved.push(rid);
@@ -857,7 +881,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // doesn't have yet, and only while it's still saved. Nothing else about
   // it changes: not its id, its place in the list, or when it was saved.
   async function keepInfo(r) {
-    const id = idOf(r), before = saved.get(id);
+    const id = keyOf(r), before = saved.get(id);
     if (!user || !before) return;
     const add = {
       ...(!before.surface && r.surface && { surface: packSurface(r.surface) }),
@@ -974,10 +998,11 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     viewList = list;
     if (!app.state.favourites) return true;
     const routes = favouriteRoutes();
-    const shown = route && idOf(route);
+    const shown = route && keyOf(route);
     const i = shown ? routes.findIndex((r) => r.id === shown) : -1;
-    // a list of other routes: its newest is shown, as the map moves to it
-    app.updateRoutes(routes, Math.max(i, 0), i < 0);
+    // a list of other routes: its newest is shown, as the map moves to it;
+    // its rows come in as a list opening (swap: js/saved.js unfolds them)
+    app.updateRoutes(routes, Math.max(i, 0), i < 0, { swap: true });
     namePlaces(routes);
     return true;
   }
@@ -1042,12 +1067,15 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     madeFromLine,
     moveFavourite,
     // For other modes' bookmarks: r is { raw: [[lon, lat], ...], distance }.
-    isFavourite: (r) => saved.has(idOf(r)),
+    isFavourite: (r) => !!savedIdOf(r),
     onFavouritesChange(tell) { watchers.push(tell); },
     hasFavourites,
     showFavourites,
     // lists (js/saved.js)
-    listOf: (r) => listOfEntry(saved.get(idOf(r))),
+    listOf: (r) => listOfEntry(saved.get(keyOf(r))),
+    // Whether every one of routes is saved in a list of yours, so Save list
+    // would add nothing (a shared list's, js/saved.js).
+    allInLists: (routes) => routes.length > 0 && routes.every((r) => !!listOfEntry(saved.get(savedIdOf(r)))),
     listName: (id) => lists.get(id)?.name ?? null,
     listsInfo,
     routesIn: (list) => favouriteRoutes(list),
