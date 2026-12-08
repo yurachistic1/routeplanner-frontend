@@ -50,6 +50,21 @@ export const deleteShare = (token, id) => call("DELETE", `/shares/${id}`, { toke
 // All of them, when they delete their account.
 export const deleteAllShares = (token) => call("DELETE", "/shares", { token });
 
+// Whether a link keeps a route's own name: the share service leaves out
+// one with characters other than letters, numbers, marks, emoji and a few
+// signs, or that reads as a web address (cleanName and webAddress in the
+// backend's share.go: keep these in step). Null if it keeps it, else why
+// not: { chars: the characters it won't take } or { address: true }.
+const LINK_CHAR = /[\p{L}\p{N}\p{Mn}\p{So}\u200d '’\-–&,.()!?#+\/:]/u;
+const WEB_ADDRESS = /[\p{L}\p{N}]\.\p{L}{2}|www|https?|\/\/|@/iu;
+export function linkNameTrouble(name) {
+  const n = name.trim().replace(/\s+/g, " ");
+  if (!n) return null;
+  const chars = [...new Set([...n].filter((c) => !LINK_CHAR.test(c)))];
+  if (chars.length) return { chars };
+  return WEB_ADDRESS.test(n) ? { address: true } : null;
+}
+
 // A shared route, as it was kept (storedRoute in js/account.js, plus place).
 export const fetchShared = (id) => call("GET", `/share/${id}`);
 

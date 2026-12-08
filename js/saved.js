@@ -20,6 +20,7 @@
 
 import { thumbnail, shapeLabel } from "./loop.js";
 import { MAX_SHARED_ROUTES } from "./listshare.js";
+import { linkNameTrouble } from "./share.js";
 import { $, unfold } from "./ui.js";
 
 const HOLD_MS = 450; // a press this long on a row opens its menu (touch)
@@ -161,8 +162,8 @@ export function createSaved({ account, app, listShare }) {
     $("name-go").textContent = renaming ? "Rename" : "Make the list";
     const input = $("list-name");
     input.value = route ? account.nameOf(how.r) ?? "" : renaming ? account.listName(how.id) ?? "" : "";
-    hint(route ? "Leave it empty for no name." : how.fromSheet ? "This route goes into it."
-      : renaming ? "" : "Add routes to it from their ⋯ menu, or when you save them.");
+    if (route) routeNameHint();
+    else hint(how.fromSheet ? "This route goes into it." : renaming ? "" : "Add routes to it from their ⋯ menu, or when you save them.");
     if (!dialog.open) dialog.showModal();
     input.focus();
     if (renaming) input.select();
@@ -174,7 +175,22 @@ export function createSaved({ account, app, listShare }) {
     h.classList.toggle("error", error);
     $("list-name").classList.toggle("error", error);
   }
-  $("list-name").addEventListener("input", () => { if ($("name-hint").classList.contains("error")) hint(""); });
+  // A route's name that shared links will leave out says so as it's typed,
+  // naming the characters (2026-12-08, the user); it's still kept, and
+  // Garmin and the GPX take it as it is.
+  function routeNameHint() {
+    const trouble = linkNameTrouble($("list-name").value);
+    if (!trouble) return hint("Leave it empty for no name.");
+    // the characters bare, as some are quote marks themselves: "because of _ and @"
+    const chars = trouble.chars?.slice(0, 3) ?? [];
+    const why = trouble.address ? "as it looks like a web address"
+      : `because of ${chars.length > 1 ? `${chars.slice(0, -1).join(" ")} and ${chars.at(-1)}` : chars[0]}`;
+    hint(`Shared links will leave this name out, ${why}. Garmin and GPX files keep it.`);
+  }
+  $("list-name").addEventListener("input", () => {
+    if (naming?.mode === "route") return routeNameHint();
+    if ($("name-hint").classList.contains("error")) hint("");
+  });
   $("name-back").addEventListener("click", () => {
     naming = null;
     dialog.dataset.view = "main";
