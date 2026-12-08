@@ -1321,7 +1321,13 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .save-badge svg { width: 16px; height: 16px; fill: currentColor; }
 .save-route { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: var(--card); }
 .save-route .thumb { flex: none; width: 40px; height: 40px; color: var(--neon); }
-.save-route-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-route-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Rename at the end of a saved route's line: the save sheet's and the
+   export dialog's (2026-12-08, the user; UI.md Save sheet) */
+.route-rename { flex: none; margin: -4px -6px -4px auto; }
+.route-rename[hidden] { display: none; }
+.route-name-row { display: flex; align-items: center; gap: 10px; }
+.route-name-row .sheet-note { flex: 1; min-width: 0; }
 .save-route b { font: 700 18px "JetBrains Mono"; color: var(--text); }
 .save-route b small { font-size: 13px; color: var(--dim); }
 .save-route span { font-size: 15px; color: var(--dim); }

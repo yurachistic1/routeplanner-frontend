@@ -127,7 +127,7 @@ function mapRoom({ over = null } = {}) {
 // ----- loop mode -----
 const account = createAccount({ openFavourites: () => setMode("favourites") });
 const share = createShare({ account });
-const exporter = createExport({ account, share });
+const exporter = createExport({ account, share, rename: (r) => saved?.renameRoute(r) });
 let saved = null; // Saved's lists, sheet and menus (js/saved.js), made once the viewer is
 const app = createLoopMode(map, ready, {
   animate: true,
@@ -193,6 +193,7 @@ const favourites = {
   sheet: (r, how) => saved.openSheet(r, how), // A to B's, once saved: how.remove is its own removal
   remove: (r, how) => account.removeRoute(r, how),
   has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
+  nameOf: (r) => account.nameOf(r), // a saved route's own name, as it is now
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
   madeFromLine: (id) => account.madeFromLine(id), move: (from, r) => account.moveFavourite(from, r), // Edit's, on a first change

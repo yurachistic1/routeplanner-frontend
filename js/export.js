@@ -69,7 +69,8 @@ function forGarmin({ points, heights }) {
 
 // account: from createAccount, for sign-in, the Garmin connection and place
 // names. share: from createShare, for links.
-export function createExport({ account, share }) {
+// rename(r): opens the rename for saved route r (js/saved.js renameRoute).
+export function createExport({ account, share, rename }) {
   const dialog = $("export-dialog");
   const note = $("export-note");
   const msg = $("export-msg");
@@ -80,6 +81,7 @@ export function createExport({ account, share }) {
   const signIn = $("export-signin");
   const linkBtn = $("export-link");
   const linkBox = $("export-link-box");
+  const renameBtn = $("export-rename");
   const garmin = account.garmin;
   // { points: [[lat, lon]...], heights?, climb?, distance, kind? (loop, art, p2p; none on older
   // favourites), shape?, share (the route as favourites keep it) }
@@ -131,6 +133,8 @@ export function createExport({ account, share }) {
     const signedIn = account.signedIn();
     const ready = !!GARMIN_BASE && signedIn && status.connected && status.canSendCourses;
     $("export-route").textContent = routeLine();
+    // Rename, for a saved route only: a name is a saved route's
+    renameBtn.hidden = !(signedIn && route.share && account.isFavourite(route.share));
     note.classList.toggle("on", sent || !!already);
     // Garmin's Courses API: courses sent this way sync to the watch.
     if (sent) note.textContent = "Sent to Garmin Connect. It goes to your watch at its next sync.";
@@ -209,8 +213,9 @@ export function createExport({ account, share }) {
     // Saved's viewer gives it; Loop's, GPS art's, A to B's and Edit's copy
     // of a saved route is known by its id or its line. It names the Garmin
     // course and the GPX file, and goes with Copy link.
+    // A copy, so a rename here changes only the dialog's (not the mode's route).
     const own = r.name ?? (r.share ? account.nameOf(r.share) : null);
-    if (own) r = { ...r, name: own, share: r.share && { ...r.share, name: own } };
+    r = { ...r, ...(own && { name: own }), share: r.share && { ...r.share, ...(own && { name: own }) } };
     route = r;
     sent = false;
     link = null;
@@ -315,6 +320,27 @@ export function createExport({ account, share }) {
   // Named with the place once it's known; tapped before its lookup is back
   // (or it failed), the name goes without it: "Runthe 10.2 km.gpx".
   gpx.addEventListener("click", () => downloadGPX(route, courseName()));
+  renameBtn.addEventListener("click", () => { if (route?.share) rename?.(route.share); });
+  // Renamed while the dialog is open (its Rename, 2026-12-08): the new name
+  // for the course and the file. A link made under the old name keeps it
+  // (the name is part of a link), so Copy link makes a new one.
+  account.onFavouritesChange(() => {
+    if (!dialog.open || !route) return;
+    const own = (route.share && account.nameOf(route.share)) ?? undefined;
+    if (own !== route.name) {
+      if (own) {
+        route.name = own;
+        route.share.name = own;
+      } else {
+        delete route.name;
+        if (route.share) delete route.share.name;
+      }
+      link = null;
+      copied = false;
+      renderLink();
+    }
+    render();
+  });
   linkBtn.addEventListener("click", copyLink);
   connect.addEventListener("click", connectGarmin);
   signIn.addEventListener("click", () => {

@@ -89,12 +89,14 @@ export function createSaved({ account, app, listShare }) {
     const kind = r.kind === "art" ? (r.shape ? shapeLabel(r.shape) : "GPS art") : r.kind === "loop" ? "loop" : "route";
     const place = account.knownPlace([r.raw[0][1], r.raw[0][0]]), name = account.nameOf(r);
     const what = name ? esc(name) : `${esc(kind)}${place ? ` · ${esc(place)}` : ""}`; // its own name, if it has one
-    return `${thumbnail(r.raw, 40)}<div class="save-route-text"><b>${km(r.distance)}<small> km</small></b> <span>${what}</span></div>`;
+    return `${thumbnail(r.raw, 40)}<div class="save-route-text"><b>${km(r.distance)}<small> km</small></b> <span>${what}</span></div>
+      <button class="icon-btn close-btn route-rename" type="button" aria-label="Rename route">${ICON.rename}</button>`;
   }
   function renderSheet() {
     if (!sheet) return;
     const { r } = sheet;
     if (!account.isFavourite(r)) return dialog.open && !sheet.closing ? closeSheet() : undefined; // removed meanwhile
+    $("save-route").innerHTML = routeLine(r); // its name, if renamed
     const list = account.listOf(r), name = list && account.listName(list);
     $("save-title").innerHTML = name
       ? `<span class="save-title-text">Saved in <span class="save-in">${esc(name)}</span></span>`
@@ -110,7 +112,6 @@ export function createSaved({ account, app, listShare }) {
     sheet = { r, justSaved, remove };
     naming = null;
     dialog.dataset.view = "main";
-    $("save-route").innerHTML = routeLine(r);
     renderSheet();
     if (!dialog.open) dialog.showModal();
     // the start's area name, once it's known
@@ -143,6 +144,11 @@ export function createSaved({ account, app, listShare }) {
     closing = setTimeout(closeSheet, CLOSE_AFTER_MS);
   });
   $("save-new").addEventListener("click", () => openName({ mode: "new", fromSheet: true }));
+  // Rename at the end of the route's line (2026-12-08, the user): the name
+  // view, as the row menu's Rename, with Back to the sheet.
+  $("save-route").addEventListener("click", (e) => {
+    if (e.target.closest(".route-rename") && sheet) openName({ mode: "route", r: sheet.r, fromSheet: true });
+  });
   $("save-remove").addEventListener("click", () => {
     if (!sheet) return;
     const { r, remove } = sheet;
@@ -202,7 +208,11 @@ export function createSaved({ account, app, listShare }) {
     const how = naming;
     if (how?.mode === "route") { // empty takes its name away
       account.renameRoute(how.r, name);
-      return closeSheet();
+      if (!how.fromSheet || !sheet) return closeSheet();
+      // from the save sheet: back to it, showing the new name
+      naming = null;
+      dialog.dataset.view = "main";
+      return renderSheet();
     }
     if (!name) return hint("Give the list a name.", true);
     if (how?.mode === "rename") {
@@ -607,6 +617,9 @@ export function createSaved({ account, app, listShare }) {
     },
     // js/loop.js: after the list is drawn, and a route row's ⋯
     listRendered: renderPanel,
+    // Rename for a saved route r from elsewhere (the export dialog): the
+    // name view on its own, over what opened it.
+    renameRoute: (r) => openName({ mode: "route", r }),
     onRouteMenu,
     // the list the viewer holds, for Edit's name for a saved route ("Long runs #02")
     viewListName: () => (account.viewList() === "all" ? null : account.listName(account.viewList())),
