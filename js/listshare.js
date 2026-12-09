@@ -144,6 +144,7 @@ export function createListShare({ account }) {
       await known?.catch(() => {});
       const kept = account.keptList(list);
       if (!kept) throw new Error("no such list");
+      account.keepList(list);
       const made = await send(list, kept, await sumOf(kept), false);
       return { url: made.url, skipped: made.skipped ?? 0 };
     },

@@ -116,6 +116,18 @@ export function thumbnail(pts, size = 44) {
 // lower case ("heart"), text icons in capitals ("RUN"), drawings "My shape".
 export const shapeLabel = (name) => name[0].toUpperCase() + name.slice(1);
 
+// A route on a card, the save sheet's and the export dialog's (UI.md "Route
+// card"): its shape, the distance, its own name or else the kind and the
+// start's area, and Rename (a pencil) at the end. raw: [[lon, lat]...].
+const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const RENAME_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+export function routeCard({ raw, distance, kind, shape, place, name }) {
+  const what = kind === "art" ? (shape ? shapeLabel(shape) : "GPS art") : kind === "loop" ? "loop" : "route";
+  const text = name ? escHtml(name) : `${escHtml(what)}${place ? ` · ${escHtml(place)}` : ""}`;
+  return `${thumbnail(raw, 40)}<div class="save-route-text"><b>${(distance / 1000).toFixed(2)}<small> km</small></b> <span>${text}</span></div>
+    <button class="icon-btn close-btn route-rename" type="button" aria-label="Rename route">${RENAME_ICON}</button>`;
+}
+
 export function createLoopMode(map, mapReady, opts) {
   const o = { padding: () => 60, formatIndex: (i) => String(i + 1), ...opts };
   // A route's number. Favourites count from the oldest, which is 01 at the
@@ -491,7 +503,6 @@ export function createLoopMode(map, mapReady, opts) {
     renderSort();
     const name = state.favourites ? "saved" : "routes";
     if ($("list-title")) $("list-title").textContent = state.favourites ? `${state.routes.length} saved` : state.sharedList?.name ?? "Routes";
-    if ($("list-toggle")) $("list-toggle").textContent = state.sharedList?.name ?? `All ${name}`;
     // Phones show just "Back", so the full label is also the button's name.
     if ($("back-label")) $("back-label").textContent = `Back to ${name}`;
     $("back")?.setAttribute("aria-label", `Back to ${name}`);
@@ -628,6 +639,9 @@ export function createLoopMode(map, mapReady, opts) {
     show(o[at < 0 ? (by > 0 ? 0 : o.length - 1) : (at + by + o.length) % o.length]);
   }
 
+  // All routes (phones) keeps its words in every mode, Saved and a shared
+  // list's link too (2026-12-09, the user: a list's own name there could be
+  // long, or say little)
   $("list-toggle")?.addEventListener("click", () => body.classList.toggle("list-open"));
   // Opens or closes the route list, like the All routes button. Only on
   // phones: on wide screens the list is always beside the routes.

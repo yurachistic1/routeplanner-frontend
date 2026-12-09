@@ -1,12 +1,14 @@
 // Saved and lists (ROADMAP section 13, built 2026-12-08; UI.md "Save
 // sheet", "Lists" and "Row menu"). Favourites became Saved: the bookmark
-// saves a route at once, into All saved, and opens the save sheet, where
+// saves a route at once, into My routes, and opens the save sheet, where
 // it can go into one of your lists (or a new one). Saved opens on its lists
-// (All saved first), and a list opens on its routes. A route's ⋯ (or a
-// hold on phones, a right-click on laptops) opens its menu: Move to list…,
-// Rename (its own name), Duplicate, Edit, Share link, Remove from saved; a
-// list's: Rename, Share link, Delete list. The data is js/account.js's; the
-// route viewer is Loop's (js/loop.js).
+// (My routes first), and a list opens on its routes. A route is in one
+// list; My routes is a list like the others (2026-12-09, the user: it was
+// All saved, holding every route). A route's ⋯ (or a hold on phones, a
+// right-click on laptops) opens its menu: Move to list…, Rename (its own
+// name), Duplicate, Edit, Export, Share link, Remove from saved; a list's: Rename,
+// Share link, Delete list (asking first: its routes go with it). The data
+// is js/account.js's; the route viewer is Loop's (js/loop.js).
 //
 // Shared lists (section 13 (d)): a list's Share link opens the share list
 // sheet, which makes its live link and copies it (js/listshare.js keeps it
@@ -14,13 +16,14 @@
 // routes in the viewer, with Save list in the list's heading.
 //
 // Page elements: #save-dialog (the sheet and its name view),
-// #list-share-dialog, the Saved list's #saved-lists, #list-empty,
+// #list-share-dialog, #list-delete (Delete list's question), the Saved list's #saved-lists, #list-empty,
 // #list-sub, and in its heading #saved-back, #lists-new, #save-list,
 // #saved-more; #row-menu.
 
-import { thumbnail, shapeLabel } from "./loop.js";
+import { MINE } from "./account.js";
+import { thumbnail, routeCard } from "./loop.js";
 import { MAX_SHARED_ROUTES } from "./listshare.js";
-import { linkNameTrouble } from "./share.js";
+import { nameHint } from "./share.js";
 import { $, unfold } from "./ui.js";
 
 const HOLD_MS = 450; // a press this long on a row opens its menu (touch)
@@ -33,21 +36,19 @@ const BOOKMARK = "M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z";
 const ICON = {
   bookmark: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BOOKMARK}" stroke-linejoin="miter"/></svg>`,
   more: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>`,
-  chev: svg('<path d="m9.5 5 7 7-7 7"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 18, ' class="btn-plus" stroke-width="2.4"'),
-  none: svg('<path d="M4 6h16M4 12h16M4 18h10"/>', 18),
   empty: svg(`<path d="${BOOKMARK}" stroke-linejoin="miter"/>`, 18),
   move: svg('<path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/>'),
   copy: svg('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>'),
   edit: svg('<path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/>'),
   link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+  export: svg('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>'),
   unsave: svg(`<path d="${BOOKMARK}" stroke-linejoin="miter"/><path d="M15 10H9"/>`),
   rename: svg('<path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
   trash: svg('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
 };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const km = (m) => (m / 1000).toFixed(2);
 const routesWord = (n) => (n === 0 ? "No routes yet" : n === 1 ? "1 route" : `${n} routes`);
 const total = (routes) => (routes.reduce((s, r) => s + r.distance, 0) / 1000).toFixed(1);
 const phone = () => matchMedia("(max-width: 899px)").matches;
@@ -66,12 +67,12 @@ function mosaic(routes, cls = "") {
 // js/listshare.js.
 export function createSaved({ account, app, listShare }) {
   // What the Saved list shows: "lists" (its lists, where Saved opens), or
-  // one list's routes ("all", or a list's id). The viewer (account.viewList)
-  // holds the routes of the list last opened that has any.
+  // one list's routes (its id, MINE for My routes). The viewer
+  // (account.viewList) holds the routes of the list last opened that has any.
   let panel = "lists";
 
   // ----- the bookmark -----
-  // Tapped on a route: saved at once (into All saved) and the sheet opens
+  // Tapped on a route: saved at once (into My routes) and the sheet opens
   // to put it in a list; tapped again (filled), the sheet opens to move or
   // remove it. remove: how the route's mode removes it (A to B's).
   function bookmark(r, { remove } = {}) {
@@ -85,27 +86,20 @@ export function createSaved({ account, app, listShare }) {
   let sheet = null; // { r, justSaved, remove, closing }
   let naming = null; // the name view: { mode: "new" | "rename", id?, fromSheet }
 
-  function routeLine(r) {
-    const kind = r.kind === "art" ? (r.shape ? shapeLabel(r.shape) : "GPS art") : r.kind === "loop" ? "loop" : "route";
-    const place = account.knownPlace([r.raw[0][1], r.raw[0][0]]), name = account.nameOf(r);
-    const what = name ? esc(name) : `${esc(kind)}${place ? ` · ${esc(place)}` : ""}`; // its own name, if it has one
-    return `${thumbnail(r.raw, 40)}<div class="save-route-text"><b>${km(r.distance)}<small> km</small></b> <span>${what}</span></div>
-      <button class="icon-btn close-btn route-rename" type="button" aria-label="Rename route">${ICON.rename}</button>`;
-  }
+  // the route card (its own name, if it has one), as the export dialog's
+  const routeLine = (r) => routeCard({ ...r, place: account.knownPlace([r.raw[0][1], r.raw[0][0]]), name: account.nameOf(r) });
   function renderSheet() {
     if (!sheet) return;
     const { r } = sheet;
     if (!account.isFavourite(r)) return dialog.open && !sheet.closing ? closeSheet() : undefined; // removed meanwhile
     $("save-route").innerHTML = routeLine(r); // its name, if renamed
-    const list = account.listOf(r), name = list && account.listName(list);
-    $("save-title").innerHTML = name
-      ? `<span class="save-title-text">Saved in <span class="save-in">${esc(name)}</span></span>`
-      : `<span class="save-badge">${ICON.bookmark}</span><span class="save-title-text">Saved</span>`;
-    $("save-label").textContent = list ? "Move it to a list" : "Add it to a list";
-    const pick = (id, label, note, pic) => `<button class="row-link save-pick" type="button" role="radio" aria-checked="${(list ?? null) === id}" data-list="${id ?? ""}">
-      ${pic}<span class="pick-name"><span>${esc(label)}</span><small>${esc(note)}</small></span><span class="pick-radio" aria-hidden="true"></span></button>`;
-    $("save-picks").innerHTML = pick(null, "No list", "Only in All saved", `<span class="pick-none" aria-hidden="true">${ICON.none}</span>`)
-      + account.listsInfo().map((l) => pick(l.id, l.name, routesWord(l.routes.length), mosaic(l.routes))).join("");
+    // My routes, where it's saved to, keeps the bookmark's disc
+    const list = account.listOf(r) ?? MINE, mine = list === MINE;
+    $("save-title").innerHTML = `${mine ? `<span class="save-badge">${ICON.bookmark}</span>` : ""}<span class="save-title-text">Saved in <span class="save-in">${esc(account.listName(list))}</span></span>`;
+    $("save-label").textContent = mine ? "Add it to a list" : "Move it to a list";
+    const pick = (l) => `<button class="row-link save-pick" type="button" role="radio" aria-checked="${list === l.id}" data-list="${esc(l.id)}">
+      ${mosaic(l.routes)}<span class="pick-name"><span>${esc(l.name)}</span><small>${routesWord(l.routes.length)}</small></span><span class="pick-radio" aria-hidden="true"></span></button>`;
+    $("save-picks").innerHTML = account.listsInfo().map(pick).join("");
     $("save-remove").hidden = sheet.justSaved;
   }
   function openSheet(r, { justSaved = false, remove } = {}) {
@@ -130,14 +124,13 @@ export function createSaved({ account, app, listShare }) {
   $("save-close").addEventListener("click", closeSheet);
   $("name-close").addEventListener("click", closeSheet);
 
-  // Picking a list (or No list) moves the route there; the tick shows for
-  // a moment and the sheet closes.
+  // Picking a list (My routes too) moves the route there; the tick shows
+  // for a moment and the sheet closes.
   let closing = 0;
   $("save-picks").addEventListener("click", (e) => {
     const b = e.target.closest(".save-pick");
     if (!b || !sheet) return;
-    const list = b.dataset.list || null;
-    account.setList(sheet.r, list);
+    account.setList(sheet.r, b.dataset.list);
     renderSheet();
     sheet.closing = true;
     clearTimeout(closing);
@@ -181,18 +174,8 @@ export function createSaved({ account, app, listShare }) {
     h.classList.toggle("error", error);
     $("list-name").classList.toggle("error", error);
   }
-  // A route's name that shared links will leave out says so as it's typed,
-  // naming the characters (2026-12-08, the user); it's still kept, and
-  // Garmin and the GPX take it as it is.
-  function routeNameHint() {
-    const trouble = linkNameTrouble($("list-name").value);
-    if (!trouble) return hint("Leave it empty for no name.");
-    // the characters bare, as some are quote marks themselves: "because of _ and @"
-    const chars = trouble.chars?.slice(0, 3) ?? [];
-    const why = trouble.address ? "as it looks like a web address"
-      : `because of ${chars.length > 1 ? `${chars.slice(0, -1).join(" ")} and ${chars.at(-1)}` : chars[0]}`;
-    hint(`Shared links will leave this name out, ${why}. Garmin and GPX files keep it.`);
-  }
+  // a route's name: what shared links will make of it, as it's typed (share.js)
+  const routeNameHint = () => hint(nameHint($("list-name").value));
   $("list-name").addEventListener("input", () => {
     if (naming?.mode === "route") return routeNameHint();
     if ($("name-hint").classList.contains("error")) hint("");
@@ -246,7 +229,7 @@ export function createSaved({ account, app, listShare }) {
     }
     $("save-list").hidden = true;
     // a list deleted meanwhile: back to the lists
-    if (panel !== "lists" && panel !== "all" && !account.listName(panel)) panel = "lists";
+    if (panel !== "lists" && !account.hasList(panel)) panel = "lists";
     const overview = panel === "lists";
     const viewing = account.viewList();
     const routes = overview ? [] : account.routesIn(panel);
@@ -256,30 +239,24 @@ export function createSaved({ account, app, listShare }) {
     $("list-empty").hidden = overview || showsRoutes;
     $("saved-back").hidden = overview;
     $("lists-new").hidden = !overview;
-    $("saved-more").hidden = overview || panel === "all";
-    const title = overview ? "Saved" : panel === "all" ? "All saved" : account.listName(panel);
+    $("saved-more").hidden = overview;
+    const title = overview ? "Saved" : account.listName(panel);
     $("list-title").textContent = title;
     $("saved-more").setAttribute("aria-label", `More for ${title}`);
     const sub = $("list-sub");
     sub.hidden = overview;
     if (!overview) sub.innerHTML = `${routesWord(routes.length)}${routes.length ? ` · <b>${total(routes)}</b> km` : ""}${listShare.linkOf(panel) ? " · Shared" : ""}`;
-    // the button under the route that opens this list again (phones)
-    $("list-toggle").textContent = viewing === "all" ? "All saved" : account.listName(viewing) ?? "All saved";
     if (overview) renderLists(viewing);
   }
+  // My routes first, while it's there (account.hasList: it has routes, or
+  // a name or link of its own), then yours; each with its ⋯.
   function renderLists(viewing) {
-    const all = account.routesIn("all");
-    const row = (id, name, routes) => {
-      const named = id !== "all";
-      return `<li class="route-cell" data-list="${id}"><button class="route-item list-item${id === viewing ? " selected" : ""}" data-list="${id}"${id === viewing ? ' aria-current="true"' : ""}>
+    const row = ({ id, name, routes }) => `<li class="route-cell" data-list="${esc(id)}"><button class="route-item list-item${id === viewing ? " selected" : ""}" data-list="${esc(id)}"${id === viewing ? ' aria-current="true"' : ""}>
         ${mosaic(routes)}
         <span class="li-name">${esc(name)}</span>
-        <span class="li-meta">${routes.length ? `${routesWord(routes.length)} · <b>${total(routes)}</b> km` : "No routes yet"}${named && listShare.linkOf(id) ? " · Shared" : ""}</span>
-      </button>${named
-        ? `<button class="ri-action ri-more" data-list="${id}" aria-label="More for ${esc(name)}" aria-haspopup="menu">${ICON.more}</button>`
-        : `<span class="li-chev" aria-hidden="true">${ICON.chev}</span>`}</li>`;
-    };
-    const html = row("all", "All saved", all) + account.listsInfo().map((l) => row(l.id, l.name, l.routes)).join("");
+        <span class="li-meta">${routes.length ? `${routesWord(routes.length)} · <b>${total(routes)}</b> km` : "No routes yet"}${listShare.linkOf(id) ? " · Shared" : ""}</span>
+      </button><button class="ri-action ri-more" data-list="${esc(id)}" aria-label="More for ${esc(name)}" aria-haspopup="menu">${ICON.more}</button></li>`;
+    const html = account.listsInfo().filter((l) => l.id !== MINE || account.hasList(MINE)).map(row).join("");
     // drawn again only if it changed, so rows unfolding (or hovered) stay
     if (html !== listsHtml) listsEl.innerHTML = listsHtml = html;
   }
@@ -388,6 +365,7 @@ export function createSaved({ account, app, listShare }) {
       { act: "name", icon: "rename", label: "Rename", run: () => openName({ mode: "route", r }) },
       { act: "copy", icon: "copy", label: "Duplicate", run: () => duplicate(r) },
       { act: "edit", icon: "edit", label: "Edit", run: () => onScreen(r, () => $("edit-route")?.click()) },
+      { act: "export", icon: "export", label: "Export", run: () => onScreen(r, () => $("download")?.click()) },
       { act: "share", icon: "link", label: "Share link", run: () => onScreen(r, () => { $("download")?.click(); $("export-link")?.click(); }) },
       "-",
       { act: "remove", icon: "unsave", label: "Remove from saved", run: () => account.removeRoute(r) },
@@ -395,18 +373,46 @@ export function createSaved({ account, app, listShare }) {
     if (m && fromKeyboard(e)) m.querySelector("button")?.focus();
   }
   function listMenu(id, at, item = null, e = null) {
-    if (!id || id === "all" || !account.listName(id)) return;
+    if (!id || id === "lists" || !account.hasList(id)) return;
+    // My routes can't be deleted while the lists can't be read: every
+    // route would look as if it's in it
+    const deletable = id !== MINE || account.listsRead();
     const m = openMenu([
       { act: "rename", icon: "rename", label: "Rename", run: () => openName({ mode: "rename", id }) },
       { act: "share", icon: "link", label: "Share link", run: () => openShare(id) },
-      "-",
-      { act: "delete", icon: "trash", label: "Delete list", run: () => {
-        if (panel === id) panel = "lists";
-        account.deleteList(id); // its routes stay in All saved; Undo brings it back
-      } },
+      ...(deletable ? ["-", { act: "delete", icon: "trash", label: "Delete list", run: () => askDelete(id) }] : []),
     ], at, item);
     if (m && fromKeyboard(e)) m.querySelector("button")?.focus();
   }
+
+  // ----- deleting a list: its routes go with it (2026-12-09, the user) -----
+  // A list with routes asks first (UI.md "Delete list question"), saying
+  // how many go and that its link stops, if it has one; Undo in the message
+  // bar brings it all back. An empty one is deleted at once, with Undo.
+  const deleteDialog = $("list-delete");
+  let deleting = null; // the list id the question is about
+  function askDelete(id) {
+    const routes = account.routesIn(id);
+    if (!routes.length) return deleteList(id);
+    deleting = id;
+    $("list-delete-name").textContent = account.listName(id);
+    const what = routes.length === 1 ? "Its route" : `Its ${routes.length} routes`;
+    $("list-delete-note").textContent = `${what} (${total(routes)} km) will be removed from saved.${listShare.linkOf(id) ? " Its share link will stop working." : ""}`;
+    deleteDialog.showModal();
+  }
+  function deleteList(id) {
+    if (panel === id) panel = "lists";
+    if (!account.deleteList(id)) renderPanel();
+  }
+  $("list-delete-go").addEventListener("click", () => {
+    const id = deleting;
+    deleteDialog.close();
+    if (id) deleteList(id);
+  });
+  $("list-delete-cancel").addEventListener("click", () => deleteDialog.close());
+  // a tap on the dim round the card is Cancel too, as the Edit button's question
+  deleteDialog.addEventListener("click", (e) => { if (e.target === deleteDialog) deleteDialog.close(); });
+  deleteDialog.addEventListener("close", () => { deleting = null; });
   // The route on screen first (phones: the list closes), then what was asked.
   function onScreen(r, then) {
     const i = app.state.routes.findIndex((x) => x.id === r.id);
@@ -428,7 +434,7 @@ export function createSaved({ account, app, listShare }) {
     routeMenu(r, button, button.closest(".route-cell")?.querySelector(".route-item"), e);
   }
 
-  // Rows with a menu have a ⋯ (All saved has none).
+  // Rows with a menu have a ⋯ (every list's, and saved routes' in Saved).
   const hasMenu = (item) => !!item.closest(".route-cell")?.querySelector(".ri-more");
   // Holding a row (touch) or right-clicking it opens its menu, routes and
   // lists alike. A hold that moves (a scroll) isn't one; the tap that ends
@@ -465,7 +471,7 @@ export function createSaved({ account, app, listShare }) {
     container.addEventListener("contextmenu", (e) => {
       if (!app.state.favourites) return;
       const item = e.target.closest(".route-item");
-      if (!item || !hasMenu(item)) return; // All saved has none: the browser's own menu
+      if (!item || !hasMenu(item)) return; // none here: the browser's own menu
       e.preventDefault();
       if (held || menuFor?.item === item) return; // the hold opened it already (Android sends this on a long press too)
       open(item, { x: e.clientX, y: e.clientY });
@@ -492,8 +498,8 @@ export function createSaved({ account, app, listShare }) {
   let sharing = null; // { id, making, copied, url, skipped, error }
   function renderShare() {
     if (!sharing) return;
+    if (!account.hasList(sharing.id)) return shareDialog.close(); // deleted meanwhile
     const name = account.listName(sharing.id);
-    if (!name) return shareDialog.close(); // deleted meanwhile
     const routes = account.routesIn(sharing.id);
     $("list-share-list").innerHTML = `${mosaic(routes)}<div class="save-route-text"><b>${esc(name)}</b> <span>${routesWord(routes.length)}${routes.length ? ` · ${total(routes)} km` : ""}</span></div>`;
     const tooMany = routes.length > MAX_SHARED_ROUTES;
@@ -557,14 +563,14 @@ export function createSaved({ account, app, listShare }) {
   // (2026-12-08, the user: Save list made a copy of it).
   const ownList = (sl) => {
     const list = listShare.listOfLink(sl.id);
-    return list && account.listName(list) ? list : null;
+    return list && account.hasList(list) ? list : null;
   };
   function renderSharedList() {
     const sl = app.state.sharedList;
     $("save-list").hidden = !sl;
     if (!sl) return;
     const routes = app.state.routes, own = ownList(sl);
-    const savedAs = !own && sl.savedAs && account.listName(sl.savedAs);
+    const savedAs = !own && sl.savedAs && account.hasList(sl.savedAs) && account.listName(sl.savedAs);
     // every route in a list of yours already: said from the start, no Save list
     const allIn = !own && !savedAs && (sl.allIn || account.allInLists(routes));
     const sub = $("list-sub");
@@ -580,7 +586,7 @@ export function createSaved({ account, app, listShare }) {
     if (!sl) return;
     const own = ownList(sl);
     if (own) return openInSaved(own);
-    if (sl.savedAs && account.listName(sl.savedAs)) return openInSaved(sl.savedAs);
+    if (sl.savedAs && account.hasList(sl.savedAs)) return openInSaved(sl.savedAs);
     account.saveList(sl.name, app.state.routes, ({ id, stayed }) => {
       Object.assign(sl, { savedAs: id, stayed, allIn: !id });
       renderPanel();
@@ -617,11 +623,8 @@ export function createSaved({ account, app, listShare }) {
     },
     // js/loop.js: after the list is drawn, and a route row's ⋯
     listRendered: renderPanel,
-    // Rename for a saved route r from elsewhere (the export dialog): the
-    // name view on its own, over what opened it.
-    renameRoute: (r) => openName({ mode: "route", r }),
     onRouteMenu,
-    // the list the viewer holds, for Edit's name for a saved route ("Long runs #02")
-    viewListName: () => (account.viewList() === "all" ? null : account.listName(account.viewList())),
+    // the list the viewer holds, for Edit's name for a saved route ("Long runs #02", "My routes #05")
+    viewListName: () => account.listName(account.viewList()),
   };
 }

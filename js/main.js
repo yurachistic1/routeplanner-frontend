@@ -127,7 +127,7 @@ function mapRoom({ over = null } = {}) {
 // ----- loop mode -----
 const account = createAccount({ openFavourites: () => setMode("favourites") });
 const share = createShare({ account });
-const exporter = createExport({ account, share, rename: (r) => saved?.renameRoute(r) });
+const exporter = createExport({ account, share });
 let saved = null; // Saved's lists, sheet and menus (js/saved.js), made once the viewer is
 const app = createLoopMode(map, ready, {
   animate: true,

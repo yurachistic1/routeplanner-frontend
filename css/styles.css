@@ -1302,7 +1302,10 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 
 /* The save sheet: a sheet like the others, from the bottom on phones (the
    bookmark is down there), in the middle on laptops. Naming a list moves
-   it to the top on phones, clear of the keyboard. */
+   it to the top on phones, clear of the keyboard: a sure way on every
+   phone, where following the keyboard (tried 2026-12-09) can't be checked
+   on iPhones, which report it late. Narrow laptop windows do the same, to
+   show what phones do (the user). */
 @media (max-width: 899px) {
   dialog.save-sheet { margin: auto auto calc(8px + env(safe-area-inset-bottom)); width: min(480px, calc(100vw - 16px)); }
   dialog.save-sheet[data-view="name"] { margin: calc(12px + env(safe-area-inset-top)) auto auto; }
@@ -1311,8 +1314,14 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 @keyframes sheet-up { from { transform: translateY(28px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.save-sheet[open] { animation: none; } }
 .save-sheet .sheet-card { padding: 16px 16px 18px; overflow: auto; }
-.save-main, .save-name { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.save-main, .save-name, .export-main { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .save-sheet:not([data-view="main"]) .save-main, .save-sheet:not([data-view="name"]) .save-name { display: none; }
+/* The export dialog's Rename: the same name view (2026-12-09, the user),
+   at the top on phones as the save sheet's, clear of the keyboard. */
+#export-dialog:not([data-view="main"]) .export-main, #export-dialog:not([data-view="name"]) .save-name { display: none; }
+@media (max-width: 899px) {
+  #export-dialog[data-view="name"] { margin: calc(12px + env(safe-area-inset-top)) auto auto; }
+}
 .save-sheet .sheet-head h2 { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 20px; }
 .save-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-in { color: var(--neon); }
@@ -1322,12 +1331,10 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .save-route { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: var(--card); }
 .save-route .thumb { flex: none; width: 40px; height: 40px; color: var(--neon); }
 .save-route-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Rename at the end of a saved route's line: the save sheet's and the
-   export dialog's (2026-12-08, the user; UI.md Save sheet) */
+/* Rename at the end of the route card: the save sheet's and the export
+   dialog's (2026-12-08, the user; any route in Export since 2026-12-09;
+   UI.md Route card) */
 .route-rename { flex: none; margin: -4px -6px -4px auto; }
-.route-rename[hidden] { display: none; }
-.route-name-row { display: flex; align-items: center; gap: 10px; }
-.route-name-row .sheet-note { flex: 1; min-width: 0; }
 .save-route b { font: 700 18px "JetBrains Mono"; color: var(--text); }
 .save-route b small { font-size: 13px; color: var(--dim); }
 .save-route span { font-size: 15px; color: var(--dim); }
@@ -1335,8 +1342,7 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 /* the lists to pick from: settings rows with a radio at the end */
 .save-picks { max-height: min(46dvh, 340px); overflow-y: auto; }
 .save-pick { width: 100%; gap: 12px; padding: 0 14px 0 12px; border: 0; text-align: left; cursor: pointer; }
-.save-pick .mosaic, .save-pick .pick-none { width: 36px; height: 36px; border-radius: 10px; }
-.pick-none { flex: none; display: grid; place-items: center; background: var(--tone); color: var(--dim); }
+.save-pick .mosaic { width: 36px; height: 36px; border-radius: 10px; }
 .pick-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .pick-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-name small { font-size: 14px; font-weight: 500; color: var(--dim); }
@@ -1367,7 +1373,6 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .li-name { grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .li-meta { grid-column: 2; grid-row: 2; font-size: 15px; color: var(--dim); }
 .li-meta b, .list-sub b { font: 500 14px "JetBrains Mono"; color: var(--dim); }
-.li-chev { position: absolute; top: 50%; right: 22px; margin-top: -10px; color: var(--dim-2); pointer-events: none; }
 .ri-action.ri-more svg { fill: currentColor; }
 /* the heading: back, the list's name (cut short, never wrapped), New list or the list's ⋯ */
 .list-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

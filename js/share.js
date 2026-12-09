@@ -64,6 +64,19 @@ export function linkNameTrouble(name) {
   if (chars.length) return { chars };
   return WEB_ADDRESS.test(n) ? { address: true } : null;
 }
+// The hint under a route's name as it's typed, in the save sheet's and the
+// export dialog's Rename: a name that shared links will leave out says so,
+// naming the characters (2026-12-08, the user); it's still kept, and
+// Garmin and the GPX take it as it is.
+export function nameHint(name) {
+  const trouble = linkNameTrouble(name);
+  if (!trouble) return "Leave it empty for no name.";
+  // the characters bare, as some are quote marks themselves: "because of _ and @"
+  const chars = trouble.chars?.slice(0, 3) ?? [];
+  const why = trouble.address ? "as it looks like a web address"
+    : `because of ${chars.length > 1 ? `${chars.slice(0, -1).join(" ")} and ${chars.at(-1)}` : chars[0]}`;
+  return `Shared links will leave this name out, ${why}. Garmin and GPX files keep it.`;
+}
 
 // A shared route, as it was kept (storedRoute in js/account.js, plus place).
 export const fetchShared = (id) => call("GET", `/share/${id}`);

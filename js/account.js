@@ -193,19 +193,30 @@ const millis = (t) => (t ? t.seconds * 1000 + (t.nanoseconds ?? 0) / 1e6 : 0);
 // A new id of our own: a list's, or a route's that isn't its line's (a duplicate).
 const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+// My routes (2026-12-09, the user): the list a saved route is in until it
+// goes into one of yours, in place of All saved, which held every route
+// and made routes look as if they could be in several lists. Its routes
+// are those with no list of their own; it's a list like the others
+// (Rename, Share link, Delete list), first in Saved. Its id, which is also
+// its document's under lists/ once it's renamed or shared (none until then:
+// its name is MINE_NAME).
+export const MINE = "mine";
+const MINE_NAME = "My routes";
+
 export function createAccount({ openFavourites = () => {} } = {}) {
   const dialog = $("account-dialog");
   const heart = $("fav");
   const saved = new Map(); // favourite id -> { line, distance, surface?, savedAt, list? }
   // Lists of saved routes (2026-12-08, ROADMAP section 13): list id ->
-  // { name, createdAt }. A route's list is its own "list" (one at most);
-  // every saved route is in All saved, whatever its list.
+  // { name, createdAt }, My routes' own (MINE) too once it has one. A
+  // route's list is its own "list" (one at most); a route with none is in
+  // My routes.
   const lists = new Map();
-  // Which routes the route viewer holds while Saved is open: "all", or a
-  // list's id (js/saved.js picks it).
-  let viewList = "all";
+  // Which list's routes the route viewer holds while Saved is open: a
+  // list's id, MINE included (js/saved.js picks it).
+  let viewList = MINE;
   // whether the lists were read when the routes were (a failed read leaves
-  // every route in All saved, and mustn't look like no lists at all)
+  // every route in My routes, and mustn't look like no lists at all)
   let listsRead = false;
   let app = null;
   let fb = null;
@@ -245,7 +256,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     saved.clear();
     lists.clear();
     listsRead = false;
-    viewList = "all";
+    viewList = MINE;
     document.body.classList.toggle("signed-in", !!user);
     if (user) localStorage.setItem(HAS_ACCOUNT, "1");
     else localStorage.removeItem(HAS_ACCOUNT);
@@ -280,7 +291,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     let listsOk = true;
     const [snap, listSnap] = await Promise.all([
       store.getDocs(store.collection(db, favouritesPath())),
-      // the lists can't hold up the routes: without them, every route is in All saved
+      // the lists can't hold up the routes: without them, every route is in My routes
       store.getDocs(store.collection(db, listsPath())).catch((err) => {
         console.error(err);
         listsOk = false;
@@ -443,29 +454,44 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     }
   }
 
-  // A saved route's list: its id, if that list is still there (one deleted
-  // elsewhere, or never written, leaves it in All saved only).
-  const listOfEntry = (f) => (f?.list && lists.has(f.list) ? f.list : null);
+  // A saved route's list of yours: its id, if that list is still there
+  // (null: in My routes, as is one whose list was deleted elsewhere, or
+  // never written).
+  const listOfEntry = (f) => (f?.list && f.list !== MINE && lists.has(f.list) ? f.list : null);
+  // Whether saved route f (as kept) is in list id, My routes or yours.
+  const inList = (f, id) => (id === MINE ? !listOfEntry(f) : listOfEntry(f) === id);
+  // Whether there's a list id: one of yours; My routes while it has routes
+  // or its own document (renamed or shared: an empty list keeps its name
+  // and link, as yours do). Deleted, it has neither until a route is saved
+  // into it again.
+  const hasList = (id) => (id === MINE ? lists.has(MINE) || [...saved.values()].some((f) => !listOfEntry(f)) : lists.has(id));
+  const listName = (id) => (id === MINE ? lists.get(MINE)?.name ?? MINE_NAME : lists.get(id)?.name ?? null);
+  // The lists in Saved's order: My routes, then yours, oldest first.
+  const listOrder = () => [MINE, ...[...lists.entries()]
+    .filter(([id]) => id !== MINE)
+    .sort(([, a], [, b]) => millis(a.createdAt) - millis(b.createdAt))
+    .map(([id]) => id)];
 
-  // Saved routes as the viewer shows them, newest first: all of them, or
-  // one list's.
+  // One list's saved routes as the viewer shows them, newest first.
   function favouriteRoutes(list = viewList) {
     const newestFirst = [...saved.entries()].sort(([, a], [, b]) => millis(b.savedAt) - millis(a.savedAt));
     return newestFirst
-      .filter(([, f]) => list === "all" || listOfEntry(f) === list)
+      .filter(([, f]) => inList(f, list))
       .map(([id, f]) => viewerRoute(f, id));
   }
+  // The first list with routes, for the viewer when its own has none.
+  const firstFull = () => listOrder().find((id) => favouriteRoutes(id).length) ?? MINE;
 
   // Keeps the favourites list right after a change, staying on the route on
   // screen if it's still there. moved: [from, to], a favourite's ids before
   // and after a move. A list left empty (its last route moved out or
-  // removed) or deleted hands the viewer back to All saved.
+  // removed) or deleted hands the viewer to the first list with routes.
   function refreshFavourites(moved) {
     if (!app.state.favourites) return;
     if (!saved.size) return app.exitFavourites();
     let routes = favouriteRoutes();
     if (!routes.length) {
-      viewList = "all";
+      viewList = firstFull();
       routes = favouriteRoutes();
     }
     const shown = route && keyOf(route), want = shown && moved?.[0] === shown ? moved[1] : shown;
@@ -507,7 +533,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     changed();
   }
 
-  // Saves route r if it isn't already: in no list, so only in All saved.
+  // Saves route r if it isn't already: in no list of yours, so in My routes.
   // then(): once it's saved here (js/saved.js opens its sheet). Signed out,
   // sign-in comes first, and then it's saved.
   function saveRoute(r, then) {
@@ -517,8 +543,11 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     }
     const id = keyOf(r);
     if (saved.has(id)) return then?.();
-    // a shared one keeps the name it was shared with
-    const fav = { ...favouriteData(r), ...(r.name && { name: r.name.slice(0, 60) }) };
+    // the name it was given in Export before saving, if it was (taken away
+    // there: none), or a shared one's, the name it was shared with
+    const line = lineIdOf(r), named = unsaved.has(line), given = named ? unsaved.get(line) : r.name;
+    unsaved.delete(line);
+    const fav = { ...favouriteData(r), ...(given && { name: given.slice(0, 60) }) };
     saved.set(id, { ...fav, savedAt: { seconds: Date.now() / 1000 } });
     changed();
     then?.();
@@ -530,6 +559,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       .catch((err) => {
         console.error(err);
         saved.delete(id);
+        if (named) unsaved.set(line, given); // its name from Export stays with it
         changed();
         toast("Couldn't save the route. Try again?");
       });
@@ -565,7 +595,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   function restoreRoute(id, entry) {
     if (!user || saved.has(id)) return;
     const { list, ...rest } = entry;
-    const back = lists.has(list) ? entry : rest; // its list deleted meanwhile: All saved only
+    const back = lists.has(list) ? entry : rest; // its list deleted meanwhile: My routes
     saved.set(id, back);
     changed();
     inOrder(id, async ({ store, db }) => {
@@ -581,8 +611,10 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       });
   }
 
-  // Moves route r into a list (its id), or out of any (null: only in All saved).
-  function setList(r, list) {
+  // Moves route r into a list (its id), or into My routes (MINE or null:
+  // out of any of yours).
+  function setList(r, to) {
+    const list = to === MINE ? null : to;
     const id = keyOf(r), before = saved.get(id);
     if (!user || !before || listOfEntry(before) === list) return Promise.resolve();
     const put = (entry, l) => {
@@ -606,11 +638,15 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       });
   }
 
-  // Names saved route r: the user's own name for it (2026-12-08), shown
-  // in Saved, the top bar, Export and Edit; an empty name takes it away.
+  // Names route r: the user's own name for it (2026-12-08), shown in
+  // Saved, the top bar, Export and Edit; an empty name takes it away. A
+  // route not saved can be named too, from Export (2026-12-09, the user),
+  // for its Garmin course, GPX and link: kept here by its line until the
+  // page closes (unsaved, below), and saved with it if it's saved.
   function renameRoute(r, name) {
     const id = keyOf(r), before = saved.get(id), next = name || null;
-    if (!user || !before || (before.name ?? null) === next) return;
+    if (!before) return void unsaved.set(lineIdOf(r), next);
+    if (!user || (before.name ?? null) === next) return;
     const put = (entry, n) => {
       const { name: _, ...rest } = entry;
       return n ? { ...rest, name: n } : rest;
@@ -626,13 +662,21 @@ export function createAccount({ openFavourites = () => {} } = {}) {
         toast("Couldn't rename the route. Try again?");
       });
   }
-  // Saved route r's own name, if it has one (r may be another mode's copy of it).
-  const nameOf = (r) => saved.get(keyOf(r))?.name ?? null;
+  // Route r's own name: a saved route's (r may be another mode's copy of
+  // it), or null if it has none; for one not saved, the name given it in
+  // Export, null if it was taken away there, undefined if it was never
+  // named here (so a shared route keeps the name it came with).
+  const unsaved = new Map(); // line id → name or null, for routes not saved
+  function nameOf(r) {
+    const entry = saved.get(keyOf(r));
+    return entry ? entry.name ?? null : unsaved.get(lineIdOf(r));
+  }
 
   // A new list, empty; returns its id at once (routes can go into it
-  // straight away: their writes wait for the list's, in setList).
-  function createList(name) {
-    const id = newId();
+  // straight away: their writes wait for the list's, in setList). id: a
+  // new one, or MINE for My routes' own document (renamed or shared);
+  // failed: what the toast says if it can't be stored (null: nothing).
+  function createList(name, { id = newId(), failed = "Couldn't make the list. Try again?" } = {}) {
     lists.set(id, { name, createdAt: { seconds: Date.now() / 1000 } });
     changed();
     inOrder(id, async ({ store, db }) => {
@@ -642,16 +686,26 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     })
       .catch((err) => {
         console.error(err);
-        lists.delete(id); // routes moved into it are in All saved only again (listOfEntry)
+        lists.delete(id); // routes moved into it are in My routes again (listOfEntry)
         changed();
-        toast("Couldn't make the list. Try again?");
+        if (failed) toast(failed);
       });
     return id;
+  }
+  // Before a list's link is made (js/listshare.js): My routes gets its own
+  // document, so it keeps its link while it's empty, as yours do.
+  function keepList(id) {
+    if (id === MINE && user && !lists.has(MINE)) createList(MINE_NAME, { id: MINE, failed: null });
   }
 
   function renameList(id, name) {
     const before = lists.get(id);
-    if (!user || !before || before.name === name) return;
+    if (!user || listName(id) === name) return;
+    if (!before) {
+      // My routes, renamed for the first time: its name gets a document
+      if (id === MINE) createList(name, { id, failed: "Couldn't rename the list. Try again?" });
+      return;
+    }
     lists.set(id, { ...before, name });
     changed();
     inOrder(id, ({ store, db }) => store.updateDoc(store.doc(db, listsPath(), id), { name }))
@@ -663,28 +717,55 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       });
   }
 
-  // Deletes a list; its routes stay saved, in All saved only. Undo brings
-  // the list back with the routes that were in it (those still saved).
-  function deleteList(id) {
-    const entry = lists.get(id);
-    if (!user || !entry) return;
-    const members = [...saved].filter(([, f]) => listOfEntry(f) === id).map(([rid]) => rid);
-    lists.delete(id);
-    for (const rid of members) {
-      const { list: _, ...rest } = saved.get(rid);
-      saved.set(rid, rest);
-    }
-    changed();
-    const write = inOrder(id, async ({ store, db }) => {
-      await Promise.all(members.map((rid) => writing.get(rid)?.catch(() => {})));
+  // Writes, up to 450 to a batch (Firestore takes 500 at most): each of
+  // ops is (batch) => a write. Committed one batch after another.
+  async function commitAll(store, db, ops) {
+    for (let i = 0; i < ops.length; i += 450) {
       const batch = store.writeBatch(db);
-      batch.delete(store.doc(db, listsPath(), id));
-      for (const rid of members) batch.update(store.doc(db, favouritesPath(), rid), { list: store.deleteField() });
+      for (const op of ops.slice(i, i + 450)) op(batch);
       await batch.commit();
+    }
+  }
+  // A list's write that writes its routes too: the routes' own writes
+  // after it wait for it (inOrder), as for their own.
+  function holdWrites(rids, p) {
+    for (const rid of rids) {
+      const q = Promise.all([writing.get(rid)?.catch(() => {}), p.catch(() => {})]);
+      writing.set(rid, q);
+      q.finally(() => { if (writing.get(rid) === q) writing.delete(rid); });
+    }
+  }
+
+  // Deletes a list and the routes in it (2026-12-09, the user: a route is
+  // in one list, so they go with it; js/saved.js asks first). My routes
+  // too: its routes, and its own name and link if it has them; it's back,
+  // as My routes, with the next route saved into it. Undo brings back the
+  // list and its routes. Not My routes if the lists couldn't be read (then
+  // every route looks as if it's in it). False if nothing was deleted.
+  function deleteList(id) {
+    if (!user || !hasList(id) || (id === MINE && !listsRead)) return false;
+    const name = listName(id), entry = lists.get(id) ?? null; // My routes may have no document
+    const members = [...saved].filter(([, f]) => inList(f, id));
+    const wasInFavourites = app.state.favourites;
+    if (entry) lists.delete(id);
+    for (const [rid] of members) saved.delete(rid);
+    const wasLast = !saved.size;
+    changed();
+    // the routes' writes asked for before this one (taken now: after it,
+    // holdWrites makes theirs wait for it)
+    const pending = members.map(([rid]) => writing.get(rid)?.catch(() => {}));
+    const write = inOrder(id, async ({ store, db }) => {
+      await Promise.all(pending);
+      await commitAll(store, db, [
+        ...(entry ? [(b) => b.delete(store.doc(db, listsPath(), id))] : []),
+        ...members.map(([rid]) => (b) => b.delete(store.doc(db, favouritesPath(), rid))),
+      ]);
     });
-    offerUndo(`Deleted ${entry.name}`, async () => {
+    holdWrites(members.map(([rid]) => rid), write);
+    offerUndo(`Deleted ${name}`, async () => {
       await write.catch(() => {});
       restoreList(id, entry, members);
+      if (wasLast && wasInFavourites) openFavourites(); // deleting the last routes left Saved
     });
     write.catch((err) => {
       console.error(err);
@@ -692,25 +773,30 @@ export function createAccount({ openFavourites = () => {} } = {}) {
       putListBack(id, entry, members);
       toast("Couldn't delete the list. Try again?");
     });
+    return true;
   }
+  // members: [route id, route as kept] for each route that was in it.
   function putListBack(id, entry, members) {
-    lists.set(id, entry);
-    for (const rid of members) if (saved.has(rid)) saved.set(rid, { ...saved.get(rid), list: id });
+    if (entry) lists.set(id, entry);
+    for (const [rid, f] of members) if (!saved.has(rid)) saved.set(rid, f);
     changed();
   }
   function restoreList(id, entry, members) {
-    if (!user || lists.has(id)) return;
-    putListBack(id, entry, members);
-    const back = members.filter((rid) => saved.has(rid));
-    inOrder(id, async ({ store, db }) => {
-      const batch = store.writeBatch(db);
-      batch.set(store.doc(db, listsPath(), id), { name: entry.name, createdAt: keptTime(store, entry.createdAt) });
-      for (const rid of back) batch.update(store.doc(db, favouritesPath(), rid), { list: id });
-      await batch.commit();
-      await serverTime(store, store.doc(db, listsPath(), id), lists, id, "createdAt");
-    }).catch((err) => {
+    if (!user || (entry && lists.has(id))) return;
+    const back = members.filter(([rid]) => !saved.has(rid));
+    putListBack(id, entry, back);
+    const write = inOrder(id, async ({ store, db }) => {
+      await commitAll(store, db, [
+        ...(entry ? [(b) => b.set(store.doc(db, listsPath(), id), { name: entry.name, createdAt: keptTime(store, entry.createdAt) })] : []),
+        ...back.map(([rid, f]) => (b) => b.set(store.doc(db, favouritesPath(), rid), { ...f, savedAt: keptTime(store, f.savedAt) })),
+      ]);
+      if (entry) await serverTime(store, store.doc(db, listsPath(), id), lists, id, "createdAt");
+    });
+    holdWrites(back.map(([rid]) => rid), write);
+    write.catch((err) => {
       console.error(err);
-      lists.delete(id);
+      if (entry) lists.delete(id);
+      for (const [rid] of back) saved.delete(rid);
       changed();
       toast("Couldn't bring the list back. Try again?");
     });
@@ -763,7 +849,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // A shared list saved as your own (Save list, js/saved.js): a new list of
   // its name with its routes (viewer routes, newest first), each saved as
   // one saved from the viewer is (its id its line's), keeping its name. One
-  // you'd saved already stays as it was, except that one in no list goes
+  // you'd saved already stays as it was, except that one in My routes goes
   // into the new one. then({ id, stayed }) once it's here (stayed: how many
   // stayed in lists of yours); if every route is in one already, there's
   // no new list (id null). Signed out, sign-in comes first.
@@ -827,25 +913,23 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // routes, newest first, as they're kept (with their own names), each with
   // the start's area name where it's known. Null if there's no such list.
   function keptList(id) {
-    const l = lists.get(id);
-    if (!l) return null;
+    if (!hasList(id)) return null;
     const routes = [...saved.values()]
-      .filter((f) => listOfEntry(f) === id)
+      .filter((f) => inList(f, id))
       .sort((a, b) => millis(b.savedAt) - millis(a.savedAt))
       .map(({ savedAt: _, list: __, ...f }) => {
         const [lon, lat] = decodeLine(f.line)[0] ?? [];
         const place = lat == null ? null : knownPlace([lat, lon]);
         return { ...f, ...(place && { place }) };
       });
-    return { name: l.name, routes };
+    return { name: listName(id), routes };
   }
 
-  // The lists, oldest first, each with its routes (newest first), for Saved
-  // and the save sheet.
+  // The lists, My routes first (whether it's there or not: hasList), then
+  // yours, oldest first, each with its routes (newest first), for Saved and
+  // the save sheet.
   function listsInfo() {
-    return [...lists.entries()]
-      .sort(([, a], [, b]) => millis(a.createdAt) - millis(b.createdAt))
-      .map(([id, l]) => ({ id, name: l.name, routes: favouriteRoutes(id) }));
+    return listOrder().map((id) => ({ id, name: listName(id), routes: favouriteRoutes(id) }));
   }
 
   // "info" too: kept before surfaces were, and dropped when changed
@@ -981,20 +1065,20 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     return saved.size > 0;
   }
   // Saved opens on the routes of the list it was left on (js/saved.js),
-  // or All saved if that list has gone or emptied.
+  // or the first with routes if that list has gone or emptied.
   async function showFavourites() {
     dialog.close();
     if (!saved.size) return;
-    if (viewList !== "all" && !favouriteRoutes().length) viewList = "all";
+    if (!favouriteRoutes().length) viewList = firstFull();
     const routes = favouriteRoutes();
     await app.showRoutes(routes, { favourites: true, start: routes[0].start });
     namePlaces(routes);
   }
-  // Puts one list's routes ("all", or a list's id) in the viewer, staying
+  // Puts one list's routes (its id, MINE included) in the viewer, staying
   // on the route on screen if it's in it. False if the list is empty, and
   // then the viewer keeps what it had.
   function viewListOf(list) {
-    if (list !== "all" && !favouriteRoutes(list).length) return false;
+    if (!favouriteRoutes(list).length) return false;
     viewList = list;
     if (!app.state.favourites) return true;
     const routes = favouriteRoutes();
@@ -1076,7 +1160,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     // Whether every one of routes is saved in a list of yours, so Save list
     // would add nothing (a shared list's, js/saved.js).
     allInLists: (routes) => routes.length > 0 && routes.every((r) => !!listOfEntry(saved.get(savedIdOf(r)))),
-    listName: (id) => lists.get(id)?.name ?? null,
+    listName,
     listsInfo,
     routesIn: (list) => favouriteRoutes(list),
     viewList: () => viewList,
@@ -1084,7 +1168,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     setList,
     renameRoute,
     nameOf,
-    createList,
+    createList: (name) => createList(name),
     renameList,
     deleteList,
     duplicate,
@@ -1092,7 +1176,8 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     // shared lists (js/listshare.js, js/saved.js)
     saveList,
     keptList,
-    hasList: (id) => lists.has(id),
+    hasList,
+    keepList,
     listsRead: () => listsRead,
   };
 }
