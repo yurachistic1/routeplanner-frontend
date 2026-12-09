@@ -18,13 +18,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .loading .go .t1 { display: none; }
 .loading .go .t2 { display: inline-flex; }
 .loading .go:disabled { background: var(--neon); color: #0b1004; cursor: progress; }
-/* Fields: email, icon search and the distance. */
-.field, .drawer input, .sheet-head input {
+/* Fields: icon search and the distance. */
+.field, .sheet-head input {
   height: 50px; padding: 0 16px; border-radius: 16px; border: 2px solid transparent;
   background: var(--card); color: var(--text); font: inherit; font-size: 16px; outline: none;
 }
-:is(.field, .drawer input, .sheet-head input)::placeholder { color: var(--dim-2); }
-:is(.field, .drawer input, .sheet-head input):focus { border-color: var(--neon); }
+:is(.field, .sheet-head input)::placeholder { color: var(--dim-2); }
+:is(.field, .sheet-head input):focus { border-color: var(--neon); }
 
 /* Vignette over the map */
 .vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -110,10 +110,11 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
 .row2 { display: grid; grid-template-columns: 52px repeat(2, minmax(max-content, 1fr)); gap: 10px; }
 :is(.row2, .art-row, .draw-row) .btn { padding-inline: 8px; }
 
-/* Viewing favourites, a mode left from the shelf: the top bar gets a pink
-   edge, the list arrives like a new page, and there's no New run button. */
-.in-favourites.show-results .hud-top { border-color: rgba(255, 61, 139, .45); }
-.in-favourites .list { animation: page-in .3s cubic-bezier(.2, .8, .2, 1); }
+/* Viewing Saved, a mode left from the shelf: there's no New search button.
+   Its rows unfold as a list opens (ui.js unfold); until 2026-12-08 the
+   whole list slid in from the side as well, and rows already on screen
+   travelled to their new places. (The top bar's pink edge went on
+   2026-12-08, the user: a leftover from the first favourites.) */
 .in-favourites #edit { display: none; }
 .in-favourites .row2 { grid-template-columns: 52px 1fr; }
 /* A shared link's route (js/share.js, 2026-11-30): named in the top bar
@@ -128,15 +129,13 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
 .shared-route :is(#prev, #next, #list-toggle) { display: none; }
 .shared-route .nav { grid-template-columns: minmax(0, 1fr); }
 .shared-route .row2 { grid-template-columns: 52px minmax(0, 1fr); }
-@keyframes page-in { from { opacity: 0; transform: translateX(32px); } }
-@media (prefers-reduced-motion: reduce) {
-  .in-favourites .list { animation: none; }
-}
 
-/* Favourite heart: a toggle. On, it's pink and filled. */
+/* The bookmark: a toggle. On (saved), it's filled lime on olive, the look
+   of things switched on (2026-12-08, the user: pink was jarring once it
+   stopped being a heart). */
 .fav { width: 100%; border-radius: 999px; }
 .fav svg { fill: none; }
-.fav.on { background: #3d1a2b; color: var(--pink); }
+.fav.on { background: var(--ltone); color: var(--neon); }
 .fav.on svg { fill: currentColor; }
 
 /* Account */
@@ -172,8 +171,6 @@ dialog.account[open]::backdrop { background: rgba(7, 9, 13, .6); }
 }
 .drawer > [data-view] { display: none; gap: 12px; }
 dialog.account[data-view="signin"] .drawer > [data-view="signin"],
-dialog.account[data-view="sent"] .drawer > [data-view="sent"],
-dialog.account[data-view="confirm"] .drawer > [data-view="confirm"],
 dialog.account[data-view="account"] .drawer > [data-view="account"],
 dialog.account[data-view="delete"] .drawer > [data-view="delete"] { display: grid; }
 /* The heading row is as tall as the close button and lines up with it, so
@@ -184,7 +181,6 @@ dialog.account[data-view="delete"] .drawer > [data-view="delete"] { display: gri
 .drawer strong { color: var(--text); font-weight: 600; }
 .drawer form { display: grid; gap: 10px; }
 .drawer .btn:not(.btn-tertiary) { padding-inline: 12px; }
-.drawer .or { text-align: center; font-size: 14px; color: var(--dim); }
 .drawer-user { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .drawer-user p { min-width: 0; }
 .drawer-user .btn { flex: none; height: 44px; padding: 0 16px; font-size: 15px; }
@@ -342,7 +338,7 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 }
 .ri-action svg { fill: none; width: 20px; height: 20px; }
 .ri-action:active { transform: scale(.92); background: var(--tone-press); }
-.ri-heart.on { color: var(--pink); background: #3d1a2b; }
+.ri-heart.on { color: var(--neon); background: var(--ltone); }
 .ri-heart.on svg { fill: currentColor; }
 /* One line always, so every row is the same height (2026-11-17): the
    number stays whole, the area name shortens with "…" (its full name is
@@ -634,8 +630,11 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
     z-index: 5; padding-top: calc(12px + env(safe-area-inset-top));
     bottom: calc(var(--modebar-h) + env(safe-area-inset-bottom)); padding-bottom: 12px;
   }
-  .list-open .credits, .list-open .hud-top, .list-open .locate-btn { visibility: hidden; }
-  .in-favourites .list.list { animation-name: page-in-phone; }
+  /* only where the list is (Loop, Saved): list-open is Loop's and stays
+     when you switch mode, so Loop comes back with its list as left, and
+     it hid the top bar and My location in A to B, Edit and GPS art
+     (2026-12-09, the user: after Saved's Edit from a shared list's link) */
+  body:not(:is([data-mode="art"], [data-mode="p2p"], [data-mode="edit"])).list-open :is(.credits, .hud-top, .locate-btn, .edit-pill) { visibility: hidden; }
   .vignette { display: none; }
 
   .deck { padding: 12px; border-radius: 24px; }
@@ -667,8 +666,6 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
   .readout .tag::after { content: "km"; font-size: 15px; }
   .show-results .results { gap: 10px; }
 }
-
-@keyframes page-in-phone { from { transform: translateX(100%); } }
 
 /* Narrow phones: keep the name and the hint on one line in the top bar. */
 @media (max-width: 380px) {
@@ -987,6 +984,23 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
 .lap-count:empty { display: none; }
 /* a detail after the words, as Lap's length: quieter, numbers in mono */
 .map-pill-note { margin-left: -2px; color: var(--dim); font: 500 14px "JetBrains Mono", monospace; }
+/* The Edit button (js/editbutton.js, UI.md "Map pill", 2026-12-07): on the
+   route on screen in Loop (found routes, a shared link's), Favourites and
+   GPS art, where A to B and Edit have Undo, Redo and Clear: above the
+   panel's right end, level with Focus; on laptops in the map's
+   bottom-right corner, left of the route list while it's out. It goes
+   with Focus where a tall panel leaves no room above it (js/map.js), and
+   with the route list open on phones. */
+.edit-pill { display: none; position: absolute; right: 0; bottom: calc(100% + 10px); }
+body:is([data-mode="loop"], [data-mode="favourites"]).show-results .edit-pill,
+body[data-mode="art"].art-results .edit-pill { display: inline-flex; }
+.no-focus-btn .edit-pill { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (min-width: 900px) {
+  .edit-pill { right: calc(411px + 16px - 100vw); bottom: calc(16px - 1px - var(--above-modebar)); }
+  body:is([data-mode="loop"], [data-mode="favourites"]).show-results:not(.shared-route) .edit-pill {
+    right: calc(411px + 12px + var(--list-w) + 16px - 100vw);
+  }
+}
 
 /* ----- A to B mode (js/p2p.js) -----
    It shares the deck with the other modes: here loop's and GPS art's panels,
@@ -1283,3 +1297,104 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
     transition: bottom .28s cubic-bezier(.2, .8, .2, 1), transform .12s, background-color .15s, color .15s, box-shadow .15s, opacity .18s, visibility .18s;
   }
 }
+
+/* ----- Saved and lists (2026-12-08, ROADMAP section 13; js/saved.js; UI.md
+   "Save sheet", "Lists" and "Row menu") ----- */
+/* hidden by the hidden attribute, whatever display they're given */
+#route-list[hidden], .saved-lists[hidden], .list-empty[hidden], .list-sub[hidden], .saved-back[hidden],
+.lists-new[hidden], .saved-more[hidden], .row-menu[hidden], .field-hint[hidden], #save-remove[hidden], #name-back[hidden] { display: none; }
+
+/* The save sheet: a sheet like the others, from the bottom on phones (the
+   bookmark is down there), in the middle on laptops. Naming a list moves
+   it to the top on phones, clear of the keyboard: a sure way on every
+   phone, where following the keyboard (tried 2026-12-09) can't be checked
+   on iPhones, which report it late. Narrow laptop windows do the same, to
+   show what phones do (the user). */
+@media (max-width: 899px) {
+  dialog.save-sheet { margin: auto auto calc(8px + env(safe-area-inset-bottom)); width: min(480px, calc(100vw - 16px)); }
+  dialog.save-sheet[data-view="name"] { margin: calc(12px + env(safe-area-inset-top)) auto auto; }
+  dialog.save-sheet[open] { animation: sheet-up .24s cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes sheet-up { from { transform: translateY(28px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { dialog.save-sheet[open] { animation: none; } }
+.save-sheet .sheet-card { padding: 16px 16px 18px; overflow: auto; }
+.save-main, .save-name, .export-main { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.save-sheet:not([data-view="main"]) .save-main, .save-sheet:not([data-view="name"]) .save-name { display: none; }
+/* The export dialog's Rename: the same name view (2026-12-09, the user),
+   at the top on phones as the save sheet's, clear of the keyboard. */
+#export-dialog:not([data-view="main"]) .export-main, #export-dialog:not([data-view="name"]) .save-name { display: none; }
+@media (max-width: 899px) {
+  #export-dialog[data-view="name"] { margin: calc(12px + env(safe-area-inset-top)) auto auto; }
+}
+.save-sheet .sheet-head h2 { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 20px; }
+.save-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-in { color: var(--neon); }
+/* Saved: the filled bookmark, as on the bookmark button */
+.save-badge { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--ltone); color: var(--neon); }
+.save-badge svg { width: 16px; height: 16px; fill: currentColor; }
+.save-route { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 16px; background: var(--card); }
+.save-route .thumb { flex: none; width: 40px; height: 40px; color: var(--neon); }
+.save-route-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Rename at the end of the route card: the save sheet's and the export
+   dialog's (2026-12-08, the user; any route in Export since 2026-12-09;
+   UI.md Route card) */
+.route-rename { flex: none; margin: -4px -6px -4px auto; }
+.save-route b { font: 700 18px "JetBrains Mono"; color: var(--text); }
+.save-route b small { font-size: 13px; color: var(--dim); }
+.save-route span { font-size: 15px; color: var(--dim); }
+.save-label { margin: 2px 0 -6px; font-size: 14px; font-weight: 600; color: var(--dim); }
+/* the lists to pick from: settings rows with a radio at the end */
+.save-picks { max-height: min(46dvh, 340px); overflow-y: auto; }
+.save-pick { width: 100%; gap: 12px; padding: 0 14px 0 12px; border: 0; text-align: left; cursor: pointer; }
+.save-pick .mosaic { width: 36px; height: 36px; border-radius: 10px; }
+.pick-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.pick-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-name small { font-size: 14px; font-weight: 500; color: var(--dim); }
+.pick-radio { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--tone); }
+.save-pick[aria-checked="true"] { background: var(--ltone); }
+/* checked: lime with a dark dot (UI.md, Checkbox and radio; the dark is the switch knob's) */
+.save-pick[aria-checked="true"] .pick-radio { background: radial-gradient(circle, #0b1004 0 4.5px, var(--neon) 5px); }
+.save-sheet .btn { width: 100%; }
+.btn .btn-plus { flex: none; margin-right: 6px; }
+/* naming a list: a field with its label and hint (UI.md) */
+.field-label { margin-bottom: -6px; font-size: 14px; font-weight: 600; color: var(--dim); }
+.save-name .field { width: 100%; }
+.field-hint { margin: -4px 0 0; font-size: 14px; color: var(--dim); line-height: 1.45; }
+.field-hint.error { color: #ffd3e4; }
+.field.error { border-color: #ff6a5f; }
+
+/* A list's picture: its newest four routes' shapes in a square, one
+   filling it, or a faint bookmark while it's empty. */
+.mosaic { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; }
+.mosaic.one { grid-template-columns: 1fr; }
+.mosaic > span { display: grid; place-items: center; background: var(--bg); color: #7d8899; }
+.mosaic.none { place-items: center; background: var(--tone); color: var(--dim-2); }
+.route-item .mosaic { grid-row: 1 / 3; }
+.route-item .mosaic .thumb, .save-pick .mosaic .thumb { grid-row: auto; width: 100%; height: 100%; }
+
+/* Saved's lists: rows like the route rows */
+.saved-lists { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; touch-action: pan-y; }
+.li-name { grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.li-meta { grid-column: 2; grid-row: 2; font-size: 15px; color: var(--dim); }
+.li-meta b, .list-sub b { font: 500 14px "JetBrains Mono"; color: var(--dim); }
+.ri-action.ri-more svg { fill: currentColor; }
+/* the heading: back, the list's name (cut short, never wrapped), New list or the list's ⋯ */
+.list-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-back { flex: none; margin-left: -4px; }
+.lists-new { flex: none; height: 40px; padding: 0 16px 0 12px; font-size: 15px; }
+.saved-more { flex: none; width: 44px; height: 44px; margin-left: auto; }
+.saved-more svg { fill: currentColor; }
+.list-sub { margin: -8px 0 0; font-size: 15px; color: var(--dim); }
+.list-empty { margin: 4px 2px; font-size: 15px; line-height: 1.45; color: var(--dim); }
+/* held for its menu (touch): no text selection or the phone's own menu */
+.in-favourites :is(#route-list, .saved-lists) .route-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.route-item.held { background: var(--float); border-color: var(--tone-2); box-shadow: 0 8px 22px rgba(0, 0, 0, .45); }
+
+/* A row's menu: the map menu's look, beside its ⋯ or at the pointer */
+.row-menu { position: fixed; z-index: 40; }
+.row-menu hr { height: 1px; margin: 4px 8px; border: 0; background: var(--edge); }
+/* The top bar's tag: a saved route's own name before its number ("Morning
+   loop · 02 / 37"), cut short with "…" if long */
+.hud-top .route-tag { display: flex; justify-content: flex-end; align-items: baseline; gap: .3em; white-space: nowrap; }
+.route-tag > .mono { flex: none; }
+.route-word { flex: 0 1 auto; min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

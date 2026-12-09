@@ -12,8 +12,9 @@
 
 import { GARMIN_BASE } from "./garmin.js";
 import { keptIndices } from "./geometry.js";
-import { shapeLabel } from "./loop.js";
+import { routeCard, shapeLabel } from "./loop.js";
 import { encodeLine, lineId } from "./polyline.js";
+import { nameHint } from "./share.js";
 
 const PENDING = "runthe.pendingExport"; // the route, while away connecting Garmin
 const $ = (id) => document.getElementById(id);
@@ -80,6 +81,8 @@ export function createExport({ account, share }) {
   const signIn = $("export-signin");
   const linkBtn = $("export-link");
   const linkBox = $("export-link-box");
+  const card = $("export-route");
+  const nameInput = $("export-name");
   const garmin = account.garmin;
   // { points: [[lat, lon]...], heights?, climb?, distance, kind? (loop, art, p2p; none on older
   // favourites), shape?, share (the route as favourites keep it) }
@@ -94,6 +97,8 @@ export function createExport({ account, share }) {
   // not sending twice is the only way to avoid duplicates.
   let already = null;
   let line = ""; // the route's line id, the same one favourites use
+  let raw = []; // its points as [lon, lat], as favourites keep them
+  let cameWith = null; // the name it came with (a saved or shared route's)
   let lookup = null; // the check for an earlier send, while it runs
   const sentHere = new Map(); // line id → course name, shown until the check on opening answers
   let link = null; // { id, url } once the route on show has one
@@ -110,17 +115,44 @@ export function createExport({ account, share }) {
   // "Runthe St Pancras 3.0 km"; the day was dd.mm until later that day). The
   // GPX file is named the same.
   function courseName() {
+    if (route.name) return route.name; // a saved route's own name (2026-12-08)
     const shape = route.kind === "art" && route.shape ? shapeLabel(route.shape) : "";
     const where = shape && place ? `${shape}, ${place}` : shape || place;
     const climb = route.heights && route.climb != null ? `${Math.round(route.climb)} m` : "";
     const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
     return ["Runthe", where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
   }
-  function routeLine() {
-    const shape = route.shape ? shapeLabel(route.shape) : "GPS art";
-    const what = route.kind === "art" ? `${shape}, ${km(route.distance)} km`
-      : `${km(route.distance)} km ${route.kind === "loop" ? "loop" : "route"}`; // A to B, or not known
-    return place ? `${what} from ${place}` : what;
+
+  // ----- the route's name -----
+  // The route as favourites keep it, to look its name up by (account.nameOf).
+  const keyRoute = () => route.share ?? { raw };
+  // Its own name: given it here or in Saved, or the one it came with.
+  function nameNow() {
+    const own = account.nameOf(keyRoute());
+    return (own !== undefined ? own : cameWith) || null;
+  }
+  // Takes on its name as it is now, for the card, the course and the file;
+  // true if that changed it. A link made under the old name keeps it (the
+  // name is part of a link), so Copy link makes a new one.
+  function takeName() {
+    const name = nameNow();
+    if (name === (route.name ?? null)) return false;
+    if (name) {
+      route.name = name;
+      if (route.share) route.share.name = name;
+    } else {
+      delete route.name;
+      if (route.share) delete route.share.name;
+    }
+    link = null;
+    copied = false;
+    return true;
+  }
+  // The route card (UI.md "Route card"), as the save sheet's: drawn when
+  // the route, its place or its name changes, not on every render, so the
+  // pencil keeps the focus.
+  function renderCard() {
+    card.innerHTML = routeCard({ raw, distance: route.distance, kind: route.kind, shape: route.shape, place, name: route.name });
   }
 
   // Lays the dialog out for where things stand. The primary always goes to
@@ -128,7 +160,6 @@ export function createExport({ account, share }) {
   function render() {
     const signedIn = account.signedIn();
     const ready = !!GARMIN_BASE && signedIn && status.connected && status.canSendCourses;
-    $("export-route").textContent = routeLine();
     note.classList.toggle("on", sent || !!already);
     // Garmin's Courses API: courses sent this way sync to the watch.
     if (sent) note.textContent = "Sent to Garmin Connect. It goes to your watch at its next sync.";
@@ -203,21 +234,34 @@ export function createExport({ account, share }) {
   }
 
   async function open(r) {
+    // A route's own name (2026-12-08), from wherever it's exported: a
+    // saved one's is known by its id or its line, whichever mode shows
+    // it; one not saved may have been named here before (2026-12-09), or
+    // come with a name (a shared link's). It names the Garmin course and
+    // the GPX file, and goes with Copy link.
+    // A copy, so a rename here changes only the dialog's (not the mode's route).
+    r = { ...r, share: r.share && { ...r.share } };
     route = r;
+    raw = r.points.map(([lat, lon]) => [lon, lat]);
+    cameWith = r.name ?? null;
+    delete r.name;
+    takeName();
+    dialog.dataset.view = "main";
     sent = false;
     link = null;
     copied = false;
     making = false; // a link still being made is for the route before
-    line = lineId(encodeLine(r.points.map(([lat, lon]) => [lon, lat])));
+    line = lineId(encodeLine(raw));
     already = sentHere.get(line) ?? null;
     lookup = null;
     say("");
     place = account.knownPlace(r.points[0]);
     status = garmin.lastStatus();
+    renderCard();
     render();
     if (!dialog.open) dialog.showModal();
     // Fill in what wasn't known yet: the place name and a fresh status.
-    account.placeOf(r.points[0]).then((p) => { if (route === r && p && p !== place) { place = p; render(); } });
+    account.placeOf(r.points[0]).then((p) => { if (route === r && p && p !== place) { place = p; renderCard(); render(); } });
     if (GARMIN_BASE && account.signedIn()) {
       // Sent before, from here or elsewhere, and still in Garmin Connect?
       // Asked on every opening, alongside the status, so a course deleted
@@ -307,6 +351,44 @@ export function createExport({ account, share }) {
   // Named with the place once it's known; tapped before its lookup is back
   // (or it failed), the name goes without it: "Runthe 10.2 km.gpx".
   gpx.addEventListener("click", () => downloadGPX(route, courseName()));
+  // Saved routes changed while the dialog is open (a save that failed,
+  // a rename on another device): its name as it is now.
+  account.onFavouritesChange(() => {
+    if (!dialog.open || !route) return;
+    if (takeName()) renderCard();
+    render();
+  });
+
+  // ----- Rename (2026-12-09, the user): any route, saved or not -----
+  // The pencil on the route card opens the name view in the dialog, as the
+  // save sheet's does (UI.md "Save sheet"): a saved route is renamed in
+  // Saved; one not saved is named for its course, file and link, and keeps
+  // the name if it's saved later (account.renameRoute).
+  const pencil = () => card.querySelector(".route-rename");
+  const showHint = () => { $("export-name-hint").textContent = nameHint(nameInput.value); };
+  function openName() {
+    dialog.dataset.view = "name";
+    nameInput.value = route.name ?? "";
+    showHint();
+    nameInput.focus();
+    nameInput.select();
+  }
+  function closeName() {
+    dialog.dataset.view = "main";
+    pencil()?.focus();
+  }
+  card.addEventListener("click", (e) => { if (e.target.closest(".route-rename") && route) openName(); });
+  nameInput.addEventListener("input", showHint);
+  $("export-name-back").addEventListener("click", closeName);
+  $("export-name-close").addEventListener("click", () => dialog.close());
+  $("export-name-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    // empty takes its own name away, as in Saved
+    account.renameRoute(keyRoute(), nameInput.value.trim().replace(/\s+/g, " "));
+    if (takeName()) renderCard();
+    render();
+    closeName();
+  });
   linkBtn.addEventListener("click", copyLink);
   connect.addEventListener("click", connectGarmin);
   signIn.addEventListener("click", () => {

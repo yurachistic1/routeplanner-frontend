@@ -284,7 +284,7 @@ export function createArtMode(map, mapReady, opts) {
     if (!r) return;
     r.shape ??= state.shape?.name; // saved with the favourite, so it's known later
     r.kind = "art";
-    opts.favourites.toggle(r);
+    opts.favourites.bookmark(r); // saves it and opens the save sheet, or the sheet if it's saved (js/saved.js)
   });
   // Whether the map has been moved by hand (or to your location) since a
   // route was framed on it. Only in this mode, and not by the framing.

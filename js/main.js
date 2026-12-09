@@ -3,12 +3,15 @@
 
 import { createAccount } from "./account.js";
 import { createArtMode } from "./art.js";
+import { createEditButton } from "./editbutton.js";
 import { createExport } from "./export.js";
 import { createLoopMode } from "./loop.js";
 import { createMap, addCredits, addLocate, addSatellite, placeMapTools } from "./map.js";
 import { ATTRIBUTION, buildStyle, FIRST_LABEL } from "./mapstyle.js";
 import { registerMode, createModeBar, setMode, currentMode, focusMode } from "./modes.js";
 import { createP2PMode } from "./p2p.js";
+import { createSaved } from "./saved.js";
+import { createListShare } from "./listshare.js";
 import { createShare } from "./share.js";
 
 // Route: lime line on a soft lime-tinted band. Both are solid at normal
@@ -77,9 +80,9 @@ function routePadding({ list = false, over = null } = {}) {
     if (desktop.matches) {
       const out = list && document.body.classList.contains("show-results");
       const listW = out ? document.querySelector(".list").offsetWidth : 0; // none for a shared link's route
-      // A to B and Edit: room for Undo, Redo and Clear in the bottom-right corner
-      const corner = document.body.matches(':is([data-mode="p2p"], [data-mode="edit"])');
-      return { top: 60, bottom: corner ? 90 : 60, left: deck.right + 40, right: listW ? listW + 40 : 60 };
+      // room for what sits in the bottom-right corner: A to B's and Edit's
+      // Undo, Redo and Clear, the other modes' Edit button (2026-12-07)
+      return { top: 60, bottom: 90, left: deck.right + 40, right: listW ? listW + 40 : 60 };
     }
     const floor = floorOf(deck, over);
     // Clear of the round buttons standing above the panel on the left
@@ -125,20 +128,24 @@ function mapRoom({ over = null } = {}) {
 const account = createAccount({ openFavourites: () => setMode("favourites") });
 const share = createShare({ account });
 const exporter = createExport({ account, share });
+let saved = null; // Saved's lists, sheet and menus (js/saved.js), made once the viewer is
 const app = createLoopMode(map, ready, {
   animate: true,
   // Closed from the top bar's back arrow, by signing out or by removing the
   // last one: the shelf goes back to Loop.
   onExitFavourites: () => { if (currentMode() === "favourites") setMode("loop"); },
   onShow: (_, route) => account.routeShown(route),
-  onRouteAction: (route) => account.toggleFavourite(route),
+  // a row's bookmark (found routes), and its ⋯ in Saved
+  onRouteAction: (route) => saved.bookmark(route),
+  onRouteMenu: (route, button, e) => saved.onRouteMenu(route, button, e),
+  onListRendered: () => saved?.listRendered(),
   // heights or a surface looked up for a route shown without them: a favourite keeps them
   onInfo: (route) => account.keepInfo(route),
   // The hearts in the route list start filled for saved routes (in favourites, all).
   isFavourite: (route) => account.isFavourite(route),
   formatIndex: (i) => String(i + 1).padStart(2, "0"),
   exportRoute: (r) => exporter.open(r),
-  padding: routePadding({ list: true }),
+  padding: routePadding({ list: true, over: "#edit-route" }),
   // Soft ground (js/surface.js; uncertain paths until 2026-11-30) is dashed
   // (see shapeRoute in loop.js).
   // The route draws under the map's labels and icons, so they stay readable.
@@ -161,16 +168,16 @@ const app = createLoopMode(map, ready, {
 });
 
 account.attach(app);
+saved = createSaved({ account, app, listShare: createListShare({ account }) });
 registerMode("loop", app);
 
-// ----- favourites mode -----
-// Saved routes of every kind, so a mode of its own, the heart in the middle
-// of the shelf, shown only when signed in. For now it borrows loop mode's
-// route viewer; when A to B or GPS art arrive, that viewer should become
-// shared, with favourites as its own module.
+// ----- Saved mode (internally "favourites") -----
+// Saved routes of every kind, so a mode of its own, the bookmark in the
+// middle of the shelf, shown only when signed in. It borrows loop mode's
+// route viewer, with its lists, sheet and menus from js/saved.js.
 registerMode("favourites", {
   canEnter: () => account.hasFavourites(),
-  enter: () => account.showFavourites(),
+  enter: () => saved.enter(),
   leave: () => app.exitFavourites(),
   // Tapping the heart again while in favourites opens or closes their list.
   reselect: () => app.toggleList(),
@@ -180,9 +187,13 @@ registerMode("favourites", {
   restores: "loop",
 });
 
-// Hearts in the other modes save to the same favourites.
+// Bookmarks in the other modes save to the same Saved, with the same sheet.
 const favourites = {
-  toggle: (r) => account.toggleFavourite(r), has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
+  bookmark: (r, how) => saved.bookmark(r, how), // GPS art's
+  sheet: (r, how) => saved.openSheet(r, how), // A to B's, once saved: how.remove is its own removal
+  remove: (r, how) => account.removeRoute(r, how),
+  has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
+  nameOf: (r) => account.nameOf(r), // a saved route's own name, as it is now
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
   madeFromLine: (id) => account.madeFromLine(id), move: (from, r) => account.moveFavourite(from, r), // Edit's, on a first change
@@ -193,7 +204,7 @@ const favourites = {
 const artMode = createArtMode(map, ready, {
   favourites,
   exportRoute: (r) => exporter.open(r),
-  padding: routePadding(),
+  padding: routePadding({ over: "#edit-route" }),
   addArtLayers(map) {
     const add = (layer) => map.addLayer(layer, FIRST_LABEL);
     add({ id: "art-halo", type: "line", source: "art", layout,
@@ -261,20 +272,28 @@ registerMode("p2p", createP2PMode(map, ready, { ...p2pOptions, addP2PLayers: p2p
 // own route, Undo and map layers, for a route it's given: the one on
 // screen in the mode it came from (a found loop, a favourite, GPS art), or
 // a GPX file.
-registerMode("edit", createP2PMode(map, ready, {
-  ...p2pOptions, mode: "edit", source: "edit", addP2PLayers: p2pLayers("edit"),
-  routeOnScreen(from) {
-    if (from === "loop" || from === "favourites") {
-      const route = app.currentRoute();
-      return route && { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber() };
-    }
-    if (from === "art") {
-      const route = artMode.currentRoute();
-      return route && { route, kind: "art" };
-    }
-    return null;
-  },
-}));
+// The route on screen in mode from, for Edit: a found loop, a favourite, a
+// shared link's route (in loop mode's viewer, named as its top bar names
+// it), GPS art.
+function routeOnScreen(from) {
+  if (from === "loop" || from === "favourites") {
+    const route = app.currentRoute();
+    if (!route) return null;
+    if (from === "loop" && app.state.shared) return { route, kind: "shared", name: app.state.shared };
+    return { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber(),
+      ...(from === "favourites" && { list: saved.viewListName() }) };
+  }
+  if (from === "art") {
+    const route = artMode.currentRoute();
+    return route && { route, kind: "art" };
+  }
+  return null;
+}
+const editMode = createP2PMode(map, ready, { ...p2pOptions, mode: "edit", source: "edit", addP2PLayers: p2pLayers("edit"), routeOnScreen });
+registerMode("edit", editMode);
+// The Edit button on the route on screen in Loop, Favourites and GPS art
+// (2026-12-07, the user), straight into Edit with it
+createEditButton({ routeOnScreen, edit: editMode, currentMode, setMode });
 
 // ----- the shelf of modes along the bottom -----
 // The favourites heart sits in the middle.
@@ -296,8 +315,10 @@ matchMedia("(orientation: portrait)").addEventListener("change", () => {
 });
 
 // A shared link (https://r.rnthe.com/<id>) comes here as #s=<id>: its route
-// opens in loop mode's route viewer (js/share.js).
-const sharedId = share.linkInAddress();
-if (sharedId) share.openShared(sharedId, app);
+// opens in loop mode's route viewer (js/share.js); a shared list's
+// (r.rnthe.com/l/<id>) as #l=<id>, its routes in the viewer.
+const sharedLink = share.linkInAddress();
+if (sharedLink?.list) share.openSharedList(sharedLink.id, app);
+else if (sharedLink) share.openShared(sharedLink.id, app);
 
 document.getElementById("list-close").addEventListener("click", () => document.body.classList.remove("list-open"));

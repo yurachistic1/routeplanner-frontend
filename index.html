@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=131" rel="stylesheet" />
+  <link href="./css/styles.css?v=144" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -50,7 +50,7 @@
     <div class="logo"><img src="./assets/logo-runthe.svg?v=1" alt="Runthe" /></div>
     <div class="hint"><span class="h1">Tap to set start</span><span class="h2">Start set<span class="h2-more"> · tap to move</span></span></div>
     <div class="info">
-      <div class="tag route-tag">Route <span class="mono" id="route-title">01</span> / <span class="mono" id="route-count">00</span></div>
+      <div class="tag route-tag"><span class="route-word" id="route-word">Route</span> <span class="mono" id="route-title">01</span> / <span class="mono" id="route-count">00</span></div>
       <div class="tag shared-tag" id="shared-tag"></div>
       <div class="now mono"><span id="route-distance">0.00</span><small> KM</small></div>
     </div>
@@ -61,13 +61,13 @@
       <div class="tag">Distance</div>
       <div class="now mono"><span id="p2p-distance">0.00</span><small> KM</small></div>
     </div>
-    <button class="account-btn" id="account" aria-label="Account and favourites">
+    <button class="account-btn" id="account" aria-label="Account and saved routes">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4.4 4-6.5 8-6.5s6.8 2.1 8 6.5"/></svg>
     </button>
   </header>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="undo" role="status"><span>Removed from favourites</span><button class="btn btn-tertiary" id="undo-btn">Undo</button></div>
+  <div id="undo" role="status"><span>Removed from saved</span><button class="btn btn-tertiary" id="undo-btn">Undo</button></div>
 
   <section class="deck glass">
     <button class="locate-btn sat-btn" id="satellite" aria-label="Satellite view" aria-pressed="false">
@@ -78,6 +78,12 @@
     </button>
     <button class="locate-btn focus-btn" id="focus" aria-label="Show the whole route" disabled>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M8.5 15.5c2.2 0 2.3-1.7 3-3.5s1.3-3.5 4-3.5"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <!-- Edit (js/editbutton.js, 2026-12-07): the route on screen in Loop,
+         Saved, a shared link and GPS art, opened in the Edit mode.
+         Where A to B and Edit have Undo, Redo and Clear. -->
+    <button class="map-pill edit-pill" id="edit-route" type="button" title="Edit this route">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>Edit
     </button>
     <div class="setup">
       <button class="btn btn-secondary back" id="back" aria-label="Back to routes"><span id="back-label">Back to routes</span><span class="back-short" aria-hidden="true">Back</span><kbd>Esc</kbd></button>
@@ -133,8 +139,8 @@
         <button class="icon-btn nav-btn" id="next" aria-label="Next route"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
       </div>
       <div class="row2">
-        <button class="icon-btn fav" id="fav" aria-label="Favourite this route" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z"/></svg>
+        <button class="icon-btn fav" id="fav" aria-label="Save this route" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" stroke-linejoin="miter"/></svg>
         </button>
         <button class="btn btn-secondary" id="list-toggle">All routes</button>
         <button class="btn btn-secondary" id="edit">New search</button>
@@ -177,8 +183,8 @@
         <div class="art-options" id="art-options"></div>
         <button class="btn btn-primary" id="art-download">Export</button>
         <div class="art-row">
-          <button class="icon-btn fav" id="art-fav" aria-label="Favourite this route" aria-pressed="false">
-            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z"/></svg>
+          <button class="icon-btn fav" id="art-fav" aria-label="Save this route" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" stroke-linejoin="miter"/></svg>
           </button>
           <button class="btn btn-secondary" id="art-new">New search</button>
         </div>
@@ -271,8 +277,8 @@
       </div>
       <div class="p2p-actions">
         <button class="btn btn-primary" id="p2p-export">Export</button>
-        <button class="icon-btn fav" id="p2p-fav" aria-label="Favourite this route" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z"/></svg>
+        <button class="icon-btn fav" id="p2p-fav" aria-label="Save this route" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" stroke-linejoin="miter"/></svg>
         </button>
       </div>
     </div>
@@ -295,19 +301,40 @@
     </div>
   </div>
 
+  <!-- The Edit button's question, when Edit holds a route already
+       (js/editbutton.js): what's being edited, then this one instead or
+       Cancel. Edit's choice card, as a dialog over the mode you're in. -->
+  <dialog id="edit-swap" class="sheet" aria-labelledby="edit-swap-title edit-swap-name" aria-describedby="edit-swap-note">
+    <div class="edit-card">
+      <p class="edit-title" id="edit-swap-title">You're editing</p>
+      <p class="edit-name" id="edit-swap-name"></p>
+      <p class="edit-note" id="edit-swap-note"></p>
+      <button class="btn btn-primary" id="edit-swap-go" type="button">Edit this route instead</button>
+      <button class="btn btn-secondary" id="edit-swap-cancel" type="button">Cancel</button>
+    </div>
+  </dialog>
+
   <!-- The shelf of modes along the bottom, filled in by js/modes.js. -->
   <nav class="modebar" id="modebar" aria-label="Modes"></nav>
 
   <aside class="list">
     <div class="list-head">
       <div class="list-head-main">
+        <!-- Saved (js/saved.js): back from a list to the lists -->
+        <button class="icon-btn close-btn saved-back" id="saved-back" type="button" aria-label="Back to your lists" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
         <h2 id="list-title">Routes</h2>
+        <!-- Saved's lists: a new one -->
+        <button class="btn btn-secondary lists-new" id="lists-new" type="button" hidden><svg class="btn-plus" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
+        <!-- A shared list opened from its link: make it a list of your own (js/saved.js) -->
+        <button class="btn btn-secondary lists-new" id="save-list" type="button" hidden>Save list</button>
         <!-- Sort and filter (UI.md "Sort and filter menu", 2026-11-30) -->
         <button class="icon-btn sort-btn" id="list-sort" aria-pressed="false" aria-expanded="false" aria-controls="list-menu" hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg><span>Sort and filter</span>
         </button>
         <span class="sort-note" id="list-sort-note" aria-live="polite"></span>
       </div>
+      <!-- A list's menu (Rename, Delete list), in Saved -->
+      <button class="icon-btn saved-more" id="saved-more" type="button" aria-label="More for this list" aria-haspopup="menu" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
       <button class="icon-btn close-btn" id="list-close" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="list-menu" id="list-menu" role="group" aria-label="Sort and filter" hidden>
@@ -323,8 +350,15 @@
       <div class="compass" id="list-dirs" role="group" aria-labelledby="list-menu-dir"></div>
       <p class="list-menu-note">Which way each loop heads from the start. Pick as many as you like.</p>
     </div>
+    <!-- Saved, in a list: how many routes and how far in all -->
+    <p class="list-sub" id="list-sub" hidden></p>
     <ul id="route-list"></ul>
+    <!-- Saved's lists: My routes, then yours (js/saved.js) -->
+    <ul class="saved-lists" id="saved-lists" aria-label="Your lists" hidden></ul>
+    <p class="list-empty" id="list-empty" hidden>Nothing in this list yet. Put routes in it from their ⋯ menu, or when you save them.</p>
   </aside>
+  <!-- A saved route's menu or a list's (js/saved.js; UI.md "Row menu") -->
+  <div class="map-menu row-menu" id="row-menu" role="menu" aria-label="Actions" hidden></div>
 
   <dialog id="account-dialog" class="account" data-view="signin" aria-label="Account menu">
     <div class="drawer">
@@ -334,25 +368,6 @@
         <h2>Sign in</h2>
         <p id="signin-text">Save the routes you love. Planning routes never needs an account.</p>
         <button class="btn btn-primary" id="google-signin">Continue with Google</button>
-        <div class="or">or</div>
-        <form id="email-form">
-          <input id="email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email address" />
-          <button class="btn btn-secondary" type="submit">Email me a sign-in link</button>
-        </form>
-      </div>
-
-      <div data-view="sent">
-        <h2>Check your email</h2>
-        <p>We sent a sign-in link to <strong id="sent-email"></strong>. Open it on this device. It may land in spam.</p>
-      </div>
-
-      <div data-view="confirm">
-        <h2>Confirm your email</h2>
-        <p>You opened the link somewhere new, so enter your email address to finish signing in.</p>
-        <form id="confirm-form">
-          <input id="confirm-email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Email address" />
-          <button class="btn btn-primary" type="submit">Finish signing in</button>
-        </form>
       </div>
 
       <div data-view="account">
@@ -388,7 +403,7 @@
 
       <div data-view="delete">
         <h2>Delete account?</h2>
-        <p>This permanently removes your account, all your favourites and the links you've shared. It can't be undone.</p>
+        <p>This permanently removes your account, all your saved routes and the links you've shared. It can't be undone.</p>
         <button class="btn btn-danger" id="delete-confirm">Delete my account</button>
         <button class="btn btn-secondary" id="delete-cancel">Keep my account</button>
       </div>
@@ -419,38 +434,114 @@
   </dialog>
   <!-- GPS art's Custom search (js/art.js): the route's length and how near
        the middle of the map it starts. Sliders as specced in UI.md. -->
-  <dialog id="export-dialog" class="sheet" aria-labelledby="export-title">
+  <dialog id="export-dialog" class="sheet" data-view="main" aria-labelledby="export-title">
+    <div class="sheet-card sheet-plain">
+      <div class="export-main">
+        <div class="sheet-head">
+          <h2 id="export-title">Export</h2>
+          <button class="icon-btn close-btn sheet-close" id="export-close" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <!-- the route on the save sheet's card, Rename at its end (UI.md Route card) -->
+        <div class="save-route" id="export-route"></div>
+        <div class="conn" id="export-garmin">
+          <img class="conn-logo" src="./assets/garmin-connect.png" alt="" width="32" height="32" />
+          <div class="conn-text">
+            <div class="conn-name">Garmin Connect</div>
+            <p class="conn-note" id="export-note"></p>
+          </div>
+          <button class="btn btn-secondary" id="export-connect" hidden>Connect</button>
+          <button class="btn btn-secondary" id="export-signin" hidden>Sign in</button>
+        </div>
+        <p class="conn-msg" id="export-msg" role="status"></p>
+        <button class="btn btn-primary" id="export-send" hidden>Send to Garmin Connect</button>
+        <button class="btn btn-primary" id="export-done" hidden>Done</button>
+        <!-- Side by side when both are secondary (Send is the primary);
+             otherwise Download GPX is the primary, Copy link under it. -->
+        <div class="export-pair" id="export-pair">
+          <button class="btn btn-secondary" id="export-gpx">Download GPX</button>
+          <button class="btn btn-secondary" id="export-link">Copy link</button>
+        </div>
+        <!-- What a GPX file is for, for anyone new to them (2026-11-29) -->
+        <p class="sheet-note">A GPX file opens in most running apps and watches.</p>
+        <!-- The link once made, and what it means (UI.md, Link box). -->
+        <div class="link-box" id="export-link-box" role="status" hidden>
+          <span class="link-url mono" id="export-link-url"></span>
+          <p id="export-link-note"></p>
+        </div>
+      </div>
+      <!-- Rename: the save sheet's name view, back to the dialog after (js/export.js) -->
+      <form class="save-name" id="export-name-form" novalidate>
+        <div class="sheet-head">
+          <button class="icon-btn close-btn" id="export-name-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+          <h2>Rename route</h2>
+          <button class="icon-btn close-btn sheet-close" id="export-name-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <label class="field-label" for="export-name">Name</label>
+        <input class="field" id="export-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="export-name-hint" />
+        <p class="field-hint" id="export-name-hint"></p>
+        <button class="btn btn-primary" type="submit">Rename</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Sharing a list (js/saved.js; UI.md "Share list sheet"): Copy link
+       makes its live link and copies it; the box shows it and what it means. -->
+  <dialog id="list-share-dialog" class="sheet" aria-labelledby="list-share-title">
     <div class="sheet-card sheet-plain">
       <div class="sheet-head">
-        <h2 id="export-title">Export</h2>
-        <button class="icon-btn close-btn sheet-close" id="export-close" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <h2 id="list-share-title">Share list</h2>
+        <button class="icon-btn close-btn sheet-close" id="list-share-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
-      <p class="sheet-note" id="export-route"></p>
-      <div class="conn" id="export-garmin">
-        <img class="conn-logo" src="./assets/garmin-connect.png" alt="" width="32" height="32" />
-        <div class="conn-text">
-          <div class="conn-name">Garmin Connect</div>
-          <p class="conn-note" id="export-note"></p>
+      <div class="save-route" id="list-share-list"></div>
+      <button class="btn btn-primary" id="list-share-copy" type="button">Copy link</button>
+      <p class="conn-msg" id="list-share-msg" role="status"></p>
+      <div class="link-box" id="list-share-box" role="status" hidden>
+        <span class="link-url mono" id="list-share-url"></span>
+        <p id="list-share-note"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Delete list's question (js/saved.js; UI.md "Delete list question"):
+       a list's routes go with it, so it asks first, in the Edit button's
+       card. Cancel has the focus, so Enter doesn't delete. -->
+  <dialog id="list-delete" class="sheet" aria-labelledby="list-delete-title list-delete-name" aria-describedby="list-delete-note">
+    <div class="edit-card">
+      <p class="edit-title" id="list-delete-title">Delete this list?</p>
+      <p class="edit-name" id="list-delete-name"></p>
+      <p class="edit-note" id="list-delete-note"></p>
+      <button class="btn btn-danger" id="list-delete-go" type="button">Delete list</button>
+      <button class="btn btn-secondary" id="list-delete-cancel" type="button" autofocus>Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- The save sheet (js/saved.js; UI.md "Save sheet"): from the bottom on
+       phones, in the middle on laptops. Saved at once into My routes, then
+       a list picked here, or a new one named. -->
+  <dialog id="save-dialog" class="sheet save-sheet" data-view="main" aria-labelledby="save-title">
+    <div class="sheet-card sheet-plain">
+      <div class="save-main">
+        <div class="sheet-head">
+          <h2 id="save-title">Saved</h2>
+          <button class="icon-btn close-btn sheet-close" id="save-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
-        <button class="btn btn-secondary" id="export-connect" hidden>Connect</button>
-        <button class="btn btn-secondary" id="export-signin" hidden>Sign in</button>
+        <div class="save-route" id="save-route"></div>
+        <p class="save-label" id="save-label">Add it to a list</p>
+        <div class="rows save-picks" id="save-picks" role="radiogroup" aria-labelledby="save-label"></div>
+        <button class="btn btn-secondary" id="save-new" type="button"><svg class="btn-plus" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
+        <button class="btn btn-tertiary" id="save-remove" type="button" hidden>Remove from saved</button>
       </div>
-      <p class="conn-msg" id="export-msg" role="status"></p>
-      <button class="btn btn-primary" id="export-send" hidden>Send to Garmin Connect</button>
-      <button class="btn btn-primary" id="export-done" hidden>Done</button>
-      <!-- Side by side when both are secondary (Send is the primary);
-           otherwise Download GPX is the primary, Copy link under it. -->
-      <div class="export-pair" id="export-pair">
-        <button class="btn btn-secondary" id="export-gpx">Download GPX</button>
-        <button class="btn btn-secondary" id="export-link">Copy link</button>
-      </div>
-      <!-- What a GPX file is for, for anyone new to them (2026-11-29) -->
-      <p class="sheet-note">A GPX file opens in most running apps and watches.</p>
-      <!-- The link once made, and what it means (UI.md, Link box). -->
-      <div class="link-box" id="export-link-box" role="status" hidden>
-        <span class="link-url mono" id="export-link-url"></span>
-        <p id="export-link-note"></p>
-      </div>
+      <form class="save-name" id="name-form" novalidate>
+        <div class="sheet-head">
+          <button class="icon-btn close-btn" id="name-back" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+          <h2 id="name-title">New list</h2>
+          <button class="icon-btn close-btn sheet-close" id="name-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <label class="field-label" for="list-name">Name</label>
+        <input class="field" id="list-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="name-hint" />
+        <p class="field-hint" id="name-hint" hidden></p>
+        <button class="btn btn-primary" id="name-go" type="submit">Make the list</button>
+      </form>
     </div>
   </dialog>
 
@@ -495,34 +586,37 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=208",
-      "./js/api.js": "./js/api.js?v=208",
-      "./js/art.js": "./js/art.js?v=208",
-      "./js/export.js": "./js/export.js?v=208",
-      "./js/firebase.js": "./js/firebase.js?v=208",
-      "./js/garmin.js": "./js/garmin.js?v=208",
-      "./js/geometry.js": "./js/geometry.js?v=208",
-      "./js/lanes.js": "./js/lanes.js?v=208",
-      "./js/loop.js": "./js/loop.js?v=208",
-      "./js/main.js": "./js/main.js?v=208",
-      "./js/map.js": "./js/map.js?v=208",
-      "./js/mapicons.js": "./js/mapicons.js?v=208",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=208",
-      "./js/modes.js": "./js/modes.js?v=208",
-      "./js/p2p.js": "./js/p2p.js?v=208",
-      "./js/panel.js": "./js/panel.js?v=208",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=208",
-      "./js/polyline.js": "./js/polyline.js?v=208",
-      "./js/profile.js": "./js/profile.js?v=208",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=208",
-      "./js/share.js": "./js/share.js?v=208",
-      "./js/shapes.js": "./js/shapes.js?v=208",
-      "./js/spot.js": "./js/spot.js?v=208",
-      "./js/surface.js": "./js/surface.js?v=208",
-      "./js/ui.js": "./js/ui.js?v=208"
+      "./js/account.js": "./js/account.js?v=233",
+      "./js/api.js": "./js/api.js?v=233",
+      "./js/art.js": "./js/art.js?v=233",
+      "./js/editbutton.js": "./js/editbutton.js?v=233",
+      "./js/export.js": "./js/export.js?v=233",
+      "./js/firebase.js": "./js/firebase.js?v=233",
+      "./js/garmin.js": "./js/garmin.js?v=233",
+      "./js/geometry.js": "./js/geometry.js?v=233",
+      "./js/lanes.js": "./js/lanes.js?v=233",
+      "./js/loop.js": "./js/loop.js?v=233",
+      "./js/main.js": "./js/main.js?v=233",
+      "./js/map.js": "./js/map.js?v=233",
+      "./js/mapicons.js": "./js/mapicons.js?v=233",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=233",
+      "./js/modes.js": "./js/modes.js?v=233",
+      "./js/p2p.js": "./js/p2p.js?v=233",
+      "./js/panel.js": "./js/panel.js?v=233",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=233",
+      "./js/polyline.js": "./js/polyline.js?v=233",
+      "./js/profile.js": "./js/profile.js?v=233",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=233",
+      "./js/saved.js": "./js/saved.js?v=233",
+      "./js/listshare.js": "./js/listshare.js?v=233",
+      "./js/share.js": "./js/share.js?v=233",
+      "./js/shapes.js": "./js/shapes.js?v=233",
+      "./js/spot.js": "./js/spot.js?v=233",
+      "./js/surface.js": "./js/surface.js?v=233",
+      "./js/ui.js": "./js/ui.js?v=233"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=208"></script>
+  <script type="module" src="./js/main.js?v=233"></script>
 </body>
 </html>
