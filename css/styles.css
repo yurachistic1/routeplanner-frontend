@@ -630,7 +630,11 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
     z-index: 5; padding-top: calc(12px + env(safe-area-inset-top));
     bottom: calc(var(--modebar-h) + env(safe-area-inset-bottom)); padding-bottom: 12px;
   }
-  .list-open .credits, .list-open .hud-top, .list-open .locate-btn, .list-open .edit-pill { visibility: hidden; }
+  /* only where the list is (Loop, Saved): list-open is Loop's and stays
+     when you switch mode, so Loop comes back with its list as left, and
+     it hid the top bar and My location in A to B, Edit and GPS art
+     (2026-12-09, the user: after Saved's Edit from a shared list's link) */
+  body:not(:is([data-mode="art"], [data-mode="p2p"], [data-mode="edit"])).list-open :is(.credits, .hud-top, .locate-btn, .edit-pill) { visibility: hidden; }
   .vignette { display: none; }
 
   .deck { padding: 12px; border-radius: 24px; }
