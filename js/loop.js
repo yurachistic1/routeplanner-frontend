@@ -243,9 +243,14 @@ export function createLoopMode(map, mapReady, opts) {
       const routes = await fetchRoutes(state.start.lat, state.start.lng, km);
       if (routes === null) throw new UserError("Can't reach the server. Check your connection and try again.");
       if (!routes.length) throw new UserError("No routes found from here. Try another start point.");
+      // Where no loop was found at all, the server offers runs out and back
+      // the same way instead (2026-12-11, the user): never beside loops.
+      // They're loops to everything else (Saved, links, Garmin), named so.
+      const outAndBack = routes.some((r) => r.outAndBack);
       await showRoutes(
         routes.map((r) => ({
           kind: "loop", // saved with a favourite, so it's known later
+          ...(r.outAndBack && { name: "Out and back" }),
           distance: r.distance, raw: r.path.map(([lat, lon]) => [lon, lat]),
           surface: fromApi(r.surface), // what the ground is like (js/surface.js)
           // heights (see js/profile.js); missing where the map has none
@@ -253,6 +258,7 @@ export function createLoopMode(map, mapReady, opts) {
         })),
         { target: km, start: state.start },
       );
+      if (outAndBack) toast("No loops from here, so these go out and back.");
     } catch (err) {
       toast(err instanceof UserError ? err.message : "Couldn't get routes. Check your connection.");
       console.error(err);

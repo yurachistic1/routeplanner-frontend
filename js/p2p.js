@@ -108,7 +108,7 @@ export function offerName({ route: r, kind, number, name, list }) {
   if (kind === "favourite") return r?.name ?? `${list ?? "Saved route"} #${number}`;
   if (kind === "shared") return name || "Shared route";
   if (kind === "art") return r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "GPS art";
-  return `Loop #${number}`;
+  return `${r?.name ?? "Loop"} #${number}`; // "Out and back #02" where no loop was found
 }
 // What it is itself: a favourite or a shared link's route keeps its own
 // kind (one saved before kinds were has none, and keeps none).
