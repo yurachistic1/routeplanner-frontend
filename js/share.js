@@ -14,6 +14,7 @@
 // viewer, where anyone can save them, or the whole list, as their own.
 
 import { SHARE_BASE } from "./api.js";
+import { comesBack } from "./geometry.js";
 
 const auth = (token) => (token ? { Authorization: `Bearer ${token}` } : {});
 
@@ -127,9 +128,9 @@ export function createShare({ account }) {
       const kept = await fetchShared(id);
       const route = account.viewerRoute(kept);
       if (kept.place) account.rememberPlace([route.start[1], route.start[0]], kept.place);
-      const what = route.kind === "loop" ? "Loop" : route.kind === "art" ? (route.shape ? route.shape[0].toUpperCase() + route.shape.slice(1) : "GPS art") : "Route";
+      const what = route.kind === "loop" ? (comesBack(route.raw) ? "Out and back" : "Loop") : route.kind === "art" ? (route.shape ? route.shape[0].toUpperCase() + route.shape.slice(1) : "GPS art") : "Route";
       // the name it was shared with, if it has one
-      const name = kept.name ? kept.name : kept.place ? `${what} from ${kept.place}` : `Shared ${what === "Loop" || what === "Route" ? what.toLowerCase() : `${what} route`}`;
+      const name = kept.name ? kept.name : kept.place ? `${what} from ${kept.place}` : `Shared ${what === "Loop" || what === "Route" || what === "Out and back" ? what.toLowerCase() : `${what} route`}`;
       await app.showRoutes([route], { start: route.start, shared: name });
     } catch (err) {
       console.error(err);

@@ -108,6 +108,20 @@ export const segLength = (a, b) => Math.hypot((b[0] - a[0]) * mLon(a[1]), (b[1] 
 // metres: then its start marker stands for its finish too.
 export const endsMeet = (pts) => pts.length < 2 || segLength(pts[0], pts.at(-1)) < 5;
 
+// Whether a line ([lon, lat] points) comes back exactly the way it went,
+// each point the same as the one as far from the other end: a loop-kind
+// route like that is an out-and-back, offered where no loop was found
+// (2026-12-11). Saved and shared lines keep every point, so it holds for
+// them too; nothing else needs keeping.
+export function comesBack(pts) {
+  const n = pts?.length ?? 0;
+  if (n < 3) return false;
+  for (let i = 0, j = n - 1; i < j; i++, j--) {
+    if (Math.abs(pts[i][0] - pts[j][0]) > 1e-7 || Math.abs(pts[i][1] - pts[j][1]) > 1e-7) return false;
+  }
+  return true;
+}
+
 // The point a fraction f of the way along the line.
 export function pointAlong(pts, f) {
   let want = f * lineLength(pts);

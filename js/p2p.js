@@ -41,7 +41,7 @@
 // these (see "Edit").
 
 import { LEGS_BASE } from "./api.js";
-import { keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
+import { comesBack, keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
 import { routeFeatures, routePieces, samePoint } from "./lanes.js";
 import { boundsOf, fitZoom, frameOnMap, setSourceVisible, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { createSmoother } from "./panel.js";
@@ -108,7 +108,7 @@ export function offerName({ route: r, kind, number, name, list }) {
   if (kind === "favourite") return r?.name ?? `${list ?? "Saved route"} #${number}`;
   if (kind === "shared") return name || "Shared route";
   if (kind === "art") return r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "GPS art";
-  return `${r?.name ?? "Loop"} #${number}`; // "Out and back #02" where no loop was found
+  return `${comesBack(r?.raw) ? "Out and back" : "Loop"} #${number}`; // "Out and back #02" where no loop was found
 }
 // What it is itself: a favourite or a shared link's route keeps its own
 // kind (one saved before kinds were has none, and keeps none).

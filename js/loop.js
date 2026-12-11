@@ -18,7 +18,7 @@
 //   has-info (the route has info to show), info-open
 
 import { API_BASE } from "./api.js";
-import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet } from "./geometry.js";
+import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet, comesBack } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
 import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
@@ -122,7 +122,7 @@ export const shapeLabel = (name) => name[0].toUpperCase() + name.slice(1);
 const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const RENAME_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 export function routeCard({ raw, distance, kind, shape, place, name }) {
-  const what = kind === "art" ? (shape ? shapeLabel(shape) : "GPS art") : kind === "loop" ? "loop" : "route";
+  const what = kind === "art" ? (shape ? shapeLabel(shape) : "GPS art") : kind === "loop" ? (comesBack(raw) ? "out and back" : "loop") : "route";
   const text = name ? escHtml(name) : `${escHtml(what)}${place ? ` · ${escHtml(place)}` : ""}`;
   return `${thumbnail(raw, 40)}<div class="save-route-text"><b>${(distance / 1000).toFixed(2)}<small> km</small></b> <span>${text}</span></div>
     <button class="icon-btn close-btn route-rename" type="button" aria-label="Rename route">${RENAME_ICON}</button>`;
@@ -245,12 +245,11 @@ export function createLoopMode(map, mapReady, opts) {
       if (!routes.length) throw new UserError("No routes found from here. Try another start point.");
       // Where no loop was found at all, the server offers runs out and back
       // the same way instead (2026-12-11, the user): never beside loops.
-      // They're loops to everything else (Saved, links, Garmin), named so.
-      const outAndBack = routes.some((r) => r.outAndBack);
+      // They're loops to everything else, told apart by their line (comesBack).
+      const noLoops = routes.some((r) => r.outAndBack);
       await showRoutes(
         routes.map((r) => ({
           kind: "loop", // saved with a favourite, so it's known later
-          ...(r.outAndBack && { name: "Out and back" }),
           distance: r.distance, raw: r.path.map(([lat, lon]) => [lon, lat]),
           surface: fromApi(r.surface), // what the ground is like (js/surface.js)
           // heights (see js/profile.js); missing where the map has none
@@ -258,7 +257,7 @@ export function createLoopMode(map, mapReady, opts) {
         })),
         { target: km, start: state.start },
       );
-      if (outAndBack) toast("No loops from here, so these go out and back.");
+      if (noLoops) toast("No loops from here, so these go out and back.");
     } catch (err) {
       toast(err instanceof UserError ? err.message : "Couldn't get routes. Check your connection.");
       console.error(err);
@@ -452,6 +451,10 @@ export function createLoopMode(map, mapReady, opts) {
   $("back")?.addEventListener("click", goBack);
 
   // ----- list -----
+  // A loop-kind route that comes back the way it went: offered where no loop
+  // was found (2026-12-11). Not a name of its own: Export names it as loops
+  // are named, and its row shows its place instead where it has one (Saved).
+  const outAndBack = (r) => r.kind === "loop" && comesBack(r.raw);
   const icon = (path) => `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const HEART = (i, on) => `<button class="ri-action ri-heart${on ? " on" : ""}" data-i="${i}" aria-label="Save this route" aria-pressed="${on}"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" stroke-linejoin="miter"/></svg></button>`;
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -481,7 +484,7 @@ export function createLoopMode(map, mapReady, opts) {
       return `<li class="route-cell" data-id="${r.id ?? r.i}"><button class="route-item" data-i="${r.i}">
         ${thumbnail(r.raw, 48)}
         <span class="ri-dist">${km(r.distance)}<small> km</small></span>
-        <span class="ri-meta"><span class="ri-num">${number(r.i)}</span>${dir ? `<span class="ri-dir" aria-label="heads ${DIR_NAMES[dir.name]}">${DIR_ICON(dir.bearing)}${dir.name}</span>` : ""}${r.name ? `<span class="ri-place ri-name" title="${esc(r.name)}">${esc(r.name)}</span>` : r.place ? `<span class="ri-place" data-key="${r.place}"></span>` : ""}</span>
+        <span class="ri-meta"><span class="ri-num">${number(r.i)}</span>${dir ? `<span class="ri-dir" aria-label="heads ${DIR_NAMES[dir.name]}">${DIR_ICON(dir.bearing)}${dir.name}</span>` : ""}${r.name ? `<span class="ri-place ri-name" title="${esc(r.name)}">${esc(r.name)}</span>` : r.place ? `<span class="ri-place" data-key="${r.place}"></span>` : outAndBack(r) ? `<span class="ri-place ri-name">Out and back</span>` : ""}</span>
         <span class="ri-stats">${r.climb == null ? "" : `<span class="ri-climb" aria-label="${Math.round(r.climb)} metres of climb">${CLIMB_ICON}${Math.round(r.climb)}<small> m</small></span>`}${soft == null ? "" : `<span class="ri-soft" aria-label="${(soft / 1000).toFixed(1)} km of soft ground"><i aria-hidden="true"></i>${(soft / 1000).toFixed(1)}<small> km</small></span>`}</span>
       </button>${state.favourites && o.onRouteMenu ? MORE(r.i) : o.onRouteAction ? HEART(r.i, !!o.isFavourite?.(r)) : ""}</li>`;
     }).join("");
@@ -870,7 +873,7 @@ export function createLoopMode(map, mapReady, opts) {
     const r = state.routes[state.index];
     if ($("route-title")) $("route-title").textContent = number(state.index);
     // "Morning loop · 02 / 37" for a saved route with a name of its own, else "Route 02 / 37"
-    if ($("route-word")) $("route-word").textContent = r.name ? `${r.name} ·` : "Route";
+    if ($("route-word")) $("route-word").textContent = r.name ? `${r.name} ·` : outAndBack(r) ? "Out and back ·" : "Route";
     if ($("route-distance")) $("route-distance").textContent = km(r.distance);
     renderInfo(r);
     for (const b of document.querySelectorAll(".route-item")) {
