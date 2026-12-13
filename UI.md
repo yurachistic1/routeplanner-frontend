@@ -4,6 +4,8 @@ The app's design system for everything you tap, read or type into: **Tonal**, ch
 
 **This file is the rulebook for every addition to the UI** (the user, 2026-11-14: surfaces must stay readable, usable and consistent, and reuse the existing designs in a way that makes sense). Read it before adding or changing any control, panel or text. Keep it up to date: a new kind of control is written up here as part of the same change.
 
+**Its dictionary is `_glossary.html`** (2026-12-13, the user): the names of the pieces on screen (panel, sheet, chip, toggle, toast, …), each with a plain explanation, a live example built with the app's own CSS, where it is in Runthe and its class. Only pieces the app uses. A new kind of control gets its entry there in the same change as here. The `_` keeps it off the published site (GitHub Pages skips such files); open it on the local server at `http://localhost:5173/_glossary.html`. Its anchors start with `g-` so they can't pick up the app's `#id` rules.
+
 ## Principles
 
 1. **Readable.** Text meets the contrast and size rules below on the surface it actually sits on (panel, card, map). Nothing to read sits straight on the map without a panel behind it.
@@ -13,6 +15,7 @@ The app's design system for everything you tap, read or type into: **Tonal**, ch
 
 ## Adding something new: checklist
 
+- Is it a new kind of piece? Then it gets an entry in `_glossary.html` too.
 - Which role or pattern is it? Use its class (`.btn-*`, `.icon-btn`, `.chip`, card) rather than new CSS. A pattern from "Not built yet" below gets built as written there.
 - Colours only from the `:root` tokens (`css/tonal.css`); no new hex values in components. Lime is for the main step and for selected or on; pink only for problems (the toast), the start of a route and the logo's dot (the filled bookmark was pink until 2026-12-08, and is lime on olive now: the user found pink jarring once it was no longer a heart); amber only for warnings; red only for danger. The map and its icons have colours of their own (The map, below).
 - Sentence case, no arrows, one primary per panel.
