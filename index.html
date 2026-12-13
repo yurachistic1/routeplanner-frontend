@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=145" rel="stylesheet" />
+  <link href="./css/styles.css?v=146" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -85,6 +85,9 @@
     <button class="map-pill edit-pill" id="edit-route" type="button" title="Edit this route">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>Edit
     </button>
+    <!-- A shared link opening (js/main.js "shared"): in place of Loop's
+         planning until its route or list is in. -->
+    <p class="shared-opening" role="status"><span class="spin" aria-hidden="true"></span><span id="shared-opening-text">Opening the shared route…</span></p>
     <div class="setup">
       <button class="btn btn-secondary back" id="back" aria-label="Back to routes"><span id="back-label">Back to routes</span><span class="back-short" aria-hidden="true">Back</span><kbd>Esc</kbd></button>
       <div class="dial">
@@ -592,37 +595,37 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=236",
-      "./js/api.js": "./js/api.js?v=236",
-      "./js/art.js": "./js/art.js?v=236",
-      "./js/editbutton.js": "./js/editbutton.js?v=236",
-      "./js/export.js": "./js/export.js?v=236",
-      "./js/firebase.js": "./js/firebase.js?v=236",
-      "./js/garmin.js": "./js/garmin.js?v=236",
-      "./js/geometry.js": "./js/geometry.js?v=236",
-      "./js/lanes.js": "./js/lanes.js?v=236",
-      "./js/loop.js": "./js/loop.js?v=236",
-      "./js/main.js": "./js/main.js?v=236",
-      "./js/map.js": "./js/map.js?v=236",
-      "./js/mapicons.js": "./js/mapicons.js?v=236",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=236",
-      "./js/modes.js": "./js/modes.js?v=236",
-      "./js/p2p.js": "./js/p2p.js?v=236",
-      "./js/panel.js": "./js/panel.js?v=236",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=236",
-      "./js/polyline.js": "./js/polyline.js?v=236",
-      "./js/profile.js": "./js/profile.js?v=236",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=236",
-      "./js/saved.js": "./js/saved.js?v=236",
-      "./js/listshare.js": "./js/listshare.js?v=236",
-      "./js/share.js": "./js/share.js?v=236",
-      "./js/shapes.js": "./js/shapes.js?v=236",
-      "./js/spot.js": "./js/spot.js?v=236",
-      "./js/surface.js": "./js/surface.js?v=236",
-      "./js/ui.js": "./js/ui.js?v=236"
+      "./js/account.js": "./js/account.js?v=237",
+      "./js/api.js": "./js/api.js?v=237",
+      "./js/art.js": "./js/art.js?v=237",
+      "./js/editbutton.js": "./js/editbutton.js?v=237",
+      "./js/export.js": "./js/export.js?v=237",
+      "./js/firebase.js": "./js/firebase.js?v=237",
+      "./js/garmin.js": "./js/garmin.js?v=237",
+      "./js/geometry.js": "./js/geometry.js?v=237",
+      "./js/lanes.js": "./js/lanes.js?v=237",
+      "./js/loop.js": "./js/loop.js?v=237",
+      "./js/main.js": "./js/main.js?v=237",
+      "./js/map.js": "./js/map.js?v=237",
+      "./js/mapicons.js": "./js/mapicons.js?v=237",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=237",
+      "./js/modes.js": "./js/modes.js?v=237",
+      "./js/p2p.js": "./js/p2p.js?v=237",
+      "./js/panel.js": "./js/panel.js?v=237",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=237",
+      "./js/polyline.js": "./js/polyline.js?v=237",
+      "./js/profile.js": "./js/profile.js?v=237",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=237",
+      "./js/saved.js": "./js/saved.js?v=237",
+      "./js/listshare.js": "./js/listshare.js?v=237",
+      "./js/share.js": "./js/share.js?v=237",
+      "./js/shapes.js": "./js/shapes.js?v=237",
+      "./js/spot.js": "./js/spot.js?v=237",
+      "./js/surface.js": "./js/surface.js?v=237",
+      "./js/ui.js": "./js/ui.js?v=237"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=236"></script>
+  <script type="module" src="./js/main.js?v=237"></script>
 </body>
 </html>

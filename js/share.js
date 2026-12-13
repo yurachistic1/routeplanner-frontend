@@ -120,34 +120,45 @@ export function createShare({ account }) {
   }
 
   // Opens a shared route in loop mode's route viewer (app: createLoopMode's),
-  // named in the top bar as the Export dialog and Shared links name it,
-  // without the distance, which shows under it: "Loop from Regent's Park",
-  // "Route from King's Cross" (A to B), "Heart from Paddington" (GPS art).
-  async function openShared(id, app) {
+  // shown in the shared link's own view (js/main.js "shared"), named in the
+  // top bar as the Export dialog and Shared links name it, without the
+  // distance, which shows under it: "Loop from Regent's Park", "Route from
+  // King's Cross" (A to B), "Heart from Paddington" (GPS art). wanted():
+  // whether the view is still showing once the route is in (a mode chosen
+  // meanwhile left it). Resolves to whether it was shown.
+  async function openShared(id, app, { wanted = () => true } = {}) {
     try {
       const kept = await fetchShared(id);
+      if (!wanted()) return false;
       const route = account.viewerRoute(kept);
       if (kept.place) account.rememberPlace([route.start[1], route.start[0]], kept.place);
       const what = route.kind === "loop" ? (comesBack(route.raw) ? "Out and back" : "Loop") : route.kind === "art" ? (route.shape ? route.shape[0].toUpperCase() + route.shape.slice(1) : "GPS art") : "Route";
       // the name it was shared with, if it has one
       const name = kept.name ? kept.name : kept.place ? `${what} from ${kept.place}` : `Shared ${what === "Loop" || what === "Route" || what === "Out and back" ? what.toLowerCase() : `${what} route`}`;
       await app.showRoutes([route], { start: route.start, shared: name });
+      return true;
     } catch (err) {
       console.error(err);
       app.toast(err.status === 410 ? "The person who shared this route has deleted its link."
         : err.status === 404 ? "This link has expired, so its route can't be shown."
         : "Couldn't open the shared route. Check your connection and try again.");
+      return false;
     }
   }
 
-  // Opens a shared list in loop mode's route viewer: its routes, newest
-  // first as its owner has them, under the list's name, each to save (a
-  // copy of your own) or edit, and Save list for them all (js/saved.js).
-  // Nothing says who shared it.
-  async function openSharedList(id, app) {
+  // Opens a shared list in loop mode's route viewer, in the shared link's
+  // own view as a route's: its routes, newest first as its owner has them,
+  // under the list's name, each to save (a copy of your own) or edit, and
+  // Save list for them all (js/saved.js). Nothing says who shared it.
+  // wanted and what it resolves to: as openShared's.
+  async function openSharedList(id, app, { wanted = () => true } = {}) {
     try {
       const kept = await fetchSharedList(id);
-      if (!kept.routes?.length) return app.toast("There are no routes in this shared list yet.");
+      if (!wanted()) return false;
+      if (!kept.routes?.length) {
+        app.toast("There are no routes in this shared list yet.");
+        return false;
+      }
       const routes = kept.routes.map((k) => {
         const r = account.viewerRoute(k);
         if (k.place) account.rememberPlace([r.start[1], r.start[0]], k.place);
@@ -155,11 +166,13 @@ export function createShare({ account }) {
       });
       await app.showRoutes(routes, { start: routes[0].start, sharedList: { id, name: kept.name || "Shared list" } });
       account.namePlaces(routes);
+      return true;
     } catch (err) {
       console.error(err);
       app.toast(err.status === 410 ? "The person who shared this list has deleted its link."
         : err.status === 404 ? "There's no list at this link. Check it's complete."
         : "Couldn't open the shared list. Check your connection and try again.");
+      return false;
     }
   }
 
