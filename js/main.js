@@ -193,6 +193,8 @@ const favourites = {
   sheet: (r, how) => saved.openSheet(r, how), // A to B's, once saved: how.remove is its own removal
   remove: (r, how) => account.removeRoute(r, how),
   has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
+  idOf: (r) => account.savedIdOf(r), // the saved route r is, or null: Edit edits it in place, from any mode
+  duplicate: (r) => account.duplicate(r), // Edit a copy: resolves to the copy's id, or null
   nameOf: (r) => account.nameOf(r), // a saved route's own name, as it is now
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
@@ -274,7 +276,8 @@ registerMode("p2p", createP2PMode(map, ready, { ...p2pOptions, addP2PLayers: p2p
 // a GPX file.
 // The route on screen in mode from, for Edit: a found loop, a favourite, a
 // shared link's route (in loop mode's viewer, named as its top bar names
-// it), GPS art.
+// it), GPS art. Any of them that's saved is edited in place, wherever it's
+// opened from (2026-12-13, the user; until then only a favourite was).
 function routeOnScreen(from) {
   if (from === "loop" || from === "favourites") {
     const route = app.currentRoute();
@@ -293,7 +296,7 @@ const editMode = createP2PMode(map, ready, { ...p2pOptions, mode: "edit", source
 registerMode("edit", editMode);
 // The Edit button on the route on screen in Loop, Favourites and GPS art
 // (2026-12-07, the user), straight into Edit with it
-createEditButton({ routeOnScreen, edit: editMode, currentMode, setMode });
+createEditButton({ routeOnScreen, edit: editMode, favourites, currentMode, setMode });
 
 // ----- the shelf of modes along the bottom -----
 // The favourites heart sits in the middle.

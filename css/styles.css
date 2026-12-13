@@ -1163,6 +1163,10 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
 .edit-card .btn { width: 100%; }
 .edit-card .btn.edit-back { width: auto; }
 .edit-card :is(.btn, .edit-or)[hidden] { display: none; }
+/* what editing will do (2026-12-13): a second note under the first, the
+   card's gap between them; Edit a copy busy while the copy is made */
+.edit-note:has(+ .edit-note:not([hidden])) { margin-bottom: 0; }
+.edit-card .btn[aria-busy="true"] { pointer-events: none; cursor: progress; }
 .edit-or { margin: -2px 0; text-align: center; font-size: 14px; color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { body[data-mode="edit"].edit-empty .edit-start { transition: none; } }
 /* laptops: the shelf floats under where the panel was, so the dim covers it all */
@@ -1343,6 +1347,8 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .save-route b small { font-size: 13px; color: var(--dim); }
 .save-route span { font-size: 15px; color: var(--dim); }
 .save-label { margin: 2px 0 -6px; font-size: 14px; font-weight: 600; color: var(--dim); }
+/* A to B and Edit: saved, the route follows its changes (2026-12-13) */
+.save-follows { margin: -4px 0 0; font-size: 15px; line-height: 1.45; color: var(--dim); }
 /* the lists to pick from: settings rows with a radio at the end */
 .save-picks { max-height: min(46dvh, 340px); overflow-y: auto; }
 .save-pick { width: 100%; gap: 12px; padding: 0 14px 0 12px; border: 0; text-align: left; cursor: pointer; }

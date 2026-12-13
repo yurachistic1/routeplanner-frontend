@@ -110,6 +110,25 @@ export function offerName({ route: r, kind, number, name, list }) {
   if (kind === "art") return r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "GPS art";
   return `${comesBack(r?.raw) ? "Out and back" : "Loop"} #${number}`; // "Out and back #02" where no loop was found
 }
+// What editing does to the route on offer, said on Edit's choice and the
+// Edit button's question (the user, 2026-12-13: editing a saved route in
+// place, with nothing saying so, surprised them): a saved route is changed
+// itself, as the edits are made; any other is left as it is, the edits
+// making a new route that's lost unless saved or exported.
+export const SAVED_FATE = "This is one of your saved routes. Your edits change it as you make them, with no separate Save. To keep the original too, edit a copy.";
+export const UNSAVED_FATE = "Your edits make a new route and leave the original as it is. The new one isn't saved: save it or export it, or your changes will be lost when you close or reload the page.";
+// Edit a copy's button while the copy is made in Saved (Edit's choice and
+// the Edit button's question): busy with the spinner, as the export
+// dialog's buttons are. label: its words at rest.
+export function copyBusy(btn, on, label = "Edit a copy") {
+  if (on) {
+    btn.setAttribute("aria-busy", "true");
+    btn.innerHTML = `<span class="spin" aria-hidden="true"></span>Making a copy…`;
+  } else {
+    btn.removeAttribute("aria-busy");
+    btn.textContent = label;
+  }
+}
 // What it is itself: a favourite or a shared link's route keeps its own
 // kind (one saved before kinds were has none, and keeps none).
 const ownKind = ({ route: r, kind }) => (kind === "favourite" || kind === "shared" ? r.kind ?? "unknown" : kind);
@@ -1937,12 +1956,13 @@ export function createP2PMode(map, mapReady, opts) {
   // screen is no longer that saved one).
   $("p2p-fav").addEventListener("click", own(() => {
     if (!route) return;
-    if (isSaved()) return opts.favourites.sheet(favouriteOf(route), { remove: unsave });
+    // follows: the sheet says changes from now on save to it (the user, 2026-12-13)
+    if (isSaved()) return opts.favourites.sheet(favouriteOf(route), { remove: unsave, follows: true });
     // favourites hold routes up to 1,050 km (firestore.rules); A to B can go further
     if (route.distance > MAX_SAVED_M) return toast(TOO_LONG);
     session.link = newId();
     tooLongSaid = false;
-    opts.favourites.bookmark(favouriteOf(route));
+    opts.favourites.bookmark(favouriteOf(route), { follows: true });
   }));
   function unsave() {
     if (!isSaved()) return;
@@ -2018,10 +2038,17 @@ export function createP2PMode(map, mapReady, opts) {
   // A to B for a route it's given. Coming in with a route on screen (a
   // loop, a favourite, GPS art), it offers that or a GPX file; with none,
   // a GPX file. It resumes what it was editing; Clear empties it and the
-  // choice comes back. A favourite is edited in place (saved as it
-  // changes); a loop, GPS art or a GPX file is a copy held here until
-  // hearted, gone on reload, and never changes what Loop or GPS art show.
-  let offer = null; // { route, kind: "loop" | "art" | "favourite" }
+  // choice comes back. A saved route is edited in place (saved as it
+  // changes), wherever it was opened from: Saved, or Loop, GPS art or a
+  // shared link once it's saved (2026-12-13, the user: a loop saved in Loop
+  // came here as a copy, its bookmark empty, and saving it made a second
+  // one). Edit a copy duplicates it in Saved first and edits the copy. A
+  // route not saved, or a GPX file, is a copy held here until saved, gone
+  // on reload, and never changes what Loop or GPS art show. The card says
+  // which (the user, 2026-12-13: editing in place came as a surprise).
+  let offer = null; // { route, kind: "loop" | "art" | "favourite" | "shared" }
+  // the saved route the offer is (its id), or null
+  const savedOf = (o) => opts.favourites.idOf?.(o.route) ?? null;
   const MAX_GPX_M = 1000000; // the longest GPX taken (2026-11-30, the user: trying 1,000 km; it was 100)
   const MAX_GPX_BYTES = 50e6; // and the biggest file (a 1,000 km recording, a point a second: ~31 MB)
   const MAX_GPX_POINTS = 20000; // a file's line is simplified to at most this many points, to draw quickly
@@ -2031,9 +2058,13 @@ export function createP2PMode(map, mapReady, opts) {
   // its name highlighted (Loop #03, Favourite #37, GPS art's shape) and a
   // line with its distance and where it starts (and finishes, when that's
   // elsewhere), places named as the route list and export dialog name them.
+  // Under it, what editing will do to it: the saved route itself, with Edit
+  // a copy, or a new route to save or export (SAVED_FATE, UNSAVED_FATE).
   function renderOffer() {
     const has = !!offer;
-    $("edit-this").hidden = $("edit-or").hidden = $("edit-name").hidden = !has;
+    $("edit-this").hidden = $("edit-or").hidden = $("edit-name").hidden = $("edit-fate").hidden = !has;
+    $("edit-copy").hidden = !has || !savedOf(offer);
+    if (has) $("edit-fate").textContent = savedOf(offer) ? SAVED_FATE : UNSAVED_FATE;
     $("edit-upload").classList.toggle("btn-primary", !has); // one primary in the card
     $("edit-upload").classList.toggle("btn-secondary", has);
     $("edit-back").hidden = !undos.length; // after a Clear: back to the route
@@ -2070,6 +2101,19 @@ export function createP2PMode(map, mapReady, opts) {
   }
   if (EDIT) {
     $("edit-this").addEventListener("click", own(() => offer && editRoute(offer)));
+    // Edit a copy: the saved route on offer duplicated in Saved (just after
+    // it, in its list), and the copy edited in place, the original left as
+    // it is
+    $("edit-copy").addEventListener("click", own(async () => {
+      const o = offer, btn = $("edit-copy");
+      if (!o || btn.getAttribute("aria-busy") === "true") return;
+      copyBusy(btn, true);
+      const id = await opts.favourites.duplicate(o.route); // null: the toast said why
+      copyBusy(btn, false);
+      if (id && offer === o && mine() && !state.points.length) editRoute(o, { copyId: id });
+    }));
+    // the offer turning saved or not (signed in, saved or removed elsewhere)
+    opts.favourites.onChange(() => { if (mine() && !state.points.length) renderOffer(); });
     // Back, after a Clear: the route as it was (Undo), framed as when it was
     // opened
     $("edit-back").addEventListener("click", own(() => {
@@ -2084,15 +2128,19 @@ export function createP2PMode(map, mapReady, opts) {
       if (file) await openGpx(file);
     }));
   }
-  function editRoute(o) {
-    const { route: r, kind } = o;
-    const fav = kind === "favourite";
+  // copyId: Edit a copy's, the copy just made in Saved, which is edited in
+  // place instead of the route on offer.
+  function editRoute(o, { copyId = null } = {}) {
+    const { route: r } = o;
+    // A saved route, from any mode, is that saved route here, saved as it
+    // changes (its bookmark filled, as it was where it came from).
+    const link = copyId ?? savedOf(o);
     // Every leg Shortest, so moving a point re-routes it as Shortest (the
     // user, 2026-11-29): loops were Pleasant until then, and a nudge could
     // change a 5 km loop by 3 km, as Pleasant between two points needn't
     // follow the line the loop router drew. GPS art hugs its shape anyway.
     // title: what it was, for the Edit button's question (js/editbutton.js)
-    load(r, { routing: "shortest", kind: ownKind(o), link: fav ? r.id : null, shape: r.shape ?? null, title: offerName(o) });
+    load(r, { routing: "shortest", kind: ownKind(o), link, shape: r.shape ?? null, title: copyId ? `Copy of ${offerName(o)}` : offerName(o) });
   }
   // A GPX file's track (or its route points), segments end to end, with
   // heights where every point has one; up to MAX_GPX_M. Read here, sent
@@ -2412,7 +2460,8 @@ export function createP2PMode(map, mapReady, opts) {
   const holding = () => state.points.length > 0;
   // its title: a saved route's own name as it is now (renamed meanwhile, from Export), or what it was offered as
   const heldRoute = () => holding() && { title: (isSaved() && opts.favourites.nameOf?.(favouriteOf(route))) || session.title || "Your route", distance: route?.distance ?? 0, saved: isSaved() };
-  const openOffer = () => offer && editRoute(offer);
+  // copyId: the copy the Edit button's Edit a copy made of it
+  const openOffer = ({ copyId = null } = {}) => offer && editRoute(offer, { copyId });
 
   return { enter, leave, prepare, canFocus, focus, keepsView: holding, holding, heldRoute, openOffer };
 }

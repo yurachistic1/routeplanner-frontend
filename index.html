@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=144" rel="stylesheet" />
+  <link href="./css/styles.css?v=145" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -294,22 +294,27 @@
       <p class="edit-title" id="edit-title">Edit a route</p>
       <p class="edit-name" id="edit-name" hidden></p>
       <p class="edit-note" id="edit-note"></p>
+      <p class="edit-note" id="edit-fate" hidden></p>
       <button class="btn btn-primary" id="edit-this" type="button" hidden>Edit this route</button>
+      <button class="btn btn-secondary" id="edit-copy" type="button" hidden>Edit a copy</button>
       <p class="edit-or" id="edit-or" aria-hidden="true" hidden>or</p>
       <button class="btn btn-secondary" id="edit-upload" type="button">Upload a GPX file</button>
       <input type="file" id="edit-file" accept=".gpx,application/gpx+xml" hidden>
     </div>
   </div>
 
-  <!-- The Edit button's question, when Edit holds a route already
-       (js/editbutton.js): what's being edited, then this one instead or
-       Cancel. Edit's choice card, as a dialog over the mode you're in. -->
-  <dialog id="edit-swap" class="sheet" aria-labelledby="edit-swap-title edit-swap-name" aria-describedby="edit-swap-note">
+  <!-- The Edit button's question (js/editbutton.js), when Edit holds a
+       route already: what's being edited, then this one instead or Cancel;
+       and when the route to edit is saved: that edits change it, with Edit
+       a copy. Edit's choice card, as a dialog over the mode you're in. -->
+  <dialog id="edit-swap" class="sheet" aria-labelledby="edit-swap-title edit-swap-name" aria-describedby="edit-swap-note edit-swap-also">
     <div class="edit-card">
       <p class="edit-title" id="edit-swap-title">You're editing</p>
       <p class="edit-name" id="edit-swap-name"></p>
       <p class="edit-note" id="edit-swap-note"></p>
+      <p class="edit-note" id="edit-swap-also" hidden></p>
       <button class="btn btn-primary" id="edit-swap-go" type="button">Edit this route instead</button>
+      <button class="btn btn-secondary" id="edit-swap-copy" type="button" hidden>Edit a copy</button>
       <button class="btn btn-secondary" id="edit-swap-cancel" type="button">Cancel</button>
     </div>
   </dialog>
@@ -526,6 +531,7 @@
           <button class="icon-btn close-btn sheet-close" id="save-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
         <div class="save-route" id="save-route"></div>
+        <p class="save-follows" id="save-follows" hidden>Changes you make from now on save to this route.</p>
         <p class="save-label" id="save-label">Add it to a list</p>
         <div class="rows save-picks" id="save-picks" role="radiogroup" aria-labelledby="save-label"></div>
         <button class="btn btn-secondary" id="save-new" type="button"><svg class="btn-plus" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
@@ -586,37 +592,37 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=235",
-      "./js/api.js": "./js/api.js?v=235",
-      "./js/art.js": "./js/art.js?v=235",
-      "./js/editbutton.js": "./js/editbutton.js?v=235",
-      "./js/export.js": "./js/export.js?v=235",
-      "./js/firebase.js": "./js/firebase.js?v=235",
-      "./js/garmin.js": "./js/garmin.js?v=235",
-      "./js/geometry.js": "./js/geometry.js?v=235",
-      "./js/lanes.js": "./js/lanes.js?v=235",
-      "./js/loop.js": "./js/loop.js?v=235",
-      "./js/main.js": "./js/main.js?v=235",
-      "./js/map.js": "./js/map.js?v=235",
-      "./js/mapicons.js": "./js/mapicons.js?v=235",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=235",
-      "./js/modes.js": "./js/modes.js?v=235",
-      "./js/p2p.js": "./js/p2p.js?v=235",
-      "./js/panel.js": "./js/panel.js?v=235",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=235",
-      "./js/polyline.js": "./js/polyline.js?v=235",
-      "./js/profile.js": "./js/profile.js?v=235",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=235",
-      "./js/saved.js": "./js/saved.js?v=235",
-      "./js/listshare.js": "./js/listshare.js?v=235",
-      "./js/share.js": "./js/share.js?v=235",
-      "./js/shapes.js": "./js/shapes.js?v=235",
-      "./js/spot.js": "./js/spot.js?v=235",
-      "./js/surface.js": "./js/surface.js?v=235",
-      "./js/ui.js": "./js/ui.js?v=235"
+      "./js/account.js": "./js/account.js?v=236",
+      "./js/api.js": "./js/api.js?v=236",
+      "./js/art.js": "./js/art.js?v=236",
+      "./js/editbutton.js": "./js/editbutton.js?v=236",
+      "./js/export.js": "./js/export.js?v=236",
+      "./js/firebase.js": "./js/firebase.js?v=236",
+      "./js/garmin.js": "./js/garmin.js?v=236",
+      "./js/geometry.js": "./js/geometry.js?v=236",
+      "./js/lanes.js": "./js/lanes.js?v=236",
+      "./js/loop.js": "./js/loop.js?v=236",
+      "./js/main.js": "./js/main.js?v=236",
+      "./js/map.js": "./js/map.js?v=236",
+      "./js/mapicons.js": "./js/mapicons.js?v=236",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=236",
+      "./js/modes.js": "./js/modes.js?v=236",
+      "./js/p2p.js": "./js/p2p.js?v=236",
+      "./js/panel.js": "./js/panel.js?v=236",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=236",
+      "./js/polyline.js": "./js/polyline.js?v=236",
+      "./js/profile.js": "./js/profile.js?v=236",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=236",
+      "./js/saved.js": "./js/saved.js?v=236",
+      "./js/listshare.js": "./js/listshare.js?v=236",
+      "./js/share.js": "./js/share.js?v=236",
+      "./js/shapes.js": "./js/shapes.js?v=236",
+      "./js/spot.js": "./js/spot.js?v=236",
+      "./js/surface.js": "./js/surface.js?v=236",
+      "./js/ui.js": "./js/ui.js?v=236"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=235"></script>
+  <script type="module" src="./js/main.js?v=236"></script>
 </body>
 </html>

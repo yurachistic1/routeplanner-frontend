@@ -1152,6 +1152,8 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     moveFavourite,
     // For other modes' bookmarks: r is { raw: [[lon, lat], ...], distance }.
     isFavourite: (r) => !!savedIdOf(r),
+    // the saved route r is, by id or line, or null (Edit edits it in place)
+    savedIdOf,
     onFavouritesChange(tell) { watchers.push(tell); },
     hasFavourites,
     showFavourites,
