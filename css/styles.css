@@ -1248,6 +1248,17 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
 @media (hover: hover) { .wp.wp-drag { cursor: grab; } }
 body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
 @media (prefers-reduced-motion: reduce) { .wp.wp-drag { transition: none; } }
+/* A point being placed (UI.md "Placing a point", 2026-12-14): the end it
+   will be, pale, slowly brightening and dimming until its leg is in; pale
+   and still where reduced motion is asked for. Hidden for its first 0.4 s:
+   the leg service answered within that nine times in ten (the 30 days to
+   2026-12-14), so a quick answer shows no in-between (the user: a dashed
+   line there flickered). A filter, as MapLibre sets markers' opacity
+   inline. Not draggable meanwhile. */
+.wp.wp-wait { animation: wp-wait-in .4s step-end, wp-wait 1.6s ease-in-out .4s infinite; }
+@keyframes wp-wait-in { from, to { filter: opacity(0); } }
+@keyframes wp-wait { 0%, 100% { filter: opacity(.35); } 50% { filter: opacity(.9); } }
+@media (prefers-reduced-motion: reduce) { .wp.wp-wait { animation: wp-wait-in .4s step-end; filter: opacity(.5); } }
 .wp-start {
   --k: var(--mk, 1);
   width: calc(18px * var(--k)); height: calc(18px * var(--k)); background: var(--pink); border: calc(3px * var(--k)) solid #fff;

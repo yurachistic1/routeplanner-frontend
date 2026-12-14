@@ -20,7 +20,7 @@
 // Like every mode it keeps to its own map source and layers ("art"), and
 // remembers where it was when you come back from the shelf.
 
-import { API_BASE } from "./api.js";
+import { API_BASE, noAnswer, search } from "./api.js";
 import { smoothLine, metresPerPixel, endsMeet } from "./geometry.js";
 import { setSourceVisible, finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
@@ -109,6 +109,11 @@ export function createArtMode(map, mapReady, opts) {
   renderShapes();
 
   // ----- search -----
+  // The live service's slowest answer in the 30 days to 2026-12-14 took
+  // 10.2 s (median 5.4 s): "Still working…" at 15 s, given up at 30 s.
+  const SLOW_MS = 15000, LIMIT_MS = 30000;
+  const busy = $("art-find").querySelector(".t2").lastChild; // "Searching…", while it searches
+  const BUSY = busy.textContent;
   async function find() {
     if (!state.shape) return toast("Pick an icon or draw a shape first");
     // The middle of the map you can see (clear of the top bar and the
@@ -124,7 +129,7 @@ export function createArtMode(map, mapReady, opts) {
     try {
       let res;
       try {
-        res = await fetch(`${API_BASE}/art`, {
+        res = await search(`${API_BASE}/art`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -132,9 +137,9 @@ export function createArtMode(map, mapReady, opts) {
             icon: state.shape.icon ? state.shape.name : undefined,
             where: whereRequest(),
           }),
-        });
-      } catch {
-        return toast("Can't reach the server. Check your connection and try again.");
+        }, { slowMs: SLOW_MS, limitMs: LIMIT_MS, onSlow: () => { busy.textContent = "Still working…"; } });
+      } catch (err) {
+        return toast(noAnswer(err));
       }
       if (res.status === 422) return toast("No map data here yet.");
       if (!res.ok) {
@@ -178,6 +183,7 @@ export function createArtMode(map, mapReady, opts) {
     } finally {
       body.classList.remove("loading");
       $("art-find").removeAttribute("disabled");
+      busy.textContent = BUSY;
     }
   }
   $("art-find").addEventListener("click", find);

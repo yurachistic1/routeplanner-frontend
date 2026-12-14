@@ -78,6 +78,10 @@ const HEIGHT_STEP_M = 5; // the route's heights are worked on this far apart, as
 // one tap (20 km takes it about a quarter of a second). Longer routes are
 // fine: place points on the way. The server refuses longer legs too.
 const MAX_LEG_M = 20000;
+// A point being placed or moved, or a leg re-routed, that has waited this
+// long for the leg service says so in the toast (2026-12-14): out of
+// signal a request can hang for minutes.
+const WAIT_NOTE_MS = 10000;
 
 /**
  * createP2PMode(map, mapReady, opts) wires up the A to B panel and returns
@@ -167,6 +171,11 @@ export function createP2PMode(map, mapReady, opts) {
   let taps = 0; // taps made, to number them
   const waiting = []; // the numbers of taps not placed yet, oldest first
   const dropped = new Set(); // ones Undo or Clear took back before they were
+  // The point a tap is placing while its leg (for the first point, its
+  // spot on a path) is worked out: { id, spot, note }, drawn where it was
+  // tapped, pale and pulsing (the user, 2026-12-14: out of signal on a
+  // train, taps showed nothing, then all came at once). null otherwise.
+  let placing = null;
   let route = null; // the whole route as one (whole()), for the profile, export and favourites
   let routeBounds = null; // its bounds, for when the vias' dots hide (syncVias)
   let pieces = []; // the route split for drawing (js/lanes.js)
@@ -251,20 +260,17 @@ export function createP2PMode(map, mapReady, opts) {
   // it is, off the paths (after a Freehand leg, or a start placed with
   // Freehand), and the leg starts with a straight line to the nearest one.
   // reach: how near a way to must be (reachAt, at the zoom of the tap).
-  // Freehand legs are asked too, for their heights; without an answer
-  // they're drawn all the same, with none.
+  // A Freehand leg asks nothing first (the user, 2026-12-14: with no
+  // signal you can go on tapping): its straight line at once, its heights
+  // and ground filled in when they come (heightsFor).
   async function routeLeg(tap, { routing, minimiseClimb, minimiseSoft }) {
     const { from, to, join, reach } = tap;
     const leg = { routing, minimiseClimb, minimiseSoft, tap, points: [from, to], elevation: null, surface: null };
-    let data;
-    try {
-      // the server doesn't use the settings on Freehand, so one answer does for every setting
-      const free = routing === "freehand";
-      data = await askLeg({ from: [from[1], from[0]], to: [to[1], to[0]], routing, minimiseClimb: !free && minimiseClimb, minimiseSoft: !free && !!minimiseSoft, join, reach });
-    } catch (err) {
-      if (routing === "freehand" && err.reason !== "too_far") return leg;
-      throw err;
+    if (routing === "freehand") {
+      heightsFor(from, to, join, reach);
+      return leg;
     }
+    const data = await askLeg({ from: [from[1], from[0]], to: [to[1], to[0]], routing, minimiseClimb, minimiseSoft: !!minimiseSoft, join, reach });
     return {
       ...leg,
       points: data.path.map(([lat, lon]) => [lon, lat]),
@@ -290,6 +296,63 @@ export function createP2PMode(map, mapReady, opts) {
     if (settings.routing !== "freehand" && far > 2 * NOWHERE_M && lineLength(leg.points) < NOWHERE_M) return { refused: "no_nearer", detail: {} };
     return { leg };
   }
+  // ----- Freehand heights, filled in -----
+  // A Freehand leg's heights and ground (the server's answer for it is the
+  // same straight line, with them) are asked for once it's drawn, and
+  // filled in wherever the leg still is: on screen, in Undo and Redo, in a
+  // selected leg's other routings. Not while a point is being placed or
+  // moved (a route changed under it would put it back): after. One that
+  // got no answer (no signal) is asked again with the next Freehand leg,
+  // or when the browser says it's online again. Not an Undo step.
+  const heightsDue = new Map(); // by request: { req, from, to, asking, tried }
+  const heightsIn = []; // answers to fill in: { from, to, elevation, surface }
+  let fillLater = 0;
+  function heightsFor(from, to, join, reach) {
+    const req = { from: [from[1], from[0]], to: [to[1], to[0]], routing: "freehand", minimiseClimb: false, minimiseSoft: false, join, reach };
+    const key = JSON.stringify(req);
+    if (!heightsDue.has(key)) heightsDue.set(key, { req, from, to, asking: false, tried: false });
+    askHeights();
+  }
+  function askHeights() {
+    for (const [key, due] of heightsDue) {
+      if (due.asking) continue;
+      // asked again: not if it's gone from the route meanwhile (the first time it isn't on it yet)
+      if (due.tried && !bareLegs().some((l) => filled(l, due))) { heightsDue.delete(key); continue; }
+      due.asking = due.tried = true;
+      askLeg(due.req).then((data) => {
+        heightsDue.delete(key);
+        heightsIn.push({ from: due.from, to: due.to, elevation: data.elevation?.length > 1 ? data.elevation : null, surface: data.surface?.spans?.length ? data.surface.spans : null });
+        fillHeights();
+      }, (err) => {
+        if (SETTLED.has(err.reason)) heightsDue.delete(key); // never coming
+        else due.asking = false;
+      });
+    }
+  }
+  addEventListener("online", askHeights);
+  // Every leg there is to fill in, wherever it is.
+  const bareLegs = () => [state.legs, ...undos.map((e) => e.legs), ...redos.map((e) => e.legs), [...pickLegs.values()]].flat();
+  // Leg l with heights h filled in (its line either way round: Reverse), or null if it isn't that bare Freehand leg.
+  function filled(l, h) {
+    if (l.routing !== "freehand" || l.elevation || l.surface || l.points.length !== 2) return null;
+    if (samePoint(l.points[0], h.from) && samePoint(l.points[1], h.to)) return { ...l, elevation: h.elevation, surface: h.surface };
+    if (samePoint(l.points[0], h.to) && samePoint(l.points[1], h.from)) return { ...l, elevation: h.elevation && [...h.elevation].reverse(), surface: h.surface };
+    return null;
+  }
+  function fillHeights() {
+    clearTimeout(fillLater);
+    if (!heightsIn.length) return;
+    if (held || waiting.length) return void (fillLater = setTimeout(fillHeights, 300));
+    const ins = heightsIn.splice(0);
+    const one = (l) => ins.reduce((got, h) => got ?? filled(l, h), null);
+    const fill = (legs) => (legs.some(one) ? legs.map((l) => one(l) ?? l) : legs);
+    const before = state.legs;
+    state.legs = fill(state.legs);
+    for (const e of [...undos, ...redos]) e.legs = fill(e.legs);
+    for (const [k, l] of pickLegs) pickLegs.set(k, one(l) ?? l);
+    if (state.legs !== before) render(); // saved too, if it's a saved route
+  }
+
   // Where a Pleasant or Shortest route can start near a tap: on the nearest
   // way it can route on, within TAP_PX, so a start can't go where no leg
   // could set off (the sea, a private road). Fails as ask does. The server
@@ -307,13 +370,28 @@ export function createP2PMode(map, mapReady, opts) {
   const placedFree = new WeakSet();
 
   // ----- placing points -----
-  // Taps are queued, so quick taps are routed in the order they were made.
-  // Undo while one is still on its way takes that one back (see undo).
+  // One point at a time (the user, 2026-12-14): while a point is being
+  // placed, or one moved, a tap does nothing, so taps can't pile up out of
+  // signal and land all at once when it's back, and each leg can be looked
+  // at before the next. A Pleasant or Shortest point shows where it was
+  // tapped (placing), pale and pulsing, until its leg is in, or refused (a
+  // private road, say: it goes, and the toast says why); no dashed line,
+  // which flickered before a quick answer (the user, 2026-12-14). Waiting
+  // long, the toast says so; Undo takes it back. A
+  // Freehand point asks nothing first (routeLeg), so with no signal at all
+  // you can go on tapping.
   function tapAt(ll) {
+    if (waiting.length || held) return;
     const id = ++taps;
     waiting.push(id);
     // as chosen when tapped for the next leg (kept aside while a leg is selected, or a presumed last leg shown)
     const { routing, minimiseClimb, minimiseSoft } = nextChoice ?? state;
+    const last = state.points.at(-1);
+    if (routing !== "freehand" && (!last || (!samePoint(last, ll) && segLength(last, ll) <= MAX_LEG_M))) {
+      placing = { id, spot: ll, note: waitNote("Still waiting for a connection to place that point. Undo takes it back.") };
+      placeMarkers();
+      syncUndo();
+    }
     queue = queue.then(async () => {
       if (dropped.has(id)) return;
       if (!state.points.length) {
@@ -328,7 +406,9 @@ export function createP2PMode(map, mapReady, opts) {
           if (!dropped.has(id)) refuse(err.reason, { end: "start", at: ll });
           return;
         }
-        if (!dropped.has(id)) commit([start], []);
+        if (dropped.has(id)) return;
+        placed(id);
+        commit([start], []);
         return;
       }
       const from = state.points.at(-1);
@@ -342,14 +422,48 @@ export function createP2PMode(map, mapReady, opts) {
       const { leg } = got;
       // the first routed leg moves the start onto the path it sets off along
       const points = state.legs.length ? state.points : [leg.points[0]];
+      placed(id);
       commit([...points, leg.points.at(-1)], [...state.legs, leg]);
     }).finally(() => {
       waiting.splice(waiting.indexOf(id), 1);
       dropped.delete(id);
+      unplace(id);
     }).catch((err) => {
       console.error(err);
       toast("Couldn't add that point. Try again?");
     });
+  }
+  // The point being placed is in (the route about to be drawn with it):
+  // no longer drawn on its own, and the toast saying it's waiting goes.
+  function placed(id) {
+    if (placing?.id !== id) return;
+    placing.note(true);
+    placing = null;
+  }
+  // It's gone without being placed (refused, taken back): drawn no more.
+  // quiet: nothing else is said, so the waiting note goes too.
+  function unplace(id, quiet = false) {
+    if (placing?.id !== id) return;
+    placing.note(quiet);
+    placing = null;
+    placeMarkers();
+    syncUndo();
+  }
+  // Says msg in the toast if what's waiting on the leg service still is
+  // after WAIT_NOTE_MS. Returns done(quiet): stops it, and with quiet takes
+  // the note away if it's still showing (not replaced by another message).
+  function waitNote(msg) {
+    let shown = false;
+    const timer = setTimeout(() => {
+      if (!mine()) return;
+      shown = true;
+      toast(msg, 9000);
+    }, WAIT_NOTE_MS);
+    return (quiet) => {
+      clearTimeout(timer);
+      if (quiet && shown && $("toast")?.textContent === msg) hideToast();
+      shown = false;
+    };
   }
   // ----- laps -----
   // Where the route ends on a spot it came through before (a tap on a
@@ -525,9 +639,11 @@ export function createP2PMode(map, mapReady, opts) {
       const id = pending.at(-1);
       dropped.add(id);
       if (held?.id === id) { // a point let go: back where it was
+        held.note?.(true);
         letGo(true);
         return render();
       }
+      unplace(id, true);
       renderScope();
       return drawLine();
     }
@@ -564,6 +680,7 @@ export function createP2PMode(map, mapReady, opts) {
   // Undo brings the old one back.
   function clear() {
     for (const id of waiting) dropped.add(id);
+    if (placing) unplace(placing.id, true);
     if (state.points.length) commit([], [], { link: null });
   }
 
@@ -609,8 +726,8 @@ export function createP2PMode(map, mapReady, opts) {
   // A tap on a point or on the route opens its menu (the user, 2026-11-30:
   // in Edit, tapping the stretch to avoid added a leg from the finish back
   // to it); Route here there does what the tap did. Elsewhere a tap routes
-  // the next leg. While a tap is still being routed, or a point is held,
-  // taps are queued as before.
+  // the next leg. While a point is still being placed or moved, a tap does
+  // nothing (tapAt).
   map.on("click", (e) => {
     if (!mine()) return;
     if (tapClosedMenu) return void (tapClosedMenu = false); // it only closed a menu
@@ -758,10 +875,12 @@ export function createP2PMode(map, mapReady, opts) {
     // the dashed lines stay until the legs are in.
     const id = was.id = ++taps;
     waiting.push(id);
+    was.note = waitNote("Still waiting for a connection to route its legs. Undo puts the point back.");
     queue = queue.then(async () => {
       if (dropped.has(id) || held !== was) return;
       const got = await movePoint(was, was.spot);
       if (dropped.has(id) || held !== was) return;
+      was.note(!got.refused);
       letGo(!!got.refused);
       if (got.refused) {
         if (got.mixed) toast(mixedRefused(got.refused, got.detail), 8000);
@@ -772,6 +891,7 @@ export function createP2PMode(map, mapReady, opts) {
     }).finally(() => {
       waiting.splice(waiting.indexOf(id), 1);
       dropped.delete(id);
+      was.note(false);
     }).catch((err) => {
       console.error(err);
       if (held === was) { letGo(true); render({ save: false }); }
@@ -1334,6 +1454,16 @@ export function createP2PMode(map, mapReady, opts) {
     heldMarker = null;
     if (!mine()) return;
     const pts = state.points, n = pts.length;
+    // the point being placed (UI.md "Placing a point"): the end it will be,
+    // pale and pulsing, on its own; the route's markers stay as they are
+    // until its leg is in, so a quick answer changes nothing in between
+    if (placing) {
+      const el = document.createElement("div");
+      el.className = `wp ${n ? "wp-fin" : "wp-start"} wp-wait`;
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", n ? "New point, being routed" : "Start, being placed");
+      markers.push(new maplibregl.Marker({ element: el }).setLngLat(placing.spot).addTo(map));
+    }
     if (!n) return;
     const add = (ll, cls, label, j) => {
       const el = document.createElement("div");
@@ -1504,7 +1634,8 @@ export function createP2PMode(map, mapReady, opts) {
     if (state.scope === "next" || state.unchosen) return; // the next leg's, nothing to re-route (or a presumed leg's setting, before a routing's chosen)
     const gen = ++choiceGen, want = { routing: state.routing, minimiseClimb: state.minimiseClimb, minimiseSoft: state.minimiseSoft };
     const job = state.scope === "last" ? reroute.bind(null, state.legs.at(-1), want, gen) : rerouteLeg.bind(null, state.pick, want, gen);
-    queue = queue.then(() => gen === choiceGen && job()).catch((err) => {
+    const note = waitNote("Still waiting for a connection to re-route that leg.");
+    queue = queue.then(() => gen === choiceGen && job()).finally(() => note(true)).catch((err) => {
       console.error(err);
       toast(`Couldn't re-route ${state.scope === "last" ? "the last" : "that"} leg. Try again?`);
     });
@@ -1517,9 +1648,10 @@ export function createP2PMode(map, mapReady, opts) {
   // leg: the last leg when the change was made, the one on show. A tap
   // still on its way then places its own leg first, and that's left be.
   async function reroute(leg, want, gen) {
-    if (state.legs.at(-1) !== leg || routedAs(leg, want)) return;
+    // the leg by its line, which a Freehand leg's heights coming in keep (fillHeights)
+    if (state.legs.at(-1)?.points !== leg.points || routedAs(leg, want)) return;
     const got = await legFor(leg.tap, want);
-    if (gen !== choiceGen || state.legs.at(-1) !== leg) return; // changed again meanwhile, or Undo, or Clear
+    if (gen !== choiceGen || state.legs.at(-1)?.points !== leg.points) return; // changed again meanwhile, or Undo, or Clear
     if (got.refused) {
       if (state.scope === "last") followLast();
       return toast(notRerouted(got.refused, got.detail, want, "the last leg"), 4500);
@@ -1546,7 +1678,7 @@ export function createP2PMode(map, mapReady, opts) {
       const from = state.points[k], to = state.points[k + 1];
       const join = k === 0 ? startFree() : endFree(state.legs[k - 1]);
       const got = await legFor({ from, to, join, reach: reachAt(to) }, want);
-      if (gen !== choiceGen || state.legs[k] !== leg) return; // changed again meanwhile, or the route changed
+      if (gen !== choiceGen || state.legs[k]?.points !== leg.points) return; // changed again meanwhile, or the route changed
       if (got.refused) {
         followPick();
         const fix = leg.mixed ? " Switch it to Freehand, or drag its points nearer paths." : "";
@@ -1662,6 +1794,16 @@ export function createP2PMode(map, mapReady, opts) {
   // save: false for what isn't a change of the route (heights or a surface
   // looked up for one opened without them), so a favourite isn't moved or
   // rewritten for it (keepFound keeps what came).
+  // Undo whenever there's something to take back (a Clear too, or a point
+  // still being placed), Redo whenever something's undone.
+  function syncUndo() {
+    if (!mine()) return;
+    const can = undos.length > 0 || !!placing;
+    body.classList.toggle("p2p-can-undo", can);
+    $("p2p-undo").disabled = !can;
+    $("p2p-redo").disabled = !redos.length;
+    body.classList.toggle("p2p-can-redo", redos.length > 0);
+  }
   function render({ save = true } = {}) {
     closeMenu();
     // the route changed under a point being moved (Undo, Clear, a re-route): it goes back
@@ -1687,10 +1829,7 @@ export function createP2PMode(map, mapReady, opts) {
     $("p2p-hint").textContent = n ? "Tap to add a point" : EDIT ? "Choose a route" : "Tap to set start"; // Edit's: short, as its card says the rest ("…to edit" wrapped at 360 px)
     // Undo and Clear: Clear only with something to clear, Undo whenever
     // there's something to take back (a Clear too)
-    body.classList.toggle("p2p-can-undo", undos.length > 0);
-    $("p2p-undo").disabled = !undos.length;
-    $("p2p-redo").disabled = !redos.length;
-    body.classList.toggle("p2p-can-redo", redos.length > 0);
+    syncUndo();
     $("p2p-clear").hidden = !n;
     // Lap, while the route ends on a spot it came through before (so
     // still there after a lap), with how long the lap is, and after a Lap
