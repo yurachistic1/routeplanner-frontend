@@ -144,13 +144,19 @@ export function createP2PMode(map, mapReady, opts) {
   // when the point between them was removed also has joined: true (its
   // line isn't routed end to end), mixed (its parts were routed different
   // ways: routed again, it's Shortest), startFree and freeEnd (whether its
-  // first and last points are off the paths).
+  // first and last points are off the paths). presumed: its routing was
+  // never chosen (a leg cut from a route opened in Edit: a loop, GPS art, a
+  // GPX file, a shared link; or a mixed one): routed again as its routing
+  // says (Shortest), but no chip is lit for it until one is picked (the
+  // user, 2026-12-14: Shortest lit on a loop's leg wasn't true).
   // scope: what a change of routing changes, "next", "last" or "leg" (see
   // "the routing"); pick: the selected leg's index, while scope is "leg".
   // lap: { length, count } after Lap: how long that lap is and how many
   // times the route runs it now (the counter in Lap's arrow, 2026-11-23),
   // null after anything else
-  const state = { points: [], legs: [], routing: "pleasant", minimiseClimb: false, minimiseSoft: false, scope: "next", pick: null, lap: null };
+  // unchosen: the chips show a presumed leg's routing under Last leg or
+  // Selected leg: none lit.
+  const state = { points: [], legs: [], routing: "pleasant", minimiseClimb: false, minimiseSoft: false, unchosen: false, scope: "next", pick: null, lap: null };
   const undos = []; // earlier { points, legs, session, lap, routing (a change of a leg's routing) }, newest last
   const redos = []; // the same, undone, for Redo, the last undone last
   // The route being made, from the first point until Clear: once hearted,
@@ -306,8 +312,8 @@ export function createP2PMode(map, mapReady, opts) {
   function tapAt(ll) {
     const id = ++taps;
     waiting.push(id);
-    // as chosen when tapped for the next leg (kept aside while a leg is selected)
-    const { routing, minimiseClimb, minimiseSoft } = state.scope === "leg" && nextChoice ? nextChoice : state;
+    // as chosen when tapped for the next leg (kept aside while a leg is selected, or a presumed last leg shown)
+    const { routing, minimiseClimb, minimiseSoft } = nextChoice ?? state;
     queue = queue.then(async () => {
       if (dropped.has(id)) return;
       if (!state.points.length) {
@@ -1081,6 +1087,8 @@ export function createP2PMode(map, mapReady, opts) {
     const end = b.points.at(-1);
     return {
       ...line, joined: true, mixed,
+      // its routing presumed: not chosen for either part, or not the same for both
+      presumed: mixed || !!a.presumed || !!b.presumed,
       routing: mixed ? "shortest" : a.routing, // routed again, a mixed leg is Shortest (the user, 2026-11-26)
       minimiseClimb: mixed ? false : a.minimiseClimb,
       minimiseSoft: mixed ? false : a.minimiseSoft,
@@ -1404,6 +1412,12 @@ export function createP2PMode(map, mapReady, opts) {
   // leg (and its Lap copies), its points staying put. Its routing doesn't
   // go on to the next tap: going back to Next leg brings that one back.
   // A change of its routing is an Undo step, as under Last leg.
+  // A presumed leg (its routing never chosen: one that came with a route
+  // opened in Edit, or a mixed one) lights no chip under Last leg or
+  // Selected leg, and the settings show its own (off); a chip routes it
+  // that way, and a setting waits for one (the user, 2026-12-14). Under
+  // Last leg the next tap keeps its own routing meanwhile, until a chip
+  // routes the last leg: then that one goes on, as ever.
   const SCOPES = ["next", "last", "leg"]; // in the heading's order; maybe a whole-route one later (the user)
   let choiceGen = 0; // counts changes and Undos, so only the newest change is acted on
   const canCompare = () => !!state.legs.at(-1)?.tap;
@@ -1412,12 +1426,12 @@ export function createP2PMode(map, mapReady, opts) {
   const scopes = () => SCOPES.filter((s) => s === "next" || (s === "last" && canCompare()) || (s === "leg" && state.pick != null));
   // A leg and a Lap's copies of it (the same leg, sharing one line), by index.
   const copiesOf = (k) => state.legs.flatMap((l, i) => (l.points === state.legs[k]?.points ? [i] : []));
-  let nextChoice = null; // the next leg's routing and settings, kept while a leg is selected
+  let nextChoice = null; // the next leg's routing and settings, kept while a leg is selected or a presumed last leg is shown
   let pickLegs = new Map(); // the selected leg as routed each way so far, by routing, to go back to at once
-  const routingKey = ({ routing, minimiseClimb, minimiseSoft, joined }) => (joined ? "joined" : routing === "freehand" ? routing : `${routing}|${minimiseClimb}|${!!minimiseSoft}`);
+  const routingKey = ({ routing, minimiseClimb, minimiseSoft, joined, presumed }) => (joined || presumed ? "joined" : routing === "freehand" ? routing : `${routing}|${minimiseClimb}|${!!minimiseSoft}`);
   function renderChoices() {
     for (const b of document.querySelectorAll("[data-routing]")) {
-      const on = b.dataset.routing === state.routing;
+      const on = !state.unchosen && b.dataset.routing === state.routing;
       b.classList.toggle("active", on);
       b.setAttribute("aria-checked", on);
     }
@@ -1455,9 +1469,9 @@ export function createP2PMode(map, mapReady, opts) {
     closeMenu();
     choiceGen++; // a re-route on its way was for the scope before
     if (s === "leg") {
-      if (state.scope !== "leg") nextChoice = { routing: state.routing, minimiseClimb: state.minimiseClimb, minimiseSoft: state.minimiseSoft };
+      keepNext();
       if (picked) { const leg = state.legs[state.pick]; pickLegs = new Map([[routingKey(leg), leg]]); }
-    } else if (state.scope === "leg") {
+    } else if (state.scope !== "next") {
       resetScope();
     }
     if (s !== "leg") state.pick = null;
@@ -1467,11 +1481,16 @@ export function createP2PMode(map, mapReady, opts) {
     renderScope();
     drawLine();
   }
+  // The next leg's routing and settings, kept aside while the chips show a
+  // leg's that doesn't go on to the next tap (once: what was kept stays).
+  function keepNext() {
+    nextChoice ??= { routing: state.routing, minimiseClimb: state.minimiseClimb, minimiseSoft: state.minimiseSoft };
+  }
   // Back to Next leg, without drawing (the route is changing: a point
   // placed or moved, a Lap, Clear, Undo).
   function resetScope() {
-    if (state.scope === "leg" && nextChoice) {
-      Object.assign(state, nextChoice);
+    if (nextChoice || state.unchosen) {
+      Object.assign(state, nextChoice ?? {}, { unchosen: false });
       renderChoices();
     }
     nextChoice = null;
@@ -1482,7 +1501,7 @@ export function createP2PMode(map, mapReady, opts) {
   function choose(change) {
     Object.assign(state, change);
     renderChoices();
-    if (state.scope === "next" || !state.routing) return; // the next leg's, nothing to re-route (or a joined leg's switch, before a routing's chosen)
+    if (state.scope === "next" || state.unchosen) return; // the next leg's, nothing to re-route (or a presumed leg's setting, before a routing's chosen)
     const gen = ++choiceGen, want = { routing: state.routing, minimiseClimb: state.minimiseClimb, minimiseSoft: state.minimiseSoft };
     const job = state.scope === "last" ? reroute.bind(null, state.legs.at(-1), want, gen) : rerouteLeg.bind(null, state.pick, want, gen);
     queue = queue.then(() => gen === choiceGen && job()).catch((err) => {
@@ -1491,9 +1510,10 @@ export function createP2PMode(map, mapReady, opts) {
     });
   }
   // Freehand doesn't use Minimise climb, so switching it leaves a Freehand
-  // leg be. A joined leg isn't routed end to end, whatever its parts were.
+  // leg be. A joined leg isn't routed end to end, whatever its parts were,
+  // and a presumed one wasn't routed by its routing.
   const routedAs = (leg, { routing, minimiseClimb, minimiseSoft }) =>
-    !leg.joined && leg.routing === routing && (routing === "freehand" || (leg.minimiseClimb === minimiseClimb && !!leg.minimiseSoft === !!minimiseSoft));
+    !leg.joined && !leg.presumed && leg.routing === routing && (routing === "freehand" || (leg.minimiseClimb === minimiseClimb && !!leg.minimiseSoft === !!minimiseSoft));
   // leg: the last leg when the change was made, the one on show. A tap
   // still on its way then places its own leg first, and that's left be.
   async function reroute(leg, want, gen) {
@@ -1510,6 +1530,7 @@ export function createP2PMode(map, mapReady, opts) {
     record(true); // an Undo step
     state.points = [...points, got.leg.points.at(-1)];
     state.legs = legs;
+    nextChoice = null; // its routing chosen now, it goes on to the next tap
     render();
   }
   // The selected leg k (and its Lap copies) routed want's way between its
@@ -1559,30 +1580,34 @@ export function createP2PMode(map, mapReady, opts) {
   }
   // The routing shown becomes the last leg's (going to Last leg, or after
   // a change that couldn't re-route it). A Freehand leg leaves the
-  // settings as they are: it doesn't use them.
+  // settings as they are: it doesn't use them. A presumed one lights no
+  // chip, the next leg's routing kept aside meanwhile.
   function followLast() {
     const leg = state.legs.at(-1);
     if (!leg?.tap) return;
-    state.routing = leg.routing;
-    if (leg.routing !== "freehand") Object.assign(state, { minimiseClimb: leg.minimiseClimb, minimiseSoft: !!leg.minimiseSoft });
-    renderChoices();
+    if (leg.presumed) keepNext();
+    follow(leg);
   }
   // The same for the selected leg (a joined one shows its routing, the
-  // one it's routed again with).
+  // one it's routed again with, unless it's presumed).
   function followPick() {
     const leg = state.legs[state.pick];
-    if (!leg) return;
-    state.routing = leg.routing;
+    if (leg) follow(leg);
+  }
+  function follow(leg) {
+    state.unchosen = !!leg.presumed;
+    if (!leg.presumed) state.routing = leg.routing; // presumed: the chips' own stays, unlit
     if (leg.routing !== "freehand") Object.assign(state, { minimiseClimb: leg.minimiseClimb, minimiseSoft: !!leg.minimiseSoft });
     renderChoices();
   }
   // A joined leg's line isn't routed end to end, so its own chip, lit
-  // already, routes it end to end too.
+  // already, routes it end to end too. With none lit (a presumed leg),
+  // any chip routes it.
   const inScope = () => (state.scope === "last" ? state.legs.at(-1) : state.scope === "leg" ? state.legs[state.pick] : null);
   $("p2p-routing").addEventListener("click", own((e) => {
     const b = e.target.closest("[data-routing]");
-    if (!b || (b.dataset.routing === state.routing && !inScope()?.joined)) return;
-    choose({ routing: b.dataset.routing });
+    if (!b || (b.dataset.routing === state.routing && !state.unchosen && !inScope()?.joined)) return;
+    choose({ routing: b.dataset.routing, unchosen: false });
   }));
   $("p2p-climb").addEventListener("click", own(() => choose({ minimiseClimb: !state.minimiseClimb })));
   $("p2p-soft").addEventListener("click", own(() => choose({ minimiseSoft: !state.minimiseSoft })));
@@ -1930,14 +1955,18 @@ export function createP2PMode(map, mapReady, opts) {
   // A leg's routing as kept: "pleasant", "shortest" or "freehand", "+climb"
   // with Minimise climb, "+soft" with Minimise soft ground (2026-11-30), "~"
   // when its line isn't routed end to end (a joined or edited one), "!"
-  // when its parts were routed different ways.
+  // when its parts were routed different ways, "?" when its routing was
+  // never chosen (presumed, 2026-12-14; a mixed one is presumed too, as
+  // its "!" says). Kept before "?" was, an Edit leg never routed again is
+  // "shortest~", as a joined A to B one is: they can't be told apart, so
+  // it's taken as chosen.
   const legCode = (l) => {
     const free = l.routing === "freehand";
-    return `${l.routing}${l.minimiseClimb && !free ? "+climb" : ""}${l.minimiseSoft && !free ? "+soft" : ""}${l.joined ? "~" : ""}${l.mixed ? "!" : ""}`;
+    return `${l.routing}${l.minimiseClimb && !free ? "+climb" : ""}${l.minimiseSoft && !free ? "+soft" : ""}${l.joined ? "~" : ""}${l.mixed ? "!" : ""}${l.presumed && !l.mixed ? "?" : ""}`;
   };
   function legOf(code) {
-    const m = /^(pleasant|shortest|freehand)(\+climb)?(\+soft)?(~)?(!)?$/.exec(code ?? "");
-    return m ? { routing: m[1], minimiseClimb: !!m[2], minimiseSoft: !!m[3], joined: !!m[4], mixed: !!m[5] } : null;
+    const m = /^(pleasant|shortest|freehand)(\+climb)?(\+soft)?(~)?(!)?(\?)?$/.exec(code ?? "");
+    return m ? { routing: m[1], minimiseClimb: !!m[2], minimiseSoft: !!m[3], joined: !!m[4], mixed: !!m[5], presumed: !!(m[5] || m[6]) } : null;
   }
   const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
   // Saved: hearted, and still in favourites (it may have been removed in
@@ -2271,6 +2300,7 @@ export function createP2PMode(map, mapReady, opts) {
         elevation: heightAt && Array.from({ length: n }, (_, j) => heightAt(cum[a] + (j / (n - 1)) * length)),
         surface: spans && spans.filter(([sp, e]) => e > a && sp < b).map(([sp, e, g]) => [Math.max(sp, a) - a, Math.min(e, b) - a, g]),
         joined: code ? code.joined : true, mixed: code?.mixed ?? false,
+        presumed: code ? code.presumed : true, // cut from the line: its routing never chosen
       };
       if (leg.joined) Object.assign(leg, { startFree: gpx, freeEnd: gpx });
       return leg;
