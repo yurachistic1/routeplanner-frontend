@@ -74,16 +74,18 @@ export function createSaved({ account, app, listShare }) {
   // ----- the bookmark -----
   // Tapped on a route: saved at once (into My routes) and the sheet opens
   // to put it in a list; tapped again (filled), the sheet opens to move or
-  // remove it. remove: how the route's mode removes it (A to B's).
-  function bookmark(r, { remove } = {}) {
+  // remove it. remove: how the route's mode removes it (A to B's);
+  // follows: the route on screen follows it, every change saved to it (A to
+  // B's and Edit's), which the sheet says (the user, 2026-12-13).
+  function bookmark(r, { remove, follows = false } = {}) {
     if (!r) return;
-    if (account.isFavourite(r)) return openSheet(r, { remove });
-    account.saveRoute(r, () => openSheet(r, { justSaved: true, remove }));
+    if (account.isFavourite(r)) return openSheet(r, { remove, follows });
+    account.saveRoute(r, () => openSheet(r, { justSaved: true, remove, follows }));
   }
 
   // ----- the save sheet -----
   const dialog = $("save-dialog");
-  let sheet = null; // { r, justSaved, remove, closing }
+  let sheet = null; // { r, justSaved, remove, follows, closing }
   let naming = null; // the name view: { mode: "new" | "rename", id?, fromSheet }
 
   // the route card (its own name, if it has one), as the export dialog's
@@ -101,9 +103,10 @@ export function createSaved({ account, app, listShare }) {
       ${mosaic(l.routes)}<span class="pick-name"><span>${esc(l.name)}</span><small>${routesWord(l.routes.length)}</small></span><span class="pick-radio" aria-hidden="true"></span></button>`;
     $("save-picks").innerHTML = account.listsInfo().map(pick).join("");
     $("save-remove").hidden = sheet.justSaved;
+    $("save-follows").hidden = !sheet.follows;
   }
-  function openSheet(r, { justSaved = false, remove } = {}) {
-    sheet = { r, justSaved, remove };
+  function openSheet(r, { justSaved = false, remove, follows = false } = {}) {
+    sheet = { r, justSaved, remove, follows };
     naming = null;
     dialog.dataset.view = "main";
     renderSheet();

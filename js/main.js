@@ -187,12 +187,31 @@ registerMode("favourites", {
   restores: "loop",
 });
 
+// ----- a shared link's view (internally "shared") -----
+// A shared route or list (js/share.js) in loop mode's route viewer, as
+// Saved is, but a view of its own with no button on the shelf (2026-12-13,
+// the user: it was Loop's, so it looked like Loop while tapping Loop did
+// nothing and only New search left it, and whoever opens a link may never
+// have used the app). Nothing on the shelf is lit; Edit and Export where
+// they are, the bookmark beside Export, no New search, and map taps do
+// nothing. Any mode on the shelf leaves it for good (Loop empty, the map
+// where it is; Edit's choice offers the route, as from any mode); the link
+// brings it back. While the link opens, the panel says so (#shared-opening).
+registerMode("shared", {
+  leave: () => app.clearShared(),
+  canFocus: () => app.canFocus(),
+  focus: () => app.focus(),
+  keepsView: false,
+});
+
 // Bookmarks in the other modes save to the same Saved, with the same sheet.
 const favourites = {
   bookmark: (r, how) => saved.bookmark(r, how), // GPS art's
   sheet: (r, how) => saved.openSheet(r, how), // A to B's, once saved: how.remove is its own removal
   remove: (r, how) => account.removeRoute(r, how),
   has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
+  idOf: (r) => account.savedIdOf(r), // the saved route r is, or null: Edit edits it in place, from any mode
+  duplicate: (r) => account.duplicate(r), // Edit a copy: resolves to the copy's id, or null
   nameOf: (r) => account.nameOf(r), // a saved route's own name, as it is now
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
@@ -273,13 +292,18 @@ registerMode("p2p", createP2PMode(map, ready, { ...p2pOptions, addP2PLayers: p2p
 // screen in the mode it came from (a found loop, a favourite, GPS art), or
 // a GPX file.
 // The route on screen in mode from, for Edit: a found loop, a favourite, a
-// shared link's route (in loop mode's viewer, named as its top bar names
-// it), GPS art.
+// shared link's route (in its view, named as its top bar names it), a
+// shared list's (by its own name, or the list's and its number: "London
+// Shapes #02"; until 2026-12-13 "Loop #02", and taken as a loop even when
+// it was GPS art), GPS art. Any of them that's saved is edited in place,
+// wherever it's opened from (2026-12-13, the user; until then only a
+// favourite was).
 function routeOnScreen(from) {
-  if (from === "loop" || from === "favourites") {
+  if (from === "loop" || from === "favourites" || from === "shared") {
     const route = app.currentRoute();
     if (!route) return null;
-    if (from === "loop" && app.state.shared) return { route, kind: "shared", name: app.state.shared };
+    if (app.state.shared) return { route, kind: "shared", name: app.state.shared };
+    if (app.state.sharedList) return { route, kind: "shared", name: route.name || `${app.state.sharedList.name} #${app.currentNumber()}` };
     return { route, kind: from === "favourites" ? "favourite" : "loop", number: app.currentNumber(),
       ...(from === "favourites" && { list: saved.viewListName() }) };
   }
@@ -293,7 +317,7 @@ const editMode = createP2PMode(map, ready, { ...p2pOptions, mode: "edit", source
 registerMode("edit", editMode);
 // The Edit button on the route on screen in Loop, Favourites and GPS art
 // (2026-12-07, the user), straight into Edit with it
-createEditButton({ routeOnScreen, edit: editMode, currentMode, setMode });
+createEditButton({ routeOnScreen, edit: editMode, favourites, currentMode, setMode });
 
 // ----- the shelf of modes along the bottom -----
 // The favourites heart sits in the middle.
@@ -315,10 +339,17 @@ matchMedia("(orientation: portrait)").addEventListener("change", () => {
 });
 
 // A shared link (https://r.rnthe.com/<id>) comes here as #s=<id>: its route
-// opens in loop mode's route viewer (js/share.js); a shared list's
-// (r.rnthe.com/l/<id>) as #l=<id>, its routes in the viewer.
+// opens in the shared link's view (above; js/share.js); a shared list's
+// (r.rnthe.com/l/<id>) as #l=<id>, its routes in the viewer. The view
+// shows at once, saying it's opening; if the link can't be opened, the
+// toast says why and it's Loop. A mode chosen meanwhile wins.
 const sharedLink = share.linkInAddress();
-if (sharedLink?.list) share.openSharedList(sharedLink.id, app);
-else if (sharedLink) share.openShared(sharedLink.id, app);
+if (sharedLink) {
+  document.getElementById("shared-opening-text").textContent = `Opening the shared ${sharedLink.list ? "list" : "route"}…`;
+  setMode("shared");
+  const wanted = () => currentMode() === "shared";
+  const open = sharedLink.list ? share.openSharedList : share.openShared;
+  open(sharedLink.id, app, { wanted }).then((shown) => { if (!shown && wanted()) setMode("loop"); });
+}
 
 document.getElementById("list-close").addEventListener("click", () => document.body.classList.remove("list-open"));

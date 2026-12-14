@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=144" rel="stylesheet" />
+  <link href="./css/styles.css?v=146" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -85,6 +85,9 @@
     <button class="map-pill edit-pill" id="edit-route" type="button" title="Edit this route">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>Edit
     </button>
+    <!-- A shared link opening (js/main.js "shared"): in place of Loop's
+         planning until its route or list is in. -->
+    <p class="shared-opening" role="status"><span class="spin" aria-hidden="true"></span><span id="shared-opening-text">Opening the shared route…</span></p>
     <div class="setup">
       <button class="btn btn-secondary back" id="back" aria-label="Back to routes"><span id="back-label">Back to routes</span><span class="back-short" aria-hidden="true">Back</span><kbd>Esc</kbd></button>
       <div class="dial">
@@ -294,22 +297,27 @@
       <p class="edit-title" id="edit-title">Edit a route</p>
       <p class="edit-name" id="edit-name" hidden></p>
       <p class="edit-note" id="edit-note"></p>
+      <p class="edit-note" id="edit-fate" hidden></p>
       <button class="btn btn-primary" id="edit-this" type="button" hidden>Edit this route</button>
+      <button class="btn btn-secondary" id="edit-copy" type="button" hidden>Edit a copy</button>
       <p class="edit-or" id="edit-or" aria-hidden="true" hidden>or</p>
       <button class="btn btn-secondary" id="edit-upload" type="button">Upload a GPX file</button>
       <input type="file" id="edit-file" accept=".gpx,application/gpx+xml" hidden>
     </div>
   </div>
 
-  <!-- The Edit button's question, when Edit holds a route already
-       (js/editbutton.js): what's being edited, then this one instead or
-       Cancel. Edit's choice card, as a dialog over the mode you're in. -->
-  <dialog id="edit-swap" class="sheet" aria-labelledby="edit-swap-title edit-swap-name" aria-describedby="edit-swap-note">
+  <!-- The Edit button's question (js/editbutton.js), when Edit holds a
+       route already: what's being edited, then this one instead or Cancel;
+       and when the route to edit is saved: that edits change it, with Edit
+       a copy. Edit's choice card, as a dialog over the mode you're in. -->
+  <dialog id="edit-swap" class="sheet" aria-labelledby="edit-swap-title edit-swap-name" aria-describedby="edit-swap-note edit-swap-also">
     <div class="edit-card">
       <p class="edit-title" id="edit-swap-title">You're editing</p>
       <p class="edit-name" id="edit-swap-name"></p>
       <p class="edit-note" id="edit-swap-note"></p>
+      <p class="edit-note" id="edit-swap-also" hidden></p>
       <button class="btn btn-primary" id="edit-swap-go" type="button">Edit this route instead</button>
+      <button class="btn btn-secondary" id="edit-swap-copy" type="button" hidden>Edit a copy</button>
       <button class="btn btn-secondary" id="edit-swap-cancel" type="button">Cancel</button>
     </div>
   </dialog>
@@ -526,6 +534,7 @@
           <button class="icon-btn close-btn sheet-close" id="save-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
         <div class="save-route" id="save-route"></div>
+        <p class="save-follows" id="save-follows" hidden>Changes you make from now on save to this route.</p>
         <p class="save-label" id="save-label">Add it to a list</p>
         <div class="rows save-picks" id="save-picks" role="radiogroup" aria-labelledby="save-label"></div>
         <button class="btn btn-secondary" id="save-new" type="button"><svg class="btn-plus" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
@@ -586,37 +595,37 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=233",
-      "./js/api.js": "./js/api.js?v=233",
-      "./js/art.js": "./js/art.js?v=233",
-      "./js/editbutton.js": "./js/editbutton.js?v=233",
-      "./js/export.js": "./js/export.js?v=233",
-      "./js/firebase.js": "./js/firebase.js?v=233",
-      "./js/garmin.js": "./js/garmin.js?v=233",
-      "./js/geometry.js": "./js/geometry.js?v=233",
-      "./js/lanes.js": "./js/lanes.js?v=233",
-      "./js/loop.js": "./js/loop.js?v=233",
-      "./js/main.js": "./js/main.js?v=233",
-      "./js/map.js": "./js/map.js?v=233",
-      "./js/mapicons.js": "./js/mapicons.js?v=233",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=233",
-      "./js/modes.js": "./js/modes.js?v=233",
-      "./js/p2p.js": "./js/p2p.js?v=233",
-      "./js/panel.js": "./js/panel.js?v=233",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=233",
-      "./js/polyline.js": "./js/polyline.js?v=233",
-      "./js/profile.js": "./js/profile.js?v=233",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=233",
-      "./js/saved.js": "./js/saved.js?v=233",
-      "./js/listshare.js": "./js/listshare.js?v=233",
-      "./js/share.js": "./js/share.js?v=233",
-      "./js/shapes.js": "./js/shapes.js?v=233",
-      "./js/spot.js": "./js/spot.js?v=233",
-      "./js/surface.js": "./js/surface.js?v=233",
-      "./js/ui.js": "./js/ui.js?v=233"
+      "./js/account.js": "./js/account.js?v=237",
+      "./js/api.js": "./js/api.js?v=237",
+      "./js/art.js": "./js/art.js?v=237",
+      "./js/editbutton.js": "./js/editbutton.js?v=237",
+      "./js/export.js": "./js/export.js?v=237",
+      "./js/firebase.js": "./js/firebase.js?v=237",
+      "./js/garmin.js": "./js/garmin.js?v=237",
+      "./js/geometry.js": "./js/geometry.js?v=237",
+      "./js/lanes.js": "./js/lanes.js?v=237",
+      "./js/loop.js": "./js/loop.js?v=237",
+      "./js/main.js": "./js/main.js?v=237",
+      "./js/map.js": "./js/map.js?v=237",
+      "./js/mapicons.js": "./js/mapicons.js?v=237",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=237",
+      "./js/modes.js": "./js/modes.js?v=237",
+      "./js/p2p.js": "./js/p2p.js?v=237",
+      "./js/panel.js": "./js/panel.js?v=237",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=237",
+      "./js/polyline.js": "./js/polyline.js?v=237",
+      "./js/profile.js": "./js/profile.js?v=237",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=237",
+      "./js/saved.js": "./js/saved.js?v=237",
+      "./js/listshare.js": "./js/listshare.js?v=237",
+      "./js/share.js": "./js/share.js?v=237",
+      "./js/shapes.js": "./js/shapes.js?v=237",
+      "./js/spot.js": "./js/spot.js?v=237",
+      "./js/surface.js": "./js/surface.js?v=237",
+      "./js/ui.js": "./js/ui.js?v=237"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=233"></script>
+  <script type="module" src="./js/main.js?v=237"></script>
 </body>
 </html>

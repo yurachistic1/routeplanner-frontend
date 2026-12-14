@@ -23,7 +23,11 @@
 // so a place found in one mode isn't lost going to another (2026-11-30).
 // Favourites set keepsView: false, as they frame their own
 // routes, and restores: "loop", as leaving them puts loop mode's view back
-// themselves (gliding to it). There
+// themselves (gliding to it).
+//
+// A shared link's view ("shared", js/main.js, 2026-12-13) is a mode with no
+// button on the shelf, so nothing there is lit while it shows; any mode on
+// the shelf leaves it. There
 // are no back buttons between modes; the shelf is the way between them (the
 // user, 2026-11-11). Inside a mode, Back (and the phone's back button, see
 // below) undoes New search (Loop or GPS art).
@@ -96,7 +100,7 @@ function syncFocus() {
 export function setMode(id, { stay = false } = {}) {
   if (id === current) return handlers.get(id).reselect();
   const mode = MODES.find((m) => m.id === id);
-  if (!mode) return;
+  if (!mode && !handlers.has(id)) return; // a mode with no shelf button (the shared view) is fine
   if (!handlers.has(id)) return toast(`${mode.label} is coming soon`);
   if (!handlers.get(id).canEnter()) return;
   const from = current && handlers.get(current);

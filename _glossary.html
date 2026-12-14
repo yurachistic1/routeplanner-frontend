@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Runthe UI glossary</title>
+  <!-- The UI glossary (2026-12-13, the user): the words for the pieces of
+       Runthe's screens, each with a plain explanation, a live example made
+       with the app's own styles, where it is in Runthe and its name in the
+       code. Beside UI.md, which is the rulebook; this is the dictionary.
+       Only pieces the app uses: a new kind of control gets an entry here in
+       the same change as UI.md. The leading _ keeps it off the published
+       site (GitHub Pages' Jekyll skips such files); open it on the local
+       server: http://localhost:5173/_glossary.html -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="./css/tonal.css" rel="stylesheet" />
+  <link href="./css/styles.css" rel="stylesheet" />
+  <style>
+    /* The app's stylesheet fixes the page to the screen for the map; this
+       page scrolls like a document. */
+    html, body { height: auto; overflow: visible; touch-action: auto; overscroll-behavior: auto; }
+    body { background: var(--bg); line-height: 1.5; }
+    .g-page { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+    .g-page > header h1 { margin: 0 0 6px; font-size: 30px; font-weight: 700; }
+    .g-lead { margin: 0 0 6px; font-size: 16px; color: var(--dim); max-width: 720px; }
+    .g-small { font-size: 14px; color: var(--dim-2); }
+    .g-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 8px; }
+    .g-toc a { padding: 6px 12px; border-radius: 999px; background: var(--tone); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600; }
+    .g-toc a:hover { background: var(--tone-2); }
+    h2.g-group { margin: 48px 0 6px; font-size: 22px; font-weight: 700; scroll-margin-top: 16px; }
+    .g-group-lead { margin: 0 0 16px; color: var(--dim); font-size: 15px; max-width: 720px; }
+    .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 14px; }
+    .term { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--edge); scroll-margin-top: 16px; }
+    .term h3 { margin: 0; font-size: 18px; font-weight: 700; }
+    .term .aka { margin: -6px 0 0; font-size: 13px; color: var(--dim-2); }
+    .term p { margin: 0; font-size: 15px; color: var(--dim); }
+    .term p b { color: var(--text); font-weight: 600; }
+    .term .where { font-size: 14px; }
+    .term code, .g-page code { font: 500 13px "JetBrains Mono", monospace; color: var(--lime-ink); background: var(--ltone); padding: 1px 6px; border-radius: 6px; }
+    .g-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px dashed rgba(255,255,255,.12); }
+    .g-ex.col { flex-direction: column; align-items: stretch; }
+    .g-ex .cap { font-size: 12px; color: var(--dim-2); text-align: center; }
+    .g-ex figure { margin: 0; display: grid; justify-items: center; gap: 6px; }
+    .g-ex > .btn, .g-ex figure .btn { width: auto; }
+    /* real classes that the app places absolutely, shown in the flow here */
+    .g-ex .info-tab { display: inline-flex; position: static; }
+    .g-ex .help-card { position: static; left: auto; right: auto; width: auto; animation: none; }
+    .g-ex .modebar { position: static; height: 62px; width: 100%; border-radius: 12px; }
+    .g-ex .map-menu { animation: none; }
+    .g-ex .route-cell { list-style: none; width: 100%; }
+    .g-ex ul { margin: 0; padding: 0; width: 100%; }
+    .g-ex .ri-more.ri-action { position: static; margin: 0; }
+    .g-ex .ri-more.ri-action svg { fill: currentColor; }
+    /* the toast and the Undo bar are styled by their ids in the app; the
+       same values here */
+    .g-toast { padding: 12px 14px; border-radius: 14px; font-size: 15px; background: #24141d; border: 1px solid rgba(255, 61, 139, .55); color: #ffd3e4; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+    .g-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 6px 6px 6px 20px; border-radius: 999px; font-size: 15px; background: var(--float); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    .g-dim { position: relative; width: 100%; padding: 18px; border-radius: 12px; background: repeating-linear-gradient(45deg, #1b2230 0 10px, #161c27 10px 20px); }
+    .g-dim::before { content: ""; position: absolute; inset: 0; border-radius: 12px; background: rgba(7, 9, 13, .66); }
+    .g-dim > * { position: relative; }
+    /* states, shown side by side: hover and pressed can't be held still, so
+       those two are drawn with the values the app uses */
+    .g-hover { background: #d4ff58 !important; }
+    .g-press { background: #b3ea1d !important; transform: scale(.96); box-shadow: 0 3px 10px rgba(var(--neon-rgb), .18) !important; }
+    .g-focus { outline: 3px solid var(--neon); outline-offset: 3px; }
+    /* tokens */
+    .g-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; width: 100%; }
+    .g-sw { display: grid; gap: 4px; font: 500 12px "JetBrains Mono", monospace; color: var(--dim); }
+    .g-sw i { display: block; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); }
+    /* the phone sketch */
+    .g-sketch { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 720px) { .g-sketch { grid-template-columns: 1fr; justify-items: center; } }
+    .g-phone { position: relative; width: 300px; height: 580px; border-radius: 30px; overflow: hidden; border: 6px solid #2a2f38; background: #151a22; }
+    .g-phone svg.g-streets { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .g-top { position: absolute; top: 10px; left: 10px; right: 10px; height: 46px; border-radius: 16px; background: rgba(16,20,28,.94); border: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 12px; }
+    .g-top img { height: 16px; }
+    .g-top .t { text-align: right; line-height: 1.1; }
+    .g-top .t small { display: block; font-size: 10px; color: var(--dim); }
+    .g-top .t b { font: 700 15px "JetBrains Mono"; color: var(--neon); }
+    .g-mapbtn { position: absolute; left: 12px; width: 36px; height: 36px; border-radius: 50%; background: var(--float); box-shadow: 0 4px 10px rgba(0,0,0,.5); display: grid; place-items: center; color: var(--text); }
+    .g-mapbtn svg { width: 16px; height: 16px; }
+    .g-pill { position: absolute; right: 12px; bottom: 214px; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--float); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+    .g-pill svg { width: 14px; height: 14px; }
+    .g-panel { position: absolute; left: 8px; right: 8px; bottom: 62px; padding: 22px 10px 10px; border-radius: 20px; background: rgba(16,20,28,.94); border: 1px solid var(--edge); display: grid; gap: 8px; }
+    .g-panel .tab { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); height: 24px; padding: 0 10px; border-radius: 999px; background: var(--float); font-size: 11px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; }
+    .g-panel .r { display: grid; grid-template-columns: 40px 1fr 40px; gap: 6px; }
+    .g-panel .r2 { display: grid; grid-template-columns: 40px 1fr; gap: 6px; }
+    .g-panel .b { height: 38px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+    .g-panel .p { background: var(--neon); color: #0b1004; }
+    .g-panel .s { background: var(--ltone); color: var(--lime-ink); }
+    .g-panel .i { background: var(--tone); }
+    .g-shelf { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: #0b0e14; border-top: 1px solid var(--edge); display: grid; grid-template-columns: repeat(5, 1fr); font-size: 10px; font-weight: 600; color: var(--dim); }
+    .g-shelf span { display: grid; place-items: center; align-content: center; gap: 2px; }
+    .g-shelf span i { width: 30px; height: 18px; border-radius: 9px; }
+    .g-shelf .on { color: var(--neon); }
+    .g-shelf .on i { background: rgba(var(--neon-rgb), .16); }
+    .g-n { position: absolute; z-index: 2; width: 22px; height: 22px; border-radius: 50%; background: var(--pink); color: #fff; font: 700 12px "JetBrains Mono"; display: grid; place-items: center; box-shadow: 0 0 0 2px #151a22; }
+    .g-key { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+    .g-key li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 15px; color: var(--dim); }
+    .g-key li b { color: var(--text); }
+    .g-key .g-n { position: static; box-shadow: none; }
+    .g-key a { color: var(--lime-ink); }
+    .g-box { display: grid; place-items: center; }
+    .g-measure { position: relative; display: grid; place-items: center; width: 44px; height: 44px; outline: 1px dashed var(--amber); }
+    .g-spacing { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--card); outline: 1px dashed var(--amber); outline-offset: 16px; margin: 18px; }
+    .g-spacing span { padding: 8px 12px; border-radius: 10px; background: var(--tone); font-size: 13px; }
+  </style>
+</head>
+<body>
+<main class="g-page">
+  <header>
+    <h1>Runthe UI glossary</h1>
+    <p class="g-lead">The names for the pieces of Runthe's screens, so we can talk about them precisely. Each entry says what the piece is in plain words, shows a live one, says where it is in Runthe, and gives its name in the code.</p>
+    <p class="g-lead">The examples use the app's own stylesheets, so they are the real thing. A few pieces that only make sense on the map are drawn as sketches, and those say so.</p>
+    <p class="g-small">Kept beside UI.md, the rulebook; this is the dictionary. Only pieces the app actually uses are listed, and a new kind of control gets an entry here in the same change as UI.md. Not published: open it on the local server, <code>http://localhost:5173/_glossary.html</code>.</p>
+    <nav class="g-toc" aria-label="Groups">
+      <a href="#g-layout">The screen</a><a href="#g-buttons">Buttons</a><a href="#g-popups">Cards, sheets and pop-ups</a><a href="#g-lists">Lists and rows</a><a href="#g-inputs">Typing and settings</a><a href="#g-text">Text</a><a href="#g-states">States</a><a href="#g-system">Design system words</a><a href="#g-gestures">Gestures and motion</a>
+    </nav>
+  </header>
+
+  <!-- ===================== The screen ===================== -->
+  <h2 class="g-group" id="g-layout">The screen</h2>
+  <p class="g-group-lead">The big parts every mode shares. The sketch is a phone showing a shared loop; the numbers match the list.</p>
+  <div class="g-sketch">
+    <div class="g-phone" role="img" aria-label="Sketch of the app on a phone, with its parts numbered">
+      <svg class="g-streets" viewBox="0 0 300 580" aria-hidden="true">
+        <g stroke="#283040" stroke-width="5" fill="none"><path d="M-10 140 L320 210"/><path d="M60 -10 L130 600"/><path d="M-10 330 L320 290"/><path d="M220 -10 L180 600"/></g>
+        <g stroke="#232a37" stroke-width="2" fill="none"><path d="M-10 250 L320 250"/><path d="M20 -10 L260 600"/><path d="M-10 420 L320 380"/></g>
+        <path d="M95 330 L80 220 L110 160 L200 140 L230 230 L205 300 Z" fill="none" stroke="#4f6328" stroke-width="9" opacity=".7"/>
+        <path d="M95 330 L80 220 L110 160 L200 140 L230 230 L205 300 Z" fill="none" stroke="#c8ff2e" stroke-width="3.5"/>
+        <circle cx="95" cy="330" r="7" fill="#ff3d8b" stroke="#fff" stroke-width="2.5"/>
+      </svg>
+      <div class="g-top"><img src="./assets/logo-runthe.svg" alt="Runthe" /><span class="t"><small>Loop from Tufnell Park</small><b>5.05</b></span></div>
+      <span class="g-mapbtn" style="bottom: 300px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8.5 12 14l10-5.5L12 3Z"/><path d="m2 15.5 10 5.5 10-5.5"/></svg></span>
+      <span class="g-mapbtn" style="bottom: 258px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></span>
+      <span class="g-mapbtn" style="bottom: 216px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg></span>
+      <span class="g-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>Edit</span>
+      <div class="g-panel"><span class="tab">Route info</span>
+        <div class="r" style="grid-template-columns: 1fr 40px"><span class="b p">Export</span><span class="b i"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z"/></svg></span></div>
+      </div>
+      <div class="g-shelf"><span><i></i>Loop</span><span><i></i>A to B</span><span><i></i>Saved</span><span><i></i>Edit</span><span><i></i>GPS art</span></div>
+      <span class="g-n" style="top: 22px; left: 130px">1</span>
+      <span class="g-n" style="top: 90px; left: 250px">2</span>
+      <span class="g-n" style="bottom: 336px; left: 52px">3</span>
+      <span class="g-n" style="bottom: 252px; right: 70px">4</span>
+      <span class="g-n" style="bottom: 150px; left: 14px">5</span>
+      <span class="g-n" style="bottom: 158px; left: 186px">6</span>
+      <span class="g-n" style="bottom: 30px; left: 138px">7</span>
+    </div>
+    <ol class="g-key">
+      <li><span class="g-n">1</span><span><b><a href="#g-top-bar">Top bar</a></b>: the logo, what you're looking at and its distance, and the account button.</span></li>
+      <li><span class="g-n">2</span><span><b><a href="#g-map">Map</a></b>: everything behind; the route is drawn on it.</span></li>
+      <li><span class="g-n">3</span><span><b><a href="#g-map-buttons">Map buttons</a></b>: round buttons floating over the map (Satellite, My location, Focus).</span></li>
+      <li><span class="g-n">4</span><span><b><a href="#g-map-pill">Map pill</a></b>: a map button with a word, here Edit.</span></li>
+      <li><span class="g-n">5</span><span><b><a href="#g-panel">Panel</a></b>: the card of controls for what you're doing; here Export and the bookmark.</span></li>
+      <li><span class="g-n">6</span><span><b><a href="#g-disclosure">Disclosure</a></b> (Route info): the little tab on the panel's top edge that opens more.</span></li>
+      <li><span class="g-n">7</span><span><b><a href="#g-shelf">Shelf</a></b>: the five modes along the bottom. Nothing is lit here, because a shared link's view isn't a mode on the shelf.</span></li>
+    </ol>
+  </div>
+
+  <div class="g-grid" style="margin-top: 18px">
+    <article class="term" id="g-top-bar">
+      <h3>Top bar</h3>
+      <p class="aka">also: header, HUD</p>
+      <p>The strip at the top: the logo, a line saying what's on screen (a hint like "Tap to set start", "Route 02 / 26", or a route's name) and its distance, and the account button on the right.</p>
+      <p class="where">In code: <code>.hud-top</code>; the name of a shared route is <code>#shared-tag</code>.</p>
+    </article>
+    <article class="term" id="g-map">
+      <h3>Map</h3>
+      <p>Everything behind the controls. Routes, start and finish markers, and the app's own icons are drawn on it. <b>Framing</b> a route means moving and zooming the map so the whole route fits in the part you can see.</p>
+      <p class="where">In code: <code>#map</code>, styled in <code>js/mapstyle.js</code>.</p>
+    </article>
+    <article class="term" id="g-panel">
+      <h3>Panel</h3>
+      <p class="aka">also: deck</p>
+      <p>The card holding a mode's controls: along the bottom on phones, down the left on laptops. Its see-through dark look with the map blurred behind is called <b>glass</b>.</p>
+      <p class="where">In code: <code>.deck</code> (and <code>.glass</code>).</p>
+    </article>
+    <article class="term" id="g-shelf">
+      <h3>Shelf</h3>
+      <p class="aka">also: mode bar, tab bar</p>
+      <p>The row of modes along the bottom. Each one is a <b>tab</b>; the one you're in is lit (white icon on a faint lime pill, lime label).</p>
+      <div class="g-ex"><nav class="modebar">
+        <button class="active"><span class="mode-icon"><svg viewBox="0 0 512 512" width="26" height="26" aria-hidden="true"><path d="M135.8 292.9Q108.9 258.1 103.4 234.8Q97.9 211.5 119 173.9Q140 136.3 181.3 121.1L284.1 83.3Q325.4 68.2 349.8 84.8Q374.2 101.5 385.9 143.9L400.1 195.8Q411.7 238.2 412.5 282.2L413.3 321.2Q414.1 365.2 371.5 376.1L294.6 395.9Q252 406.8 228.4 394.4Q204.8 382 177.9 347.2Z" fill="none" stroke="currentColor" stroke-width="50" stroke-linejoin="round"/><circle class="logo-dot" cx="252" cy="406.8" r="62"/></svg></span><span class="mode-label">Loop</span></button>
+        <button><span class="mode-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><path d="M8 17.3c3.2-1.4 2.8-5.6 6.4-7" stroke-dasharray="2 2.6"/><path d="M18 3a3.5 3.5 0 0 1 3.5 3.5c0 2.6-3.5 6.3-3.5 6.3s-3.5-3.7-3.5-6.3A3.5 3.5 0 0 1 18 3z"/></svg></span><span class="mode-label">A to B</span></button>
+        <button><span class="mode-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z" fill="currentColor"/></svg></span><span class="mode-label">Saved</span></button>
+        <button><span class="mode-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg></span><span class="mode-label">Edit</span></button>
+        <button><span class="mode-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.9-.8 1.9-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/></svg></span><span class="mode-label">GPS art</span></button>
+      </nav></div>
+      <p class="where">In code: <code>#modebar</code>, built by <code>js/modes.js</code>.</p>
+    </article>
+    <article class="term" id="g-mode">
+      <h3>Mode</h3>
+      <p>One of the app's ways of working, each with its own panel: Loop, A to B, Saved, Edit, GPS art. A <b>view</b> is like a mode but has no tab on the shelf: the shared link's view is one.</p>
+      <p class="where">In code: <code>body[data-mode="loop"]</code> and so on; Saved is <code>favourites</code> inside, the shared view <code>shared</code>.</p>
+    </article>
+    <article class="term" id="g-viewer">
+      <h3>Route viewer</h3>
+      <p>The part of Loop's panel that shows one route at a time, with previous and next (‹ ›), Export and the bookmark. Saved and the shared view borrow it.</p>
+      <p class="where">In code: the <code>.results</code> part of the panel (<code>js/loop.js</code>).</p>
+    </article>
+    <article class="term" id="g-route-list">
+      <h3>Route list</h3>
+      <p>All the routes found (or saved, or in a shared list) as rows. Always out on the right on laptops; on phones, <b>All routes</b> opens it over the map.</p>
+      <p class="where">In code: <code>.list</code>, <code>#route-list</code>.</p>
+    </article>
+    <article class="term" id="g-map-buttons">
+      <h3>Map buttons</h3>
+      <p>Round buttons that float over the map, with a shadow: Satellite, My location, and <b>Focus</b>, which frames the route (not the same as keyboard <a href="#g-state-focus">focus</a>).</p>
+      <p class="where">In code: <code>.locate-btn</code>, <code>#satellite</code>, <code>#locate</code>, <code>#focus</code>.</p>
+    </article>
+    <article class="term" id="g-breakpoint">
+      <h3>Phone and laptop layouts</h3>
+      <p class="aka">also: breakpoint, responsive layout</p>
+      <p>The app rearranges itself by window width. Under 900 pixels wide it uses the <b>phone layout</b> (panel along the bottom), from 900 up the <b>laptop layout</b> (panel on the left, route list on the right). 900 is the <b>breakpoint</b>. A narrow laptop window behaves exactly like a phone.</p>
+      <p class="where">In code: <code>@media (max-width: 899px)</code> and <code>(min-width: 900px)</code> in the CSS.</p>
+    </article>
+  </div>
+
+  <!-- ===================== Buttons ===================== -->
+  <h2 class="g-group" id="g-buttons">Buttons</h2>
+  <p class="g-group-lead">Everything you can tap has a fill (the design system is called Tonal). The <b>role</b> of a button says how important it is: one primary per panel, the rest secondary or quieter.</p>
+  <div class="g-grid">
+    <article class="term" id="g-primary">
+      <h3>Primary button</h3>
+      <p>The one main step on a panel or card: solid lime, dark text, a soft glow.</p>
+      <div class="g-ex"><button class="btn btn-primary">Export</button><button class="btn btn-primary">Generate</button></div>
+      <p class="where">In Runthe: Export, Generate, Edit this route, Make the list. In code: <code>.btn.btn-primary</code>.</p>
+    </article>
+    <article class="term" id="g-secondary">
+      <h3>Secondary button</h3>
+      <p>Other actions beside the main one: a lime-tinted olive pill with light lime text.</p>
+      <div class="g-ex"><button class="btn btn-secondary">Edit a copy</button><button class="btn btn-secondary">All routes</button><button class="btn btn-secondary">Cancel</button></div>
+      <p class="where">In Runthe: All routes, New search, Copy link, Cancel, Edit a copy. In code: <code>.btn.btn-secondary</code>.</p>
+    </article>
+    <article class="term" id="g-tertiary">
+      <h3>Tertiary button</h3>
+      <p class="aka">also: text button</p>
+      <p>A quiet action: lime words with no fill until pressed.</p>
+      <div class="g-ex"><button class="btn btn-tertiary">Remove from saved</button><button class="btn btn-tertiary">Undo</button></div>
+      <p class="where">In Runthe: Remove from saved, Undo, Disconnect. In code: <code>.btn.btn-tertiary</code>.</p>
+    </article>
+    <article class="term" id="g-danger">
+      <h3>Danger button</h3>
+      <p>An action that destroys something: red. Usually after a question, with Cancel beside it.</p>
+      <div class="g-ex"><button class="btn btn-danger">Delete list</button></div>
+      <p class="where">In Runthe: Delete list. In code: <code>.btn.btn-danger</code>.</p>
+    </article>
+    <article class="term" id="g-icon-button">
+      <h3>Icon button</h3>
+      <p>A round button with a picture instead of words: close, previous and next, minus and plus. Its name for screen readers says what it does.</p>
+      <div class="g-ex">
+        <button class="icon-btn close-btn" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="icon-btn" aria-label="Previous"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="icon-btn" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button class="icon-btn" aria-label="Shorter">−</button>
+      </div>
+      <p class="where">In code: <code>.icon-btn</code> (<code>.close-btn</code> for close).</p>
+    </article>
+    <article class="term" id="g-toggle">
+      <h3>Toggle</h3>
+      <p>A button that stays on or off. Off it's neutral with an outline icon; on it's olive with the icon filled lime. The bookmark (Save) is the main one.</p>
+      <div class="g-ex">
+        <figure><div style="width:52px"><button class="icon-btn fav" aria-label="Save" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z"/></svg></button></div><span class="cap">off</span></figure>
+        <figure><div style="width:52px"><button class="icon-btn fav on" aria-label="Saved" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z"/></svg></button></div><span class="cap">on</span></figure>
+      </div>
+      <p class="where">In Runthe: the bookmark everywhere, Satellite. In code: <code>.fav</code>, <code>.on</code>, <code>aria-pressed</code>.</p>
+    </article>
+    <article class="term" id="g-map-pill">
+      <h3>Map pill</h3>
+      <p>A map button with words (or a round one with just an icon) for doing something to what's drawn on the map.</p>
+      <div class="g-ex">
+        <button class="map-pill"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>Edit</button>
+        <button class="map-pill map-pill-icon" aria-label="Undo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+        <button class="map-pill">Lap <span class="map-pill-note">4.4 km</span></button>
+      </div>
+      <p class="where">In Runthe: Edit, Undo, Redo, Clear, Lap. In code: <code>.map-pill</code>, <code>.map-pill-icon</code>.</p>
+    </article>
+    <article class="term" id="g-chips">
+      <h3>Chips</h3>
+      <p class="aka">also: choice chips</p>
+      <p>A row of small pills to pick one of a few options. The picked one is solid lime.</p>
+      <div class="g-ex col"><div class="chips"><button class="chip">5K</button><button class="chip active">10K</button><button class="chip">15K</button><button class="chip">Half</button></div></div>
+      <p class="where">In Runthe: Loop's distances, A to B's Pleasant / Shortest / Freehand, Sort's choices. In code: <code>.chip</code>, <code>.chip.active</code>.</p>
+    </article>
+    <article class="term" id="g-disclosure">
+      <h3>Disclosure</h3>
+      <p>A control that shows or hides more of something in place. Route info is a small tab on the panel's top edge; tapped, a drawer opens at the top of the panel.</p>
+      <div class="g-ex"><button class="info-tab">Route info</button></div>
+      <p class="where">In Runthe: Route info (Loop, Saved, A to B, Edit). In code: <code>.info-tab</code>, <code>aria-expanded</code>.</p>
+    </article>
+    <article class="term" id="g-help-button">
+      <h3>Help button</h3>
+      <p>A small "?" after a heading that opens a <a href="#g-help-note">help note</a> explaining the words in that panel.</p>
+      <div class="g-ex"><span style="font-weight:700">Next leg</span><button class="icon-btn help-btn" aria-label="What these mean">?</button></div>
+      <p class="where">In Runthe: A to B's routing, Surface. In code: <code>.help-btn</code>.</p>
+    </article>
+    <article class="term" id="g-more-button">
+      <h3>More button (⋯)</h3>
+      <p class="aka">also: overflow menu button, "kebab" or "meatballs"</p>
+      <p>Three dots at the end of a row; it opens that row's <a href="#g-menu">menu</a> of actions.</p>
+      <div class="g-ex"><button class="ri-action ri-more" aria-label="More"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
+      <p class="where">In Runthe: rows in Saved, lists. In code: <code>.ri-more</code>.</p>
+    </article>
+  </div>
+
+  <!-- ===================== Cards, sheets, pop-ups ===================== -->
+  <h2 class="g-group" id="g-popups">Cards, sheets and pop-ups</h2>
+  <p class="g-group-lead">Boxes that group things, and the ones that appear on top of everything else for a moment.</p>
+  <div class="g-grid">
+    <article class="term" id="g-card">
+      <h3>Card</h3>
+      <p>A rounded box grouping things that belong together. Edit's choice is a card in the middle of the screen.</p>
+      <div class="g-ex col"><div class="edit-card">
+        <p class="edit-title">You were looking at</p>
+        <p class="edit-name">Loop #03</p>
+        <p class="edit-note">5.12 km, starting from King's Cross</p>
+        <button class="btn btn-primary">Edit this route</button>
+      </div></div>
+      <p class="where">In code: <code>.edit-card</code>; Saved's rows and the route card are cards too.</p>
+    </article>
+    <article class="term" id="g-sheet">
+      <h3>Sheet</h3>
+      <p>A panel that comes up over everything for one job, then goes: from the bottom on phones, in the middle on laptops. It has a heading and a close button (×) top right.</p>
+      <div class="g-ex col"><div class="sheet-card sheet-plain">
+        <div class="sheet-head"><h2>Export</h2><button class="icon-btn close-btn" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <button class="btn btn-primary">Download GPX</button>
+        <button class="btn btn-secondary">Copy link</button>
+      </div></div>
+      <p class="where">In Runthe: Export, the save sheet, Share list, Custom search. In code: <code>dialog.sheet</code>, <code>.sheet-card</code>.</p>
+    </article>
+    <article class="term" id="g-dialog">
+      <h3>Dialog and backdrop</h3>
+      <p class="aka">also: modal</p>
+      <p>A <b>dialog</b> asks something and blocks the rest of the app until you answer. The <b>backdrop</b> (or dim) is the darkened screen behind it; tapping it usually means Cancel.</p>
+      <div class="g-ex col"><div class="g-dim"><div class="edit-card">
+        <p class="edit-title">Delete this list?</p>
+        <p class="edit-name">Long runs</p>
+        <p class="edit-note">Its 5 routes (24.6 km) will be removed from saved.</p>
+        <button class="btn btn-danger">Delete list</button>
+        <button class="btn btn-secondary">Cancel</button>
+      </div></div></div>
+      <p class="where">In Runthe: the Edit button's question, Delete list. In code: <code>&lt;dialog&gt;</code>, <code>::backdrop</code>.</p>
+    </article>
+    <article class="term" id="g-menu">
+      <h3>Menu</h3>
+      <p>A small floating card listing actions, opened from a ⋯, a tap on the map, a hold or a right-click. Tap one, or anywhere else to close it.</p>
+      <div class="g-ex"><div class="map-menu">
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add a point here</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>Select this leg</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>Route here</button>
+      </div></div>
+      <p class="where">In Runthe: the map menu (A to B, Edit), the row menu (Saved). In code: <code>.map-menu</code>, <code>#row-menu</code>.</p>
+    </article>
+    <article class="term" id="g-toast">
+      <h3>Toast</h3>
+      <p>A short message that pops in near the top and goes by itself. In Runthe it's pink and only for problems. You can swipe it away.</p>
+      <div class="g-ex col"><div class="g-toast">That point is 23 km from the last one. Legs go up to 20 km.</div></div>
+      <p class="where">In code: <code>#toast</code> (drawn here with the same values).</p>
+    </article>
+    <article class="term" id="g-undo-bar">
+      <h3>Undo bar</h3>
+      <p>A message at the bottom after something is removed, with Undo to bring it back for a few seconds.</p>
+      <div class="g-ex col"><div class="g-undo"><span>Removed from saved</span><button class="btn btn-tertiary">Undo</button></div></div>
+      <p class="where">In code: <code>#undo</code> (drawn here with the same values).</p>
+    </article>
+    <article class="term" id="g-help-note">
+      <h3>Help note</h3>
+      <p>The card a "?" opens: one short line per word, explaining what it means.</p>
+      <div class="g-ex col"><div class="help-card"><p><b>Pleasant</b> prefers parks and quiet streets.</p><p><b>Shortest</b> takes the shortest way on foot.</p></div></div>
+      <p class="where">In code: <code>.help-card</code>.</p>
+    </article>
+    <article class="term" id="g-route-card">
+      <h3>Route card</h3>
+      <p>One route summed up on a small card: its shape, distance, and name or kind and place, with the Rename pencil at the end.</p>
+      <div class="g-ex col"><div class="save-route">
+        <svg class="thumb" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 36 L10 20 L18 10 L34 8 L40 22 L34 34 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle class="thumb-start" cx="14" cy="36" r="4"/></svg>
+        <div class="save-route-text"><b>5.05<small> km</small></b> <span>loop · Tufnell Park</span></div>
+        <button class="icon-btn close-btn route-rename" aria-label="Rename route"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg></button>
+      </div></div>
+      <p class="where">In Runthe: the save sheet, Export. In code: <code>.save-route</code>, made by <code>routeCard</code>.</p>
+    </article>
+    <article class="term" id="g-link-box">
+      <h3>Link box</h3>
+      <p>Shows a link you've just made, with a line on what it means.</p>
+      <div class="g-ex col"><div class="link-box"><span class="link-url mono">r.rnthe.com/l1bvnS7U</span><p>Anyone with the link can open this route.</p></div></div>
+      <p class="where">In Runthe: Copy link in Export, Share list. In code: <code>.link-box</code>.</p>
+    </article>
+  </div>
+
+  <!-- ===================== Lists and rows ===================== -->
+  <h2 class="g-group" id="g-lists">Lists and rows</h2>
+  <div class="g-grid">
+    <article class="term" id="g-row">
+      <h3>Row</h3>
+      <p class="aka">also: list item, route row</p>
+      <p>One entry in a list, the whole width, tapped to show it. A route row has its shape, distance, number and place, the climb and soft ground, and a bookmark or ⋯ at the end. The <b>selected</b> row (the one on the map) has a lime edge.</p>
+      <div class="g-ex col"><ul>
+        <li class="route-cell"><button class="route-item selected">
+          <svg class="thumb" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 36 L10 20 L18 10 L34 8 L40 22 L34 34 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle class="thumb-start" cx="14" cy="36" r="4"/></svg>
+          <span class="ri-dist">5.05<small> km</small></span>
+          <span class="ri-meta"><span class="ri-num">01</span><span class="ri-place" style="margin-left:8px">Tufnell Park</span></span>
+          <span class="ri-stats"><span class="ri-climb">43<small> m</small></span><span class="ri-soft"><i></i>0.4<small> km</small></span></span>
+        </button><button class="ri-action ri-heart on" aria-label="Saved"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19 21l-7-5.5L5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z"/></svg></button></li>
+      </ul></div>
+      <p class="where">In code: <code>.route-item</code> (<code>.selected</code>), in <code>#route-list</code>.</p>
+    </article>
+    <article class="term" id="g-mosaic">
+      <h3>Mosaic</h3>
+      <p>A list's little picture: its newest four routes' shapes in a 2 × 2 square.</p>
+      <div class="g-ex"><span class="mosaic"><span><svg viewBox="0 0 48 48" width="20" height="20"><path d="M14 36 L10 20 L18 10 L34 8 L40 22 L34 34 Z" fill="none" stroke="currentColor" stroke-width="4"/></svg></span><span><svg viewBox="0 0 48 48" width="20" height="20"><circle cx="24" cy="24" r="14" fill="none" stroke="currentColor" stroke-width="4"/></svg></span><span><svg viewBox="0 0 48 48" width="20" height="20"><path d="M8 40 L24 8 L40 40 Z" fill="none" stroke="currentColor" stroke-width="4"/></svg></span><span><svg viewBox="0 0 48 48" width="20" height="20"><path d="M24 40 C4 26 10 8 24 18 C38 8 44 26 24 40 Z" fill="none" stroke="currentColor" stroke-width="4"/></svg></span></span></div>
+      <p class="where">In Runthe: Saved's lists, the save sheet. In code: <code>.mosaic</code>.</p>
+    </article>
+    <article class="term" id="g-settings-rows">
+      <h3>Settings rows</h3>
+      <p>Full-width rows joined into one block, each leading somewhere: an icon, a name, an optional count (a <b>badge</b>) and a chevron (›).</p>
+      <div class="g-ex col"><div class="rows">
+        <a class="row-link" href="#g-settings-rows"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="row-label">Shared links</span><span class="badge">3</span><svg class="row-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></a>
+      </div></div>
+      <p class="where">In Runthe: the account menu. In code: <code>.rows</code>, <code>.row-link</code>, <code>.badge</code>.</p>
+    </article>
+    <article class="term" id="g-radio">
+      <h3>Radio rows</h3>
+      <p class="aka">radio: pick exactly one</p>
+      <p>Rows where you pick exactly one; the round <b>radio</b> at the end fills lime on the picked row.</p>
+      <div class="g-ex col"><div class="rows save-picks" role="radiogroup">
+        <button class="row-link save-pick" role="radio" aria-checked="true"><span class="pick-name"><span>My routes</span><small>8 routes</small></span><span class="pick-radio"></span></button>
+        <button class="row-link save-pick" role="radio" aria-checked="false"><span class="pick-name"><span>Tufnell park</span><small>6 routes</small></span><span class="pick-radio"></span></button>
+      </div></div>
+      <p class="where">In Runthe: the save sheet's lists. In code: <code>.save-pick</code>, <code>.pick-radio</code>.</p>
+    </article>
+  </div>
+
+  <!-- ===================== Typing and settings ===================== -->
+  <h2 class="g-group" id="g-inputs">Typing and settings</h2>
+  <div class="g-grid">
+    <article class="term" id="g-field">
+      <h3>Field</h3>
+      <p class="aka">also: text box, input</p>
+      <p>A box to type in. Above it a <b>label</b> says what goes in; below it a <b>hint</b> helps, and an <b>error</b> replaces the hint in pink and edges the box red. The faint text inside before you type is the <b>placeholder</b>.</p>
+      <div class="g-ex col">
+        <label class="field-label" for="g-f1">Name</label>
+        <input class="field" id="g-f1" placeholder="Morning loop" />
+        <p class="field-hint">Leave it empty for no name.</p>
+        <label class="field-label" for="g-f2" style="margin-top:8px">Name</label>
+        <input class="field error" id="g-f2" value="" />
+        <p class="field-hint error">Give the list a name.</p>
+      </div>
+      <p class="where">In Runthe: naming lists and routes. In code: <code>.field</code>, <code>.field-label</code>, <code>.field-hint</code>, <code>.error</code>.</p>
+    </article>
+    <article class="term" id="g-switch">
+      <h3>Switch</h3>
+      <p>On or off for a setting, like a light switch: grey and left when off, lime and right when on. The label and a line on what it does sit beside it.</p>
+      <div class="g-ex col">
+        <button class="switch-row" role="switch" aria-checked="true" style="justify-content: space-between"><span class="switch-text"><b>Minimise climb</b><span>Avoids hills where it can.</span></span><span class="switch"></span></button>
+        <button class="switch-row" role="switch" aria-checked="false" style="justify-content: space-between"><span class="switch-text"><b>Minimise soft ground</b><span>Keeps off earth and grass where it can.</span></span><span class="switch"></span></button>
+      </div>
+      <p class="where">In Runthe: A to B's settings menu. In code: <code>.switch-row</code>, <code>.switch</code>, <code>aria-checked</code>.</p>
+    </article>
+    <article class="term" id="g-slider">
+      <h3>Slider</h3>
+      <p>Drag a knob (the <b>thumb</b>) along a line (the <b>track</b>) to choose a value in a range; the part up to the thumb is lime.</p>
+      <div class="g-ex col"><div class="slider-field"><div class="slider-top"><label for="g-s">Route distance</label><output>12 <span>km</span></output></div><input class="slider" id="g-s" type="range" min="1" max="35" value="12" style="--p: 32%" oninput="this.style.setProperty('--p', ((this.value - 1) / 34 * 100) + '%'); this.previousElementSibling.querySelector('output').firstChild.textContent = this.value + ' '" /></div></div>
+      <p class="where">In Runthe: GPS art's Custom search. In code: <code>.slider</code>, <code>.slider-field</code>.</p>
+    </article>
+  </div>
+
+  <!-- ===================== Text ===================== -->
+  <h2 class="g-group" id="g-text">Text</h2>
+  <p class="g-group-lead">The kinds of words on screen, by job. Body and notes are 15px; nothing you need to read is under 13px.</p>
+  <div class="g-grid">
+    <article class="term" id="g-heading">
+      <h3>Heading and title</h3>
+      <p>Names a panel, sheet or group: bold and brighter. A sheet's title is 18–22px; a heading inside a panel 16px.</p>
+      <div class="g-ex col"><span style="font-size:20px;font-weight:700">Saved in My routes</span><span style="font-size:16px;font-weight:700">Next leg</span></div>
+    </article>
+    <article class="term" id="g-label">
+      <h3>Label</h3>
+      <p>A few words naming a control or group, smaller and dimmer than headings.</p>
+      <div class="g-ex col"><span style="font-size:14px;font-weight:600;color:var(--dim)">Add it to a list</span></div>
+      <p class="where">In code: <code>.field-label</code>, <code>.save-label</code>.</p>
+    </article>
+    <article class="term" id="g-note">
+      <h3>Note and hint</h3>
+      <p>Secondary text that explains: in the dim grey (<code>--dim</code>). A <b>hint</b> is a note under a field. <b>Small print</b> is dimmer still (<code>--dim-2</code>).</p>
+      <div class="g-ex col"><span style="font-size:15px;color:var(--dim)">A GPX file opens in most running apps and watches.</span><span style="font-size:14px;color:var(--dim-2)">Small print looks like this.</span></div>
+    </article>
+    <article class="term" id="g-sentence-case">
+      <h3>Sentence case</h3>
+      <p>Only the first word and names get a capital: "Export GPX", "New search", never "New Search" or "NEW SEARCH".</p>
+    </article>
+    <article class="term" id="g-truncate">
+      <h3>Cut short and wrap</h3>
+      <p class="aka">also: truncation, ellipsis</p>
+      <p>Text too long for its space is either <b>wrapped</b> onto another line or <b>cut short</b> with "…" (an ellipsis). The rows cut place names short so every row is the same height.</p>
+      <div class="g-ex col"><span style="width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)">#02 · Diagonal Mar i el Front Marítim del Poblenou</span><span style="width:180px;color:var(--dim)">#02 · Diagonal Mar i el Front Marítim del Poblenou</span></div>
+    </article>
+  </div>
+
+  <!-- ===================== States ===================== -->
+  <h2 class="g-group" id="g-states">States</h2>
+  <p class="g-group-lead">How a control looks depending on what's happening to it. Every control has all that apply to it.</p>
+  <div class="g-grid">
+    <article class="term" id="g-state-row" style="grid-column: 1 / -1">
+      <h3>Rest, hover, pressed, focus, disabled, busy</h3>
+      <p><b>Rest</b>: as it normally sits. <b>Hover</b>: a mouse pointer over it (laptops only), a little lighter. <b>Pressed</b>: while your finger or click is down, a little smaller and darker. <b>Focus</b>: picked with the keyboard (Tab), a lime ring round it. <b>Disabled</b>: can't be used now, dark grey (the only faded look). <b>Busy</b>: working on it, with a spinner and words like "Making a copy…". Hover and pressed are drawn here, as they can't be held still.</p>
+      <div class="g-ex">
+        <figure><button class="btn btn-primary">Export</button><span class="cap">rest</span></figure>
+        <figure><button class="btn btn-primary g-hover">Export</button><span class="cap">hover</span></figure>
+        <figure><button class="btn btn-primary g-press">Export</button><span class="cap">pressed</span></figure>
+        <figure><button class="btn btn-primary g-focus">Export</button><span class="cap">focus</span></figure>
+        <figure><button class="btn btn-primary" disabled>Export</button><span class="cap">disabled</span></figure>
+        <figure><button class="btn btn-secondary" aria-busy="true"><span class="spin" aria-hidden="true"></span>Making a copy…</button><span class="cap">busy</span></figure>
+      </div>
+    </article>
+    <article class="term" id="g-state-focus">
+      <h3>Focus (keyboard)</h3>
+      <p>Which control the keyboard is on: Tab moves it, Enter or Space presses it. Shown by the lime ring. Not the <a href="#g-map-buttons">Focus button</a> on the map, which frames the route.</p>
+      <p class="where">In code: <code>:focus-visible</code>.</p>
+    </article>
+    <article class="term" id="g-state-selected">
+      <h3>Selected and on</h3>
+      <p>Picked from several (a chip, a row, a radio) or switched on (a toggle, a switch): goes lime. No ticks.</p>
+      <p class="where">In code: <code>.active</code>, <code>.selected</code>, <code>.on</code>, <code>aria-pressed</code>, <code>aria-checked</code>.</p>
+    </article>
+    <article class="term" id="g-state-empty">
+      <h3>Empty and loading</h3>
+      <p>What a screen shows with nothing in it yet (<b>empty state</b>: Edit's "Edit a route" card, "Nothing in this list yet") or while it waits for something (<b>loading</b>: "Opening the shared route…").</p>
+    </article>
+  </div>
+
+  <!-- ===================== Design system words ===================== -->
+  <h2 class="g-group" id="g-system">Design system words</h2>
+  <div class="g-grid">
+    <article class="term" id="g-design-system">
+      <h3>Design system</h3>
+      <p>The shared rules and pieces every screen is built from, so the same job always looks the same. Runthe's is called <b>Tonal</b>; its rulebook is UI.md.</p>
+      <p class="where">In code: <code>css/tonal.css</code>, <code>UI.md</code>.</p>
+    </article>
+    <article class="term" id="g-role">
+      <h3>Role</h3>
+      <p>What a piece is for, which decides its look: primary, secondary, tertiary, danger, icon button, chip and so on. "Make it secondary" means give it that look.</p>
+    </article>
+    <article class="term" id="g-tokens" style="grid-column: 1 / -1">
+      <h3>Tokens</h3>
+      <p class="aka">also: design tokens, CSS variables</p>
+      <p>Named colours (and sizes) used everywhere instead of raw colour codes, so one change updates the whole app. The main ones:</p>
+      <div class="g-ex"><div class="g-swatches">
+        <span class="g-sw"><i style="background:var(--neon)"></i>--neon (lime)</span>
+        <span class="g-sw"><i style="background:var(--ltone)"></i>--ltone (olive)</span>
+        <span class="g-sw"><i style="background:var(--lime-ink)"></i>--lime-ink</span>
+        <span class="g-sw"><i style="background:var(--text)"></i>--text</span>
+        <span class="g-sw"><i style="background:var(--dim)"></i>--dim</span>
+        <span class="g-sw"><i style="background:var(--dim-2)"></i>--dim-2</span>
+        <span class="g-sw"><i style="background:var(--bg)"></i>--bg</span>
+        <span class="g-sw"><i style="background:var(--panel)"></i>--panel</span>
+        <span class="g-sw"><i style="background:var(--card)"></i>--card</span>
+        <span class="g-sw"><i style="background:var(--tone)"></i>--tone</span>
+        <span class="g-sw"><i style="background:var(--float)"></i>--float</span>
+        <span class="g-sw"><i style="background:var(--pink)"></i>--pink (problems, start)</span>
+        <span class="g-sw"><i style="background:var(--amber)"></i>--amber (warnings)</span>
+        <span class="g-sw"><i style="background:var(--red)"></i>--red (danger)</span>
+      </div></div>
+      <p class="where">In code: the <code>:root</code> list in <code>css/tonal.css</code>.</p>
+    </article>
+    <article class="term" id="g-contrast">
+      <h3>Contrast</h3>
+      <p>How much text stands out from what's behind it, as a ratio: 1:1 is invisible, 21:1 is black on white. Runthe's main text is 15.8:1, notes 9.2:1, small print 6.1:1.</p>
+    </article>
+    <article class="term" id="g-target">
+      <h3>Target size</h3>
+      <p class="aka">also: touch target, hit area</p>
+      <p>How big the tappable area is, which can be bigger than what you see. At least 44 × 44 pixels, so a finger finds it. Here the help "?" is 24px but its target (dashed) is 44px.</p>
+      <div class="g-ex"><span class="g-measure"><button class="icon-btn help-btn" aria-label="Help">?</button></span></div>
+    </article>
+    <article class="term" id="g-spacing">
+      <h3>Padding, margin and gap</h3>
+      <p><b>Padding</b>: space inside a box, round its contents. <b>Margin</b>: space outside a box, between it and its neighbours (dashed). <b>Gap</b>: space between the items laid out inside a box.</p>
+      <div class="g-ex g-box"><div class="g-spacing"><span>item</span><span>item</span></div></div>
+    </article>
+    <article class="term" id="g-radius">
+      <h3>Radius</h3>
+      <p class="aka">also: corner radius, rounding</p>
+      <p>How round a box's corners are. A <b>pill</b> is fully round at the ends.</p>
+      <div class="g-ex"><span style="width:60px;height:40px;background:var(--tone);border-radius:6px"></span><span style="width:60px;height:40px;background:var(--tone);border-radius:18px"></span><span style="width:90px;height:40px;background:var(--tone);border-radius:999px"></span></div>
+    </article>
+    <article class="term" id="g-px">
+      <h3>Pixels (px)</h3>
+      <p>The unit for sizes on screen. On phones and sharp screens one "px" is several real dots, so 44px is about the same size everywhere, roughly a fingertip.</p>
+    </article>
+  </div>
+
+  <!-- ===================== Gestures and motion ===================== -->
+  <h2 class="g-group" id="g-gestures">Gestures and motion</h2>
+  <div class="g-grid">
+    <article class="term" id="g-tap">
+      <h3>Tap and click</h3>
+      <p>A quick touch (phone) or press of the mouse button (laptop). Most things in the app use it.</p>
+    </article>
+    <article class="term" id="g-hold">
+      <h3>Hold</h3>
+      <p class="aka">also: long press</p>
+      <p>Touch and keep your finger still for a moment (0.4 s for points, 0.45 s for rows). The phone buzzes where it can.</p>
+      <p class="where">In Runthe: moving a point in A to B and Edit; a row's menu in Saved.</p>
+    </article>
+    <article class="term" id="g-drag">
+      <h3>Drag</h3>
+      <p>Press, move, let go: carries something with it, like a point on the route or a slider's thumb. On the map with nothing held, the same movement <b>pans</b> (moves) the map.</p>
+    </article>
+    <article class="term" id="g-swipe">
+      <h3>Swipe</h3>
+      <p>A quick slide of the finger, to fling something away.</p>
+      <p class="where">In Runthe: dismissing the toast and the Undo bar.</p>
+    </article>
+    <article class="term" id="g-right-click">
+      <h3>Right-click</h3>
+      <p>Clicking with the mouse's other button (or two fingers on a trackpad). On laptops it opens the same menus a hold opens on phones.</p>
+    </article>
+    <article class="term" id="g-tooltip">
+      <h3>Tooltip</h3>
+      <p>A small label that appears when the mouse rests on something, saying what it is (with its keyboard shortcut, like Undo ⌘Z). Laptops only.</p>
+    </article>
+    <article class="term" id="g-shortcut">
+      <h3>Keyboard shortcut</h3>
+      <p>A key that does what a button does: Esc closes or goes back, ⌘Z undoes, the arrow keys step through routes.</p>
+    </article>
+    <article class="term" id="g-motion">
+      <h3>Fade, slide and unfold</h3>
+      <p class="aka">also: animation, transition</p>
+      <p>Movement that shows what changed: things <b>fade</b> in and out, slide into place, and a list <b>unfolds</b> from the top, row by row. With <b>reduced motion</b> switched on in the phone or computer's settings, the app skips these.</p>
+    </article>
+  </div>
+
+  <p class="g-small" style="margin-top: 48px">Kept with UI.md: a new kind of control is added to both in the same change.</p>
+</main>
+</body>
+</html>

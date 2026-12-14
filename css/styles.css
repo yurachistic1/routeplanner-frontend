@@ -127,8 +127,23 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
    distance), and only past that ends with "…" */
 .shared-route .hud-top .shared-tag { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.2; overflow-wrap: anywhere; }
 .shared-route :is(#prev, #next, #list-toggle) { display: none; }
-.shared-route .nav { grid-template-columns: minmax(0, 1fr); }
-.shared-route .row2 { grid-template-columns: 52px minmax(0, 1fr); }
+/* A shared link's view (js/main.js "shared", 2026-12-13, the user): its own,
+   not Loop's, so no New search (the shelf is the way on). A route: Export
+   and the bookmark on one row, phones and laptops alike. A list: as Saved,
+   ‹ Export › with the bookmark at its end on laptops, and the bookmark and
+   All routes under it on phones. Until it's in, a line says it's opening,
+   in place of Loop's planning and the top bar's "Tap to set start". */
+[data-mode="shared"] #edit { display: none; }
+[data-mode="shared"] .row2 { grid-template-columns: 52px 1fr; }
+.shared-route.show-results .results { grid-template-columns: minmax(0, 1fr) 52px; }
+.shared-route .results > * { grid-column: 1 / -1; }
+.shared-route .results :is(.nav, .row2) { display: contents; }
+.shared-route .results :is(.nav, .row2) > * { grid-column: auto; }
+.shared-route .results .fav { height: 52px; }
+[data-mode="shared"] .hud-top .hint { display: none; }
+[data-mode="shared"]:not(.show-results) .setup { display: none; }
+.shared-opening { display: none; align-items: center; gap: 10px; margin: 0; padding: 4px 2px; font-size: 15px; color: var(--dim); }
+[data-mode="shared"]:not(.show-results) .shared-opening { display: flex; }
 
 /* The bookmark: a toggle. On (saved), it's filled lime on olive, the look
    of things switched on (2026-12-08, the user: pink was jarring once it
@@ -719,7 +734,6 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
      New run on its own row below (none in favourites), so no gap beside
      the heart (2026-11-14). GPS art the same: Export GPX ♥, New search. */
   .show-results .results { grid-template-columns: 52px minmax(0, 1fr) 52px 52px; }
-  .shared-route.show-results .results { grid-template-columns: minmax(0, 1fr) 52px; }
   .results > * { grid-column: 1 / -1; }
   .results .nav, .results .row2 { display: contents; }
   .nav > *, .row2 > * { grid-column: auto; }
@@ -992,12 +1006,12 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    with Focus where a tall panel leaves no room above it (js/map.js), and
    with the route list open on phones. */
 .edit-pill { display: none; position: absolute; right: 0; bottom: calc(100% + 10px); }
-body:is([data-mode="loop"], [data-mode="favourites"]).show-results .edit-pill,
+body:is([data-mode="loop"], [data-mode="favourites"], [data-mode="shared"]).show-results .edit-pill,
 body[data-mode="art"].art-results .edit-pill { display: inline-flex; }
 .no-focus-btn .edit-pill { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (min-width: 900px) {
   .edit-pill { right: calc(411px + 16px - 100vw); bottom: calc(16px - 1px - var(--above-modebar)); }
-  body:is([data-mode="loop"], [data-mode="favourites"]).show-results:not(.shared-route) .edit-pill {
+  body:is([data-mode="loop"], [data-mode="favourites"], [data-mode="shared"]).show-results:not(.shared-route) .edit-pill {
     right: calc(411px + 12px + var(--list-w) + 16px - 100vw);
   }
 }
@@ -1163,6 +1177,10 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
 .edit-card .btn { width: 100%; }
 .edit-card .btn.edit-back { width: auto; }
 .edit-card :is(.btn, .edit-or)[hidden] { display: none; }
+/* what editing will do (2026-12-13): a second note under the first, the
+   card's gap between them; Edit a copy busy while the copy is made */
+.edit-note:has(+ .edit-note:not([hidden])) { margin-bottom: 0; }
+.edit-card .btn[aria-busy="true"] { pointer-events: none; cursor: progress; }
 .edit-or { margin: -2px 0; text-align: center; font-size: 14px; color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { body[data-mode="edit"].edit-empty .edit-start { transition: none; } }
 /* laptops: the shelf floats under where the panel was, so the dim covers it all */
@@ -1343,6 +1361,8 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .save-route b small { font-size: 13px; color: var(--dim); }
 .save-route span { font-size: 15px; color: var(--dim); }
 .save-label { margin: 2px 0 -6px; font-size: 14px; font-weight: 600; color: var(--dim); }
+/* A to B and Edit: saved, the route follows its changes (2026-12-13) */
+.save-follows { margin: -4px 0 0; font-size: 15px; line-height: 1.45; color: var(--dim); }
 /* the lists to pick from: settings rows with a radio at the end */
 .save-picks { max-height: min(46dvh, 340px); overflow-y: auto; }
 .save-pick { width: 100%; gap: 12px; padding: 0 14px 0 12px; border: 0; text-align: left; cursor: pointer; }
