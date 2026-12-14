@@ -32,6 +32,33 @@ export const SHARE_BASE = isLocal
     ? "https://share-staging-1068090158958.europe-west1.run.app"
     : "https://r.rnthe.com";
 
+// A search (Loop's routes, GPS art) that may hear nothing back: out of
+// signal a request can hang for minutes, the button spinning (the user,
+// 2026-12-14). After slowMs onSlow() runs (the button says "Still
+// working…"); with no answer begun by limitMs it's given up. Not sent at
+// all where the browser knows it's offline. Fails with err.timedOut when
+// given up; noAnswer(err) says it in words. A slow download once the
+// answer has begun is left to finish.
+export async function search(url, options, { slowMs, limitMs, onSlow }) {
+  if (navigator.onLine === false) throw new Error("offline");
+  const ctrl = new AbortController();
+  const slow = setTimeout(onSlow, slowMs);
+  const limit = setTimeout(() => ctrl.abort(), limitMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (err) {
+    throw Object.assign(new Error("no answer"), { timedOut: ctrl.signal.aborted, cause: err });
+  } finally {
+    clearTimeout(slow);
+    clearTimeout(limit);
+  }
+}
+export function noAnswer(err) {
+  if (navigator.onLine === false) return "You're offline. Check your connection and try again.";
+  if (err?.timedOut) return "No answer from the server. Check your connection and try again.";
+  return "Can't reach the server. Check your connection and try again.";
+}
+
 // Wake the server while the user chooses their route. If this fails, the
 // route request will show the error.
 fetch(`${API_BASE}/warm`).catch(() => {});

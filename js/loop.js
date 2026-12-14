@@ -17,7 +17,7 @@
 //   has-start, loading, has-results, show-results, list-open, in-favourites,
 //   has-info (the route has info to show), info-open
 
-import { API_BASE } from "./api.js";
+import { API_BASE, noAnswer, search } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet, comesBack } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
@@ -27,6 +27,9 @@ import { lookUpInfo } from "./routeinfo.js";
 import { $, toast, unfold } from "./ui.js";
 
 const API_URL = `${API_BASE}/routes`;
+// The live service's slowest answer in the 30 days to 2026-12-14 took
+// 3.5 s (median 0.5 s): "Still working…" at 10 s, given up at 20 s.
+const SLOW_MS = 10000, LIMIT_MS = 20000;
 const EMPTY = { type: "FeatureCollection", features: [] };
 const body = document.body;
 
@@ -218,14 +221,18 @@ export function createLoopMode(map, mapReady, opts) {
   syncChips();
 
   // ----- requesting -----
+  const busy = $("generate")?.querySelector(".t2")?.lastChild; // "Scanning…", while it searches
+  const BUSY = busy?.textContent;
   async function fetchRoutes(lat, lon, km) {
     let res;
     try {
       // In the body, not the URL: URLs end up in server logs, and a start point
       // can be someone's home. A form body also avoids a CORS preflight.
-      res = await fetch(API_URL, { method: "POST", body: new URLSearchParams({ lat, lon, distance: km }) });
-    } catch {
-      return null; // backend unreachable
+      res = await search(API_URL, { method: "POST", body: new URLSearchParams({ lat, lon, distance: km }) }, {
+        slowMs: SLOW_MS, limitMs: LIMIT_MS, onSlow: () => { if (busy) busy.textContent = "Still working…"; },
+      });
+    } catch (err) {
+      throw new UserError(noAnswer(err)); // backend unreachable, or no answer in time
     }
     if (res.status === 422) throw new UserError("No map data here yet.");
     if (!res.ok) {
@@ -244,7 +251,6 @@ export function createLoopMode(map, mapReady, opts) {
     $("generate")?.setAttribute("disabled", "");
     try {
       const routes = await fetchRoutes(state.start.lat, state.start.lng, km);
-      if (routes === null) throw new UserError("Can't reach the server. Check your connection and try again.");
       if (!routes.length) throw new UserError("No routes found from here. Try another start point.");
       // Where no loop was found at all, the server offers runs out and back
       // the same way instead (2026-12-11, the user): never beside loops.
@@ -267,6 +273,7 @@ export function createLoopMode(map, mapReady, opts) {
     } finally {
       body.classList.remove("loading");
       $("generate")?.removeAttribute("disabled");
+      if (busy) busy.textContent = BUSY;
     }
   }
   $("generate")?.addEventListener("click", generate);
