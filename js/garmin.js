@@ -7,10 +7,13 @@
 // service), #garmin-note, #garmin-connect, #garmin-disconnect, #garmin-msg,
 // #signin-text.
 
-// Only staging has a Garmin service so far (live waits for Garmin's notice
-// period, until 2026-12-17). The local frontend uses staging's: it's allowed
-// back to http://localhost:5173 only, so not from other devices.
+// Live and staging each have a Garmin service, but share one Garmin app and
+// its connections (Garmin gives us one app, with one redirect URL: live's), so
+// connecting or disconnecting on one does it on both. The local frontend uses
+// staging's: it's allowed back to http://localhost:5173 only, so not from
+// other devices. Anywhere else has none, and shows nothing of Garmin.
 const SERVICES = {
+  "https://rnthe.com": "https://garmin-1068090158958.europe-west2.run.app",
   "https://staging.runthe.uk": "https://garmin-staging-1068090158958.europe-west2.run.app",
   "http://localhost:5173": "https://garmin-staging-1068090158958.europe-west2.run.app",
 };

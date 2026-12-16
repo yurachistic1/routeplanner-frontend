@@ -153,7 +153,7 @@ Specs for controls the app will likely need, so they arrive already consistent. 
 | Close `#account-close`, `.sheet-close` | drawer, dialogs | Icon buttons |
 | Continue with Google, Finish signing in | drawer | Primary |
 | Sign out, Keep my account | drawer | Secondary |
-| Garmin Connect card `#garmin`: Connect `#garmin-connect`, Disconnect `#garmin-disconnect` | drawer, signed in (staging and local only until Garmin's notice period ends, 2026-12-17) | Connection card: Secondary / Tertiary |
+| Garmin Connect card `#garmin`: Connect `#garmin-connect`, Disconnect `#garmin-disconnect` | drawer, signed in | Connection card: Secondary / Tertiary |
 | Delete my account `#delete-confirm` | drawer | Danger |
 | Privacy, Delete account `.drawer-link` | drawer | Tertiary |
 | Shared links `.row-link`, count `#links-count` | drawer, signed in, under "Your routes" | Settings row; the count is asked each time the menu opens |

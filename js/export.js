@@ -3,8 +3,8 @@
 // Send to Garmin Connect. Design: ROADMAP Phase 6 G3 (mockups in
 // designs/garmin-export.html) and §6 question 14 (designs/share-mockups).
 //
-// Without a Garmin service (live, until Garmin's notice period ends on
-// 2026-12-17) the dialog has no Garmin card. Until Copy link came
+// Without a Garmin service (SERVICES in js/garmin.js: other addresses than
+// live, staging and local) the dialog has no Garmin card. Until Copy link came
 // (2026-11-23) the panels' button downloaded the GPX at once there.
 //
 // Page elements: #download, #art-download, #p2p-export (the panels' buttons),
