@@ -11,6 +11,7 @@ import { ATTRIBUTION, buildStyle, FIRST_LABEL } from "./mapstyle.js";
 import { registerMode, createModeBar, setMode, currentMode, focusMode } from "./modes.js";
 import { createP2PMode } from "./p2p.js";
 import { createSaved } from "./saved.js";
+import { createListExport } from "./listexport.js";
 import { createListShare } from "./listshare.js";
 import { createShare } from "./share.js";
 
@@ -168,7 +169,7 @@ const app = createLoopMode(map, ready, {
 });
 
 account.attach(app);
-saved = createSaved({ account, app, listShare: createListShare({ account }) });
+saved = createSaved({ account, app, listShare: createListShare({ account }), listExport: createListExport({ account }) });
 registerMode("loop", app);
 
 // ----- Saved mode (internally "favourites") -----

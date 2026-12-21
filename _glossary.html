@@ -330,7 +330,7 @@
         <button class="btn btn-primary">Download GPX</button>
         <button class="btn btn-secondary">Copy link</button>
       </div></div>
-      <p class="where">In Runthe: Export, the save sheet, Share list, Custom search. In code: <code>dialog.sheet</code>, <code>.sheet-card</code>.</p>
+      <p class="where">In Runthe: Export, the save sheet, Share list, Export list, Custom search. In code: <code>dialog.sheet</code>, <code>.sheet-card</code>.</p>
     </article>
     <article class="term" id="g-dialog">
       <h3>Dialog and backdrop</h3>
@@ -432,6 +432,16 @@
       </div></div>
       <p class="where">In Runthe: the save sheet's lists. In code: <code>.save-pick</code>, <code>.pick-radio</code>.</p>
     </article>
+    <article class="term" id="g-checkbox">
+      <h3>Checkbox rows</h3>
+      <p class="aka">checkbox: pick as many as you like</p>
+      <p>Rows where you pick as many as you like; the square <b>checkbox</b> at the end fills lime, with a tick, on each selected row. Tapping a row selects or unselects it. A <b>mark</b> beside the distance says more about the row: <b>Sent</b> is a route that's in Garmin Connect already.</p>
+      <div class="g-ex col"><div class="rows save-picks" role="group">
+        <button class="row-link save-pick" role="checkbox" aria-checked="true"><span class="pick-name"><span class="pick-km">5.05<small> km</small></span><small>loop · Tufnell Park</small></span><span class="pick-box"></span></button>
+        <button class="row-link save-pick" role="checkbox" aria-checked="false"><span class="pick-name"><span class="pick-km">12.40<small> km</small><span class="pick-sent">Sent</span></span><small>Hills</small></span><span class="pick-box"></span></button>
+      </div></div>
+      <p class="where">In Runthe: the routes in Export list. In code: <code>.save-pick</code>, <code>.pick-box</code>, <code>.pick-sent</code>.</p>
+    </article>
   </div>
 
   <!-- ===================== Typing and settings ===================== -->
@@ -523,7 +533,7 @@
     </article>
     <article class="term" id="g-state-selected">
       <h3>Selected and on</h3>
-      <p>Picked from several (a chip, a row, a radio) or switched on (a toggle, a switch): goes lime. No ticks.</p>
+      <p>Picked from several (a chip, a row, a radio) or switched on (a toggle, a switch): goes lime. No ticks, except in a checkbox.</p>
       <p class="where">In code: <code>.active</code>, <code>.selected</code>, <code>.on</code>, <code>aria-pressed</code>, <code>aria-checked</code>.</p>
     </article>
     <article class="term" id="g-state-empty">

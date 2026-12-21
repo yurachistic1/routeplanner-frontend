@@ -122,13 +122,34 @@ export const shapeLabel = (name) => name[0].toUpperCase() + name.slice(1);
 // A route on a card, the save sheet's and the export dialog's (UI.md "Route
 // card"): its shape, the distance, its own name or else the kind and the
 // start's area, and Rename (a pencil) at the end. raw: [[lon, lat]...].
+export function routeWords({ raw, kind, shape, place, name }) {
+  if (name) return name;
+  const what = kind === "art" ? (shape ? shapeLabel(shape) : "GPS art") : kind === "loop" ? (comesBack(raw) ? "out and back" : "loop") : "route";
+  return place ? `${what} · ${place}` : what;
+}
 const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const RENAME_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-export function routeCard({ raw, distance, kind, shape, place, name }) {
-  const what = kind === "art" ? (shape ? shapeLabel(shape) : "GPS art") : kind === "loop" ? (comesBack(raw) ? "out and back" : "loop") : "route";
-  const text = name ? escHtml(name) : `${escHtml(what)}${place ? ` · ${escHtml(place)}` : ""}`;
-  return `${thumbnail(raw, 40)}<div class="save-route-text"><b>${(distance / 1000).toFixed(2)}<small> km</small></b> <span>${text}</span></div>
+export function routeCard(r) {
+  return `${thumbnail(r.raw, 40)}<div class="save-route-text"><b>${(r.distance / 1000).toFixed(2)}<small> km</small></b> <span>${escHtml(routeWords(r))}</span></div>
     <button class="icon-btn close-btn route-rename" type="button" aria-label="Rename route">${RENAME_ICON}</button>`;
+}
+
+// Route r of the viewer's (a found loop, a saved or a shared route) as Export
+// takes it (js/export.js, js/listexport.js). Saved routes can be any
+// mode's, or just a route where it isn't known (kind, see account.js); a GPS
+// art one remembers its shape (since 2026-11-17), which its name includes.
+export function toExport(r) {
+  const points = r.raw.map(([lon, lat]) => [lat, lon]);
+  return {
+    kind: r.kind,
+    shape: r.shape,
+    ...(r.name && { name: r.name }), // a saved route's own name
+    distance: r.distance,
+    points,
+    share: r, // for Copy link: the route as favourites keep it
+    // heights for <ele> and Garmin courses, where the route has them
+    ...(r.elevation && { heights: heightsAt(r, points), climb: r.climb }),
+  };
 }
 
 export function createLoopMode(map, mapReady, opts) {
@@ -975,21 +996,7 @@ export function createLoopMode(map, mapReady, opts) {
   // A GPX file, or the Export dialog where Garmin is available (export.js).
   $("download")?.addEventListener("click", () => {
     const r = state.routes[state.index];
-    if (!r) return;
-    // Favourites can be any mode's, or just a route where it isn't known
-    // (kind, see account.js); a GPS art favourite remembers its shape (since
-    // 2026-11-17), which its name in export.js includes.
-    const points = r.raw.map(([lon, lat]) => [lat, lon]);
-    o.exportRoute?.({
-      kind: r.kind,
-      shape: r.shape,
-      ...(r.name && { name: r.name }), // a saved route's own name
-      distance: r.distance,
-      points,
-      share: r, // for Copy link: the route as favourites keep it
-      // heights for <ele> and Garmin courses, where the route has them
-      ...(r.elevation && { heights: heightsAt(r, points), climb: r.climb }),
-    });
+    if (r) o.exportRoute?.(toExport(r));
   });
 
   // Switching modes. Loop is the only planning mode so far, so there's

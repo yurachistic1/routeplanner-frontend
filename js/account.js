@@ -46,6 +46,7 @@ const NOMINATIM = "https://nominatim.openstreetmap.org/reverse";
 const PLACES = "runthe.places.v2";
 try { localStorage.removeItem("runthe.places"); } catch {} // blocked storage: nothing to tidy
 const LOOKUP_GAP_MS = 1100;
+const LOOKUP_WAIT_MS = 10000; // no answer by then: without a name (2026-12-21; it waited for as long as the browser did)
 let lookingUp = false;
 
 function placeName(address = {}) {
@@ -56,9 +57,43 @@ function placeName(address = {}) {
 
 async function lookUpPlace(key) {
   const [lat, lon] = key.split(",");
-  const res = await fetch(`${NOMINATIM}?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1&accept-language=en`);
-  if (!res.ok) throw new Error(`Place lookup failed (${res.status})`);
-  return placeName((await res.json()).address);
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), LOOKUP_WAIT_MS);
+  try {
+    const res = await fetch(`${NOMINATIM}?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1&accept-language=en`, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`Place lookup failed (${res.status})`);
+    return placeName((await res.json()).address);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Many names (a list's rows, a list's export): one lookup after another,
+// LOOKUP_GAP_MS apart, whoever asks, and one between them for the same
+// place. Resolves to the name ("" for none there), kept on the device;
+// throws if the lookup failed.
+let turn = Promise.resolve();
+const asking = new Map(); // place key -> its lookup, until it's back
+function lookUpInTurn(key) {
+  if (asking.has(key)) return asking.get(key);
+  const [lat, lon] = key.split(",").map(Number);
+  const job = turn.then(async () => {
+    const known = knownPlace([lat, lon]); // looked up while this one waited
+    if (known) return { name: known };
+    const name = await lookUpPlace(key);
+    if (name) keepPlace(key, name);
+    return { name, asked: true };
+  });
+  turn = job.catch(() => ({ asked: true })).then(({ asked }) => asked && new Promise((r) => setTimeout(r, LOOKUP_GAP_MS)));
+  const named = job.then(({ name }) => name).finally(() => asking.delete(key));
+  asking.set(key, named);
+  return named;
+}
+function keepPlace(key, name) {
+  try {
+    const known = JSON.parse(localStorage.getItem(PLACES) ?? "{}");
+    known[key] = name;
+    localStorage.setItem(PLACES, JSON.stringify(known));
+  } catch {} // blocked storage: looked up again next time
 }
 
 // A route's place key: its start rounded to about 100m.
@@ -77,13 +112,11 @@ async function namePlaces(routes) {
   lookingUp = true;
   try {
     for (const key of missing) {
-      const name = await lookUpPlace(key);
+      const name = await lookUpInTurn(key);
       if (name) {
         known[key] = name;
-        localStorage.setItem(PLACES, JSON.stringify(known));
         show(key);
       }
-      await new Promise((r) => setTimeout(r, LOOKUP_GAP_MS));
     }
   } catch (err) {
     console.warn(err); // try again next time favourites are opened
@@ -109,11 +142,7 @@ async function placeOf(point) {
   const key = placeKey([point[1], point[0]]);
   try {
     const name = await lookUpPlace(key);
-    if (name) {
-      const known = JSON.parse(localStorage.getItem(PLACES) ?? "{}");
-      known[key] = name;
-      localStorage.setItem(PLACES, JSON.stringify(known));
-    }
+    if (name) keepPlace(key, name);
     return name;
   } catch (err) {
     console.warn(err);
@@ -1142,6 +1171,7 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     },
     knownPlace,
     placeOf,
+    placeInTurn: ([lat, lon]) => lookUpInTurn(placeKey([lon, lat])), // many of them (js/listexport.js)
     routeShown(r) { route = r; syncHeart(); },
     shownRoute: () => route, // the route on screen in Loop's viewer (Loop, Saved, a shared link's)
     saveRoute,
