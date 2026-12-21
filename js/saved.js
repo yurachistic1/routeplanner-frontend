@@ -7,13 +7,15 @@
 // All saved, holding every route). A route's ⋯ (or a hold on phones, a
 // right-click on laptops) opens its menu: Move to list…, Rename (its own
 // name), Duplicate, Edit, Export, Share link, Remove from saved; a list's: Rename,
-// Share link, Delete list (asking first: its routes go with it). The data
-// is js/account.js's; the route viewer is Loop's (js/loop.js).
+// Export (a zip of GPX files, js/listexport.js), Share link, Delete list
+// (asking first: its routes go with it). The data is js/account.js's; the
+// route viewer is Loop's (js/loop.js).
 //
 // Shared lists (section 13 (d)): a list's Share link opens the share list
 // sheet, which makes its live link and copies it (js/listshare.js keeps it
 // up to date); a shared list opened from its link (js/share.js) shows its
-// routes in the viewer, with Save list in the list's heading.
+// routes in the viewer, with Save list in the list's heading, and Export in
+// its ⋯.
 //
 // Page elements: #save-dialog (the sheet and its name view),
 // #list-share-dialog, #list-delete (Delete list's question), the Saved list's #saved-lists, #list-empty,
@@ -63,9 +65,16 @@ function mosaic(routes, cls = "") {
   return `<span class="mosaic${four.length === 1 ? " one" : ""}${cls}" aria-hidden="true">${four.map((r) => `<span>${thumbnail(r.raw, size)}</span>`).join("")}</span>`;
 }
 
+// A list on a card, for the Share list and Export list sheets (UI.md
+// "Route card"): its mosaic, and its name over how much is in it, as its
+// row in Saved (2026-12-21, the user: on one line phones cut the km off).
+export const listCard = (name, routes) => `${mosaic(routes)}<div class="save-list-text"><span class="li-name">${esc(name)}</span><span class="li-meta">${listMeta(routes)}</span></div>`;
+// How much: "18 routes · 288.2 km", or for some of a list's routes "5 of 18 routes · 49.2 km".
+export const listMeta = (some, all = some) => `${some.length === all.length ? "" : `${some.length} of `}${routesWord(all.length)}${some.length ? ` · <b>${total(some)}</b> km` : ""}`;
+
 // account: js/account.js; app: Loop's route viewer (js/loop.js); listShare:
-// js/listshare.js.
-export function createSaved({ account, app, listShare }) {
+// js/listshare.js; listExport: js/listexport.js.
+export function createSaved({ account, app, listShare, listExport }) {
   // What the Saved list shows: "lists" (its lists, where Saved opens), or
   // one list's routes (its id, MINE for My routes). The viewer
   // (account.viewList) holds the routes of the list last opened that has any.
@@ -288,7 +297,7 @@ export function createSaved({ account, app, listShare }) {
   });
   $("saved-back").addEventListener("click", backToLists);
   $("lists-new").addEventListener("click", () => openName({ mode: "new" }));
-  $("saved-more").addEventListener("click", (e) => listMenu(panel, e.currentTarget, null, e));
+  $("saved-more").addEventListener("click", (e) => (app.state.sharedList ? sharedListMenu(e.currentTarget, e) : listMenu(panel, e.currentTarget, null, e)));
   // The button under the route (phones) opens the list it's from.
   $("list-toggle").addEventListener("click", () => {
     if (!app.state.favourites) return;
@@ -382,9 +391,20 @@ export function createSaved({ account, app, listShare }) {
     const deletable = id !== MINE || account.listsRead();
     const m = openMenu([
       { act: "rename", icon: "rename", label: "Rename", run: () => openName({ mode: "rename", id }) },
+      ...(account.routesIn(id).length ? [exportItem(() => ({ name: account.listName(id), routes: account.routesIn(id) }))] : []),
       { act: "share", icon: "link", label: "Share link", run: () => openShare(id) },
       ...(deletable ? ["-", { act: "delete", icon: "trash", label: "Delete list", run: () => askDelete(id) }] : []),
     ], at, item);
+    if (m && fromKeyboard(e)) m.querySelector("button")?.focus();
+  }
+
+  // Export in a list's menu (2026-12-21): list() is what's in it, asked when tapped.
+  const exportItem = (list) => ({ act: "export", icon: "export", label: "Export", run: () => {
+    listExport.open(list());
+  } });
+  // A shared list opened from its link has a ⋯ too, for its Export.
+  function sharedListMenu(at, e) {
+    const m = openMenu([exportItem(() => ({ name: app.state.sharedList.name, routes: app.state.routes }))], at);
     if (m && fromKeyboard(e)) m.querySelector("button")?.focus();
   }
 
@@ -504,7 +524,7 @@ export function createSaved({ account, app, listShare }) {
     if (!account.hasList(sharing.id)) return shareDialog.close(); // deleted meanwhile
     const name = account.listName(sharing.id);
     const routes = account.routesIn(sharing.id);
-    $("list-share-list").innerHTML = `${mosaic(routes)}<div class="save-route-text"><b>${esc(name)}</b> <span>${routesWord(routes.length)}${routes.length ? ` · ${total(routes)} km` : ""}</span></div>`;
+    $("list-share-list").innerHTML = listCard(name, routes);
     const tooMany = routes.length > MAX_SHARED_ROUTES;
     const url = sharing.url ?? listShare.linkOf(sharing.id)?.url;
     const copy = $("list-share-copy");
@@ -560,8 +580,8 @@ export function createSaved({ account, app, listShare }) {
 
   // ----- a shared list, opened from its link -----
   // Its routes are in the viewer (js/share.js); the list's heading has how
-  // many and how far, and Save list, which makes it a list of your own
-  // (account.saveList), then opens it in Saved.
+  // many and how far, a ⋯ for its Export, and Save list, which makes it a
+  // list of your own (account.saveList), then opens it in Saved.
   // Your own list's link is that list: "Your list", and Open in Saved
   // (2026-12-08, the user: Save list made a copy of it).
   const ownList = (sl) => {
@@ -571,7 +591,9 @@ export function createSaved({ account, app, listShare }) {
   function renderSharedList() {
     const sl = app.state.sharedList;
     $("save-list").hidden = !sl;
+    $("saved-more").hidden = !sl;
     if (!sl) return;
+    $("saved-more").setAttribute("aria-label", `More for ${sl.name}`);
     const routes = app.state.routes, own = ownList(sl);
     const savedAs = !own && sl.savedAs && account.hasList(sl.savedAs) && account.listName(sl.savedAs);
     // every route in a list of yours already: said from the start, no Save list

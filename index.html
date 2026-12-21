@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=148" rel="stylesheet" />
+  <link href="./css/styles.css?v=154" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -511,6 +511,50 @@
     </div>
   </dialog>
 
+  <!-- Exporting a list (js/listexport.js; UI.md "Export list sheet"): its
+       routes as checkbox rows, and a zip of the selected ones' GPX files. -->
+  <dialog id="list-export-dialog" class="sheet" aria-labelledby="list-export-title">
+    <div class="sheet-card sheet-plain">
+      <div class="sheet-head">
+        <h2 id="list-export-title">Export list</h2>
+        <button class="icon-btn close-btn sheet-close" id="list-export-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="save-route" id="list-export-list"></div>
+      <div class="pick-head">
+        <p class="save-label" id="list-export-label">Routes to export</p>
+        <button class="btn btn-tertiary" id="list-export-all" type="button">Select none</button>
+      </div>
+      <div class="rows save-picks" id="list-export-routes" role="group" aria-labelledby="list-export-label"></div>
+      <div class="conn" id="list-export-garmin">
+        <img class="conn-logo" src="./assets/garmin-connect.png" alt="" width="32" height="32" />
+        <div class="conn-text">
+          <div class="conn-name">Garmin Connect</div>
+          <p class="conn-note" id="list-export-note"></p>
+        </div>
+        <button class="btn btn-secondary" id="list-export-connect" type="button" hidden>Connect</button>
+        <button class="btn btn-secondary" id="list-export-signin" type="button" hidden>Sign in</button>
+      </div>
+      <p class="conn-msg" id="list-export-msg" role="status"></p>
+      <button class="btn btn-primary" id="list-export-send" type="button" hidden>Send to Garmin Connect</button>
+      <button class="btn btn-primary" id="list-export-done" type="button" hidden>Done</button>
+      <button class="btn btn-primary" id="list-export-go" type="button">Download GPX files</button>
+      <p class="sheet-note">GPX files open in most running apps and watches. More than one comes as a zip.</p>
+    </div>
+  </dialog>
+
+  <!-- Before a list goes to Garmin Connect (js/listexport.js; UI.md "Send
+       list question"): courses can't be taken off a watch from here. -->
+  <dialog id="list-send" class="sheet" aria-labelledby="list-send-title list-send-name" aria-describedby="list-send-note list-send-there">
+    <div class="edit-card">
+      <p class="edit-title" id="list-send-title">Send to Garmin Connect?</p>
+      <p class="edit-name" id="list-send-name"></p>
+      <p class="edit-note" id="list-send-note"></p>
+      <p class="edit-note" id="list-send-there" hidden></p>
+      <button class="btn btn-primary" id="list-send-go" type="button">Send</button>
+      <button class="btn btn-secondary" id="list-send-cancel" type="button" autofocus>Cancel</button>
+    </div>
+  </dialog>
+
   <!-- Delete list's question (js/saved.js; UI.md "Delete list question"):
        a list's routes go with it, so it asks first, in the Edit button's
        card. Cancel has the focus, so Enter doesn't delete. -->
@@ -596,37 +640,39 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=241",
-      "./js/api.js": "./js/api.js?v=241",
-      "./js/art.js": "./js/art.js?v=241",
-      "./js/editbutton.js": "./js/editbutton.js?v=241",
-      "./js/export.js": "./js/export.js?v=241",
-      "./js/firebase.js": "./js/firebase.js?v=241",
-      "./js/garmin.js": "./js/garmin.js?v=241",
-      "./js/geometry.js": "./js/geometry.js?v=241",
-      "./js/lanes.js": "./js/lanes.js?v=241",
-      "./js/loop.js": "./js/loop.js?v=241",
-      "./js/main.js": "./js/main.js?v=241",
-      "./js/map.js": "./js/map.js?v=241",
-      "./js/mapicons.js": "./js/mapicons.js?v=241",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=241",
-      "./js/modes.js": "./js/modes.js?v=241",
-      "./js/p2p.js": "./js/p2p.js?v=241",
-      "./js/panel.js": "./js/panel.js?v=241",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=241",
-      "./js/polyline.js": "./js/polyline.js?v=241",
-      "./js/profile.js": "./js/profile.js?v=241",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=241",
-      "./js/saved.js": "./js/saved.js?v=241",
-      "./js/listshare.js": "./js/listshare.js?v=241",
-      "./js/share.js": "./js/share.js?v=241",
-      "./js/shapes.js": "./js/shapes.js?v=241",
-      "./js/spot.js": "./js/spot.js?v=241",
-      "./js/surface.js": "./js/surface.js?v=241",
-      "./js/ui.js": "./js/ui.js?v=241"
+      "./js/account.js": "./js/account.js?v=250",
+      "./js/api.js": "./js/api.js?v=250",
+      "./js/art.js": "./js/art.js?v=250",
+      "./js/editbutton.js": "./js/editbutton.js?v=250",
+      "./js/export.js": "./js/export.js?v=250",
+      "./js/firebase.js": "./js/firebase.js?v=250",
+      "./js/garmin.js": "./js/garmin.js?v=250",
+      "./js/geometry.js": "./js/geometry.js?v=250",
+      "./js/lanes.js": "./js/lanes.js?v=250",
+      "./js/loop.js": "./js/loop.js?v=250",
+      "./js/main.js": "./js/main.js?v=250",
+      "./js/map.js": "./js/map.js?v=250",
+      "./js/mapicons.js": "./js/mapicons.js?v=250",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=250",
+      "./js/modes.js": "./js/modes.js?v=250",
+      "./js/p2p.js": "./js/p2p.js?v=250",
+      "./js/panel.js": "./js/panel.js?v=250",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=250",
+      "./js/polyline.js": "./js/polyline.js?v=250",
+      "./js/profile.js": "./js/profile.js?v=250",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=250",
+      "./js/saved.js": "./js/saved.js?v=250",
+      "./js/listexport.js": "./js/listexport.js?v=250",
+      "./js/listshare.js": "./js/listshare.js?v=250",
+      "./js/share.js": "./js/share.js?v=250",
+      "./js/shapes.js": "./js/shapes.js?v=250",
+      "./js/spot.js": "./js/spot.js?v=250",
+      "./js/surface.js": "./js/surface.js?v=250",
+      "./js/ui.js": "./js/ui.js?v=250",
+      "./js/zip.js": "./js/zip.js?v=250"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=241"></script>
+  <script type="module" src="./js/main.js?v=250"></script>
 </body>
 </html>

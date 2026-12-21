@@ -16,27 +16,49 @@ import { routeCard, shapeLabel } from "./loop.js";
 import { encodeLine, lineId } from "./polyline.js";
 import { nameHint } from "./share.js";
 
-const PENDING = "runthe.pendingExport"; // the route, while away connecting Garmin
 const $ = (id) => document.getElementById(id);
 const km = (m) => (m / 1000).toFixed(1);
-const COURSES_OFF = "Turn Courses on in Garmin Connect's settings for Runthe, or disconnect and connect again with Courses on.";
+export const COURSES_OFF = "Turn Courses on in Garmin Connect's settings for Runthe, or disconnect and connect again with Courses on.";
 
-// heights: one per point, in metres (see heightsAt in profile.js), or none.
-// name: the route's name as Garmin courses get it (courseName below), for
-// the GPX's <name> and the file's: "Runthe Paddington 10.2 km 48 m 30 November.gpx".
-export function downloadGPX({ points, heights }, name) {
+// A route's name as Garmin courses and GPX files get it: its own, if it has
+// one (a saved route's, 2026-12-08), else "Runthe Paddington 10.2 km 48 m
+// 30 November"; GPS art adds its shape: "Runthe Heart, Paddington 29.0 km 30
+// November". The climb (where it has heights) and the day tell apart routes
+// from the same place of the same length in Garmin Connect (2026-11-30, the
+// user: two loops sent were both "Runthe St Pancras 3.0 km"; the day was
+// dd.mm until later that day). place: the start's area name, or "".
+export function courseName(route, place) {
+  if (route.name) return route.name;
+  const shape = route.kind === "art" && route.shape ? shapeLabel(route.shape) : "";
+  const where = shape && place ? `${shape}, ${place}` : shape || place;
+  const climb = route.heights && route.climb != null ? `${Math.round(route.climb)} m` : "";
+  const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  return ["Runthe", where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
+}
+
+// name as a file's, without its ending: characters some systems don't allow
+// in file names go, and dots and spaces at either end.
+export const fileName = (name) =>
+  name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "") || "Runthe";
+
+// The route as a GPX file's text. heights: one per point, in metres (see
+// heightsAt in profile.js), or none. name: from courseName.
+export function gpxText({ points, heights }, name) {
   const ele = (i) => (heights ? `<ele>${heights[i]}</ele>` : "");
   const pts = points.map(([lat, lon], i) => `<trkpt lat="${lat}" lon="${lon}">${ele(i)}</trkpt>`).join("");
   const xml = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); // places like "Elephant & Castle"
-  const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="runthe"><trk><name>${xml}</name><trkseg>${pts}</trkseg></trk></gpx>`;
-  // Characters some systems don't allow in file names go; spaces stay.
-  const file = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+|\.+$/g, "");
+}
+
+// Downloads blob as file. Its address is kept a while, as iPhones ask before
+// downloading and fetch it only once they're answered.
+export function saveFile(blob, file) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" }));
-  a.download = `${file || "Runthe"}.gpx`;
+  a.href = URL.createObjectURL(blob);
+  a.download = file;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 40000);
 }
 
 // Why a send failed, and what to do, in one or two sentences (2026-11-30,
@@ -66,6 +88,13 @@ function forGarmin({ points, heights }) {
   let kept = null;
   for (let tol = 2; !kept || kept.length > GARMIN_MAX_POINTS; tol *= 2) kept = keptIndices(lonLat, tol);
   return { points: kept.map((i) => points[i]), heights: heights && kept.map((i) => heights[i]) };
+}
+
+// The route as Runthe's Garmin service takes it. name: from courseName;
+// line: its line id, so it's remembered as sent.
+export function courseOf(route, name, line) {
+  const { points, heights } = forGarmin(route);
+  return { name, distance: route.distance, points, line, ...(heights && { heights, climb: route.climb ?? 0 }) };
 }
 
 // account: from createAccount, for sign-in, the Garmin connection and place
@@ -108,20 +137,6 @@ export function createExport({ account, share }) {
   $("export-garmin").hidden = !GARMIN_BASE;
 
   const say = (text) => { msg.textContent = text; };
-  // "Runthe Paddington 10.2 km 48 m 30 November"; GPS art adds its shape:
-  // "Runthe Heart, Paddington 29.0 km 30 November". The climb (where it has
-  // heights) and the day tell apart routes from the same place of the same
-  // length in Garmin Connect (2026-11-30, the user: two loops sent were both
-  // "Runthe St Pancras 3.0 km"; the day was dd.mm until later that day). The
-  // GPX file is named the same.
-  function courseName() {
-    if (route.name) return route.name; // a saved route's own name (2026-12-08)
-    const shape = route.kind === "art" && route.shape ? shapeLabel(route.shape) : "";
-    const where = shape && place ? `${shape}, ${place}` : shape || place;
-    const climb = route.heights && route.climb != null ? `${Math.round(route.climb)} m` : "";
-    const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-    return ["Runthe", where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
-  }
 
   // ----- the route's name -----
   // The route as favourites keep it, to look its name up by (account.nameOf).
@@ -167,7 +182,7 @@ export function createExport({ account, share }) {
     else if (!signedIn) note.textContent = "Sign in to send routes to your watch";
     else if (!status.connected) note.textContent = "Send routes to your watch";
     else if (!status.canSendCourses) note.textContent = "Courses are switched off for Runthe in Garmin Connect";
-    else note.textContent = `Saves as a course called “${courseName()}”`;
+    else note.textContent = `Saves as a course called “${courseName(route, place)}”`;
     signIn.hidden = signedIn;
     connect.hidden = !signedIn || status.connected;
     send.hidden = !ready || sent || !!already;
@@ -288,12 +303,8 @@ export function createExport({ account, share }) {
     try {
       // Tapped before the check for an earlier send came back: wait for it.
       if (lookup && await lookup) return;
-      const name = courseName();
-      const { points, heights } = forGarmin(route);
-      await garmin.sendCourse({
-        name, distance: route.distance, points, line,
-        ...(heights && { heights, climb: route.climb ?? 0 }),
-      });
+      const name = courseName(route, place);
+      await garmin.sendCourse(courseOf(route, name, line));
       sentHere.set(line, name);
       sent = true;
     } catch (err) {
@@ -321,13 +332,9 @@ export function createExport({ account, share }) {
     connect.setAttribute("aria-busy", "true");
     connect.innerHTML = `<span class="spin" aria-hidden="true"></span>Opening Garmin…`;
     try {
-      sessionStorage.setItem(PENDING, JSON.stringify(route));
-    } catch {} // blocked storage: they'll come back to the account menu instead
-    try {
-      await garmin.beginConnect();
+      await garmin.beginConnect(route);
     } catch (err) {
       console.error(err);
-      try { sessionStorage.removeItem(PENDING); } catch {}
       connect.removeAttribute("aria-busy");
       connect.textContent = "Connect";
       say("Couldn't start connecting. Check your connection and try again.");
@@ -335,13 +342,8 @@ export function createExport({ account, share }) {
   }
 
   // Back from Garmin's page with a route waiting: reopen the dialog with it.
-  garmin.onReturn((result, message) => {
-    let saved = null;
-    try {
-      saved = JSON.parse(sessionStorage.getItem(PENDING) ?? "null");
-      sessionStorage.removeItem(PENDING);
-    } catch {}
-    if (!saved?.points?.length) return false;
+  garmin.onReturn((saved, message) => {
+    if (!saved.points?.length) return false;
     open(saved).then(() => { if (message) say(message); });
     return true;
   });
@@ -350,7 +352,10 @@ export function createExport({ account, share }) {
   done.addEventListener("click", () => dialog.close());
   // Named with the place once it's known; tapped before its lookup is back
   // (or it failed), the name goes without it: "Runthe 10.2 km.gpx".
-  gpx.addEventListener("click", () => downloadGPX(route, courseName()));
+  gpx.addEventListener("click", () => {
+    const name = courseName(route, place);
+    saveFile(new Blob([gpxText(route, name)], { type: "application/gpx+xml" }), `${fileName(name)}.gpx`);
+  });
   // Saved routes changed while the dialog is open (a save that failed,
   // a rename on another device): its name as it is now.
   account.onFavouritesChange(() => {

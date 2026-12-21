@@ -263,8 +263,8 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 }
 .badge[hidden] { display: none; }
 /* Export dialog (export.js): the buttons hide and show as the state changes. */
-#export-dialog .btn[hidden] { display: none; }
-#export-dialog .btn[aria-busy="true"] { pointer-events: none; cursor: progress; }
+:is(#export-dialog, #list-export-dialog) .btn[hidden] { display: none; }
+:is(#export-dialog, #list-export-dialog) .btn[aria-busy="true"] { pointer-events: none; cursor: progress; }
 #account-error { color: #ffd3e4; }
 #account-error:not(:empty) { margin-top: 12px; }
 
@@ -1371,11 +1371,17 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .save-route b { font: 700 18px "JetBrains Mono"; color: var(--text); }
 .save-route b small { font-size: 13px; color: var(--dim); }
 .save-route span { font-size: 15px; color: var(--dim); }
+/* a list's card (the Share list and Export list sheets): as its row in Saved */
+.save-list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.save-route .li-name { font-size: 18px; color: var(--text); }
+.save-route .li-meta b { font: 500 14px "JetBrains Mono"; color: var(--dim); }
 .save-label { margin: 2px 0 -6px; font-size: 14px; font-weight: 600; color: var(--dim); }
 /* A to B and Edit: saved, the route follows its changes (2026-12-13) */
 .save-follows { margin: -4px 0 0; font-size: 15px; line-height: 1.45; color: var(--dim); }
 /* the lists to pick from: settings rows with a radio at the end */
-.save-picks { max-height: min(46dvh, 340px); overflow-y: auto; }
+/* one column no wider than the sheet: a long name pushed the radio or
+   checkbox out of sight (2026-12-21) */
+.save-picks { grid-template-columns: minmax(0, 1fr); max-height: min(46dvh, 340px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--tone-2) transparent; }
 .save-pick { width: 100%; gap: 12px; padding: 0 14px 0 12px; border: 0; text-align: left; cursor: pointer; }
 .save-pick .mosaic { width: 36px; height: 36px; border-radius: 10px; }
 .pick-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
@@ -1385,6 +1391,26 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .save-pick[aria-checked="true"] { background: var(--ltone); }
 /* checked: lime with a dark dot (UI.md, Checkbox and radio; the dark is the switch knob's) */
 .save-pick[aria-checked="true"] .pick-radio { background: radial-gradient(circle, #0b1004 0 4.5px, var(--neon) 5px); }
+/* the routes to export: the same rows with a checkbox (UI.md "Checkbox rows"),
+   under a label with Select none / Select all at its end */
+.pick-box { width: 24px; height: 24px; flex: none; border-radius: 8px; background: var(--tone); }
+.save-pick[aria-checked="true"] .pick-box { background: var(--tick) center / 18px no-repeat, var(--neon); }
+.save-pick > .thumb { width: 36px; height: 36px; color: #7d8899; }
+.save-pick[aria-checked="true"] > .thumb { color: var(--neon); }
+.pick-name > .pick-km { font: 700 16px/1.3 "JetBrains Mono"; color: var(--text); }
+.pick-km small { font-size: 13px; }
+/* in Garmin Connect already: the connected dot, beside the distance */
+.pick-sent { margin-left: 10px; font: 600 13px/1 "Space Grotesk", system-ui, sans-serif; color: var(--lime-ink); }
+.pick-sent::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--neon); }
+.pick-name > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 -10px; }
+.pick-head .save-label { margin: 0 2px; }
+.pick-head .btn { padding: 0 8px; font-size: 15px; }
+/* as many rows as leave the rest of the sheet on screen: they alone give way */
+#list-export-dialog .sheet-card { display: flex; flex-direction: column; overflow-y: auto; }
+#list-export-dialog .sheet-card > * { flex: none; }
+#list-export-dialog #list-export-routes { flex: 0 1 auto; min-height: 112px; max-height: 400px; }
+#list-export-routes[aria-busy="true"] { pointer-events: none; opacity: .6; }
 .save-sheet .btn { width: 100%; }
 .btn .btn-plus { flex: none; margin-right: 6px; }
 /* naming a list: a field with its label and hint (UI.md) */
@@ -1401,7 +1427,8 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 .mosaic > span { display: grid; place-items: center; background: var(--bg); color: #7d8899; }
 .mosaic.none { place-items: center; background: var(--tone); color: var(--dim-2); }
 .route-item .mosaic { grid-row: 1 / 3; }
-.route-item .mosaic .thumb, .save-pick .mosaic .thumb { grid-row: auto; width: 100%; height: 100%; }
+.route-item .mosaic .thumb, .save-pick .mosaic .thumb, .save-route .mosaic .thumb { grid-row: auto; width: 100%; height: 100%; }
+.save-route .mosaic .thumb { color: inherit; }
 
 /* Saved's lists: rows like the route rows */
 .saved-lists { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; touch-action: pan-y; }

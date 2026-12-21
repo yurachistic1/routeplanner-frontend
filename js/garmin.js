@@ -20,6 +20,9 @@ const SERVICES = {
 export const GARMIN_BASE = SERVICES[location.origin] ?? null;
 
 const NOTE = "Send routes to your watch";
+const PENDING = "runthe.pendingExport"; // what was being exported, while away connecting Garmin
+const WAIT_MS = 60000; // for one answer; the service gives up on Garmin well before
+const SENT_FOR_MS = 10 * 60000; // how long a list's route counts as in Garmin Connect before it's looked up again
 // What ?garmin= means when the service sends people back.
 const RESULTS = {
   declined: "Garmin wasn't connected. Try again, and allow access on Garmin's page.",
@@ -56,8 +59,17 @@ export function createGarmin({ idToken }) {
   }
 
   async function call(method, path, body) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), WAIT_MS);
+    try {
+      return await ask(method, path, body, ctrl.signal);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function ask(method, path, body, signal) {
     const res = await fetch(GARMIN_BASE + path, {
       method,
+      signal,
       headers: {
         Authorization: `Bearer ${await idToken()}`,
         ...(body && { "Content-Type": "application/json" }),
@@ -74,11 +86,13 @@ export function createGarmin({ idToken }) {
   }
 
   let last = { connected: false, canSendCourses: false }; // the latest status
-  let returnHandler = null;
+  const returnHandlers = [];
+  const inConnect = new Map(); // the line ids known to be in Garmin Connect -> when that was found out
 
   function show({ connected: on, canSendCourses = true }) {
     last = { connected: on, canSendCourses: on && canSendCourses };
     connected = on;
+    if (!on) inConnect.clear(); // the service forgets what was sent with the connection
     checked = true;
     say("");
     note.textContent = on ? "Connected" : NOTE;
@@ -107,10 +121,30 @@ export function createGarmin({ idToken }) {
     }
   }
 
-  // Off to Garmin's consent page; the service sends them back here.
-  async function beginConnect() {
-    const { url } = await call("POST", "/connect", { returnTo: location.origin + location.pathname });
-    location.assign(url);
+  // Off to Garmin's consent page; the service sends them back here. That
+  // loses what's on screen, so the sheet they left from gives what it needs
+  // to open again (keep, any JSON), which waits on the device.
+  async function beginConnect(keep = null) {
+    try {
+      sessionStorage.removeItem(PENDING); // one left from before, never come back to
+      if (keep) sessionStorage.setItem(PENDING, JSON.stringify(keep));
+    } catch {} // blocked or full storage: they'll come back to the account menu instead
+    try {
+      const { url } = await call("POST", "/connect", { returnTo: location.origin + location.pathname });
+      location.assign(url);
+    } catch (err) {
+      takeKept();
+      throw err;
+    }
+  }
+  function takeKept() {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(PENDING) ?? "null");
+      sessionStorage.removeItem(PENDING);
+      return kept;
+    } catch {
+      return null;
+    }
   }
 
   async function connect() {
@@ -156,22 +190,24 @@ export function createGarmin({ idToken }) {
     async userChanged(signedIn) {
       checked = false;
       connected = false;
+      inConnect.clear();
       say("");
       if (!signedIn || !GARMIN_BASE) return false;
       await refresh();
       if (!returned) return false;
       const result = returned;
       returned = null;
-      // The export dialog takes over if they left from there.
-      if (returnHandler?.(result, RESULTS[result])) return false;
+      // The export dialog or the Export list sheet takes over if they left from there.
+      const kept = takeKept();
+      if (kept && returnHandlers.some((fn) => fn(kept, RESULTS[result]))) return false;
       if (RESULTS[result]) say(RESULTS[result]);
       holdMsg = true;
       return true;
     },
 
-    // fn(result, message) is offered the return from Garmin first; it
-    // returns true if it showed it.
-    onReturn(fn) { returnHandler = fn; },
+    // fn(kept, message) is offered the return from Garmin first, with what
+    // was given to beginConnect; it returns true if it was its own.
+    onReturn(fn) { returnHandlers.push(fn); },
 
     beginConnect,
 
@@ -186,13 +222,29 @@ export function createGarmin({ idToken }) {
     // Uploads a route as a course: { name, distance (m), points: [[lat, lon], ...],
     // line (its line id, so it's remembered as sent) }.
     async sendCourse(course) {
-      return call("POST", "/courses", course);
+      const made = await call("POST", "/courses", course);
+      if (course.line) inConnect.set(course.line, Date.now());
+      return made;
     },
 
     // Whether the route with this line id was sent before and is still in
     // Garmin Connect: { sent, name }.
     async sentCourse(line) {
       return call("GET", `/courses/sent?line=${line}`);
+    },
+
+    // Which of a list's routes were, as a Set of their line ids. Each one
+    // that was costs a call to Garmin (200 a person a day), so those found
+    // there in the last ten minutes aren't asked about again. Throws if the
+    // service can't say: sending then could make second copies.
+    async sentCourses(lines) {
+      const toAsk = [...new Set(lines)].filter((l) => !(Date.now() - inConnect.get(l) < SENT_FOR_MS));
+      for (let i = 0; i < toAsk.length; i += 1000) { // as many as the service takes at once
+        const some = toAsk.slice(i, i + 1000), { sent } = await call("POST", "/courses/sent", { lines: some });
+        for (const l of some) inConnect.delete(l);
+        for (const l of sent) inConnect.set(l, Date.now());
+      }
+      return new Set(lines.filter((l) => inConnect.has(l)));
     },
 
     // Check again every time the account menu opens, so changes made in
