@@ -55,7 +55,7 @@
   <p>Runthe is run by Yury Chistov, an individual based in the UK, who is the data controller. For anything about your data, email <a href="mailto:hello@runthe.uk">hello@runthe.uk</a>.</p>
 
   <h2>Planning routes, with no account</h2>
-  <p>To plan a route, your start point and distance are sent to Runthe's server on Google Cloud. They're used to work out your routes, and neither they nor the routes are saved or logged, unless you share a route (below). The server's request logs record your IP address, your browser type and the time. These logs are kept for 30 days to keep the service running and to spot abuse, and are then deleted.</p>
+  <p>To plan a route, your start point, distance and any preferences (more or less climb or soft ground) are sent to Runthe's server on Google Cloud. They're used to work out your routes, and neither they nor the routes are saved or logged, unless you share a route (below). The server's request logs record your IP address, your browser type and the time. These logs are kept for 30 days to keep the service running and to spot abuse, and are then deleted.</p>
   <p>GPS art works the same way, with one difference. When you search with one of the built-in icons, the search runs from the middle of the 2 km square your map is centred in, and the routes it finds are kept on the server (in Belgium) so anyone searching for that icon in that square gets them straight away. They're deleted after 60 days. They record the square and the icon, not who searched. Shapes you draw yourself aren't kept.</p>
 
   <h2>If you create an account</h2>
@@ -129,7 +129,7 @@
        switch as the app (SERVICES in js/garmin.js).
        Keep the ?v= in step with index.html's garmin.js. -->
   <script type="module">
-    import { GARMIN_BASE } from "../js/garmin.js?v=253";
+    import { GARMIN_BASE } from "../js/garmin.js?v=254";
     if (GARMIN_BASE) {
       for (const el of document.querySelectorAll(".garmin")) el.hidden = false;
       for (const el of document.querySelectorAll(".no-garmin")) el.hidden = true;

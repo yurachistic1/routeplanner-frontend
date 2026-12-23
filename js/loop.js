@@ -10,7 +10,7 @@
 //   #route-title, #route-distance, #route-count, #list-title, #back-label,
 //   #info-tab, #profile (see js/profile.js), #surface, #surface-help (see
 //   js/surface.js), #list-sort, #list-sort-note, #list-menu, #list-sorts,
-//   #list-dirs, #list-dir-any
+//   #list-dirs, #list-dir-any; and Preferences' (js/prefs.js)
 // The route layers draw from the "route" source, whose lines have a "part"
 // property: "all" (the whole route), "plain" and "soft" (soft ground).
 // And these body classes, which the CSS reacts to:
@@ -21,6 +21,7 @@ import { API_BASE, noAnswer, search } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet, comesBack } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
+import { createPrefs } from "./prefs.js";
 import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
 import { attachSurfaceHelp, fromApi, isSoft, renderSurface, reversed, runsOf, softMetres } from "./surface.js";
 import { lookUpInfo } from "./routeinfo.js";
@@ -261,6 +262,7 @@ export function createLoopMode(map, mapReady, opts) {
   syncChips();
 
   // ----- requesting -----
+  const prefs = createPrefs(); // less or more climb and soft ground (js/prefs.js)
   const busy = $("generate")?.querySelector(".t2")?.lastChild; // "Scanning…", while it searches
   const BUSY = busy?.textContent;
   async function fetchRoutes(lat, lon, km) {
@@ -268,7 +270,7 @@ export function createLoopMode(map, mapReady, opts) {
     try {
       // In the body, not the URL: URLs end up in server logs, and a start point
       // can be someone's home. A form body also avoids a CORS preflight.
-      res = await search(API_URL, { method: "POST", body: new URLSearchParams({ lat, lon, distance: km }) }, {
+      res = await search(API_URL, { method: "POST", body: new URLSearchParams({ lat, lon, distance: km, ...prefs.params() }) }, {
         slowMs: SLOW_MS, limitMs: LIMIT_MS, onSlow: () => { if (busy) busy.textContent = "Still working…"; },
       });
     } catch (err) {
@@ -306,6 +308,7 @@ export function createLoopMode(map, mapReady, opts) {
         })),
         { target: km, start: state.start },
       );
+      prefs.close();
       if (noLoops) toast("No loops from here, so these go out and back.");
     } catch (err) {
       toast(err instanceof UserError ? err.message : "Couldn't get routes. Check your connection.");

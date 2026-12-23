@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=157" rel="stylesheet" />
+  <link href="./css/styles.css?v=158" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -88,7 +88,30 @@
     <!-- A shared link opening (js/main.js "shared"): in place of Loop's
          planning until its route or list is in. -->
     <p class="shared-opening" role="status"><span class="spin" aria-hidden="true"></span><span id="shared-opening-text">Opening the shared route…</span></p>
+    <!-- Preferences (js/prefs.js, UI.md "Preferences", 2026-12-23): less or
+         more climb and soft ground for the next search, hidden until asked
+         for. On Any, a search is as it always was. -->
+    <button class="info-tab" id="prefs-tab" type="button" aria-expanded="false" aria-controls="prefs">Preferences</button>
     <div class="setup">
+      <div class="prefs" id="prefs" role="group" aria-label="Preferences">
+        <div class="pref">
+          <span class="pref-label" id="pref-climb">Climb</span>
+          <div class="seg" role="radiogroup" aria-labelledby="pref-climb">
+            <button type="button" role="radio" data-pref="climb" data-value="less" aria-checked="false">Less</button>
+            <button type="button" role="radio" data-pref="climb" data-value="any" aria-checked="true">Any</button>
+            <button type="button" role="radio" data-pref="climb" data-value="more" aria-checked="false">More</button>
+          </div>
+        </div>
+        <div class="pref">
+          <span class="pref-label" id="pref-soft">Soft ground</span>
+          <div class="seg" role="radiogroup" aria-labelledby="pref-soft">
+            <button type="button" role="radio" data-pref="soft" data-value="less" aria-checked="false">Less</button>
+            <button type="button" role="radio" data-pref="soft" data-value="any" aria-checked="true">Any</button>
+            <button type="button" role="radio" data-pref="soft" data-value="more" aria-checked="false">More</button>
+          </div>
+        </div>
+        <p class="prefs-note" id="prefs-note" aria-live="polite"></p>
+      </div>
       <button class="btn btn-secondary back" id="back" aria-label="Back to routes"><span id="back-label">Back to routes</span><span class="back-short" aria-hidden="true">Back</span><kbd>Esc</kbd></button>
       <div class="dial">
         <button class="icon-btn step" id="dec" aria-label="Shorter">−</button>
@@ -658,39 +681,40 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=253",
-      "./js/api.js": "./js/api.js?v=253",
-      "./js/art.js": "./js/art.js?v=253",
-      "./js/editbutton.js": "./js/editbutton.js?v=253",
-      "./js/export.js": "./js/export.js?v=253",
-      "./js/firebase.js": "./js/firebase.js?v=253",
-      "./js/garmin.js": "./js/garmin.js?v=253",
-      "./js/geometry.js": "./js/geometry.js?v=253",
-      "./js/lanes.js": "./js/lanes.js?v=253",
-      "./js/loop.js": "./js/loop.js?v=253",
-      "./js/main.js": "./js/main.js?v=253",
-      "./js/map.js": "./js/map.js?v=253",
-      "./js/mapicons.js": "./js/mapicons.js?v=253",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=253",
-      "./js/modes.js": "./js/modes.js?v=253",
-      "./js/p2p.js": "./js/p2p.js?v=253",
-      "./js/panel.js": "./js/panel.js?v=253",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=253",
-      "./js/polyline.js": "./js/polyline.js?v=253",
-      "./js/profile.js": "./js/profile.js?v=253",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=253",
-      "./js/saved.js": "./js/saved.js?v=253",
-      "./js/listexport.js": "./js/listexport.js?v=253",
-      "./js/listshare.js": "./js/listshare.js?v=253",
-      "./js/share.js": "./js/share.js?v=253",
-      "./js/shapes.js": "./js/shapes.js?v=253",
-      "./js/spot.js": "./js/spot.js?v=253",
-      "./js/surface.js": "./js/surface.js?v=253",
-      "./js/ui.js": "./js/ui.js?v=253",
-      "./js/zip.js": "./js/zip.js?v=253"
+      "./js/account.js": "./js/account.js?v=254",
+      "./js/api.js": "./js/api.js?v=254",
+      "./js/art.js": "./js/art.js?v=254",
+      "./js/editbutton.js": "./js/editbutton.js?v=254",
+      "./js/export.js": "./js/export.js?v=254",
+      "./js/firebase.js": "./js/firebase.js?v=254",
+      "./js/garmin.js": "./js/garmin.js?v=254",
+      "./js/geometry.js": "./js/geometry.js?v=254",
+      "./js/lanes.js": "./js/lanes.js?v=254",
+      "./js/loop.js": "./js/loop.js?v=254",
+      "./js/main.js": "./js/main.js?v=254",
+      "./js/map.js": "./js/map.js?v=254",
+      "./js/mapicons.js": "./js/mapicons.js?v=254",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=254",
+      "./js/modes.js": "./js/modes.js?v=254",
+      "./js/p2p.js": "./js/p2p.js?v=254",
+      "./js/panel.js": "./js/panel.js?v=254",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=254",
+      "./js/polyline.js": "./js/polyline.js?v=254",
+      "./js/prefs.js": "./js/prefs.js?v=254",
+      "./js/profile.js": "./js/profile.js?v=254",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=254",
+      "./js/saved.js": "./js/saved.js?v=254",
+      "./js/listexport.js": "./js/listexport.js?v=254",
+      "./js/listshare.js": "./js/listshare.js?v=254",
+      "./js/share.js": "./js/share.js?v=254",
+      "./js/shapes.js": "./js/shapes.js?v=254",
+      "./js/spot.js": "./js/spot.js?v=254",
+      "./js/surface.js": "./js/surface.js?v=254",
+      "./js/ui.js": "./js/ui.js?v=254",
+      "./js/zip.js": "./js/zip.js?v=254"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=253"></script>
+  <script type="module" src="./js/main.js?v=254"></script>
 </body>
 </html>
