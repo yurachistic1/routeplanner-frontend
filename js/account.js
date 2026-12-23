@@ -97,6 +97,9 @@ function keepPlace(key, name) {
 }
 
 // A route's place key: its start rounded to about 100m.
+// The longest route Saved takes (firestore.rules; 60 km until 2026-11-21, 250 km until 2026-11-30).
+export const MAX_SAVED_M = 1050000;
+
 const placeKey = ([lon, lat]) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
 
 async function namePlaces(routes) {
@@ -882,15 +885,22 @@ export function createAccount({ openFavourites = () => {} } = {}) {
   // into the new one. then({ id, stayed }) once it's here (stayed: how many
   // stayed in lists of yours); if every route is in one already, there's
   // no new list (id null). Signed out, sign-in comes first.
-  function saveList(name, routes, then) {
+  // copies: every route goes in as a new one with an id of its own, even
+  // one saved already or in routes twice (a cut route's pieces, as laps are;
+  // the user, 2026-12-23): changing one never changes another.
+  function saveList(name, routes, then, { copies = false } = {}) {
     if (!user) {
-      afterSignIn = () => saveList(name, routes, then);
+      afterSignIn = () => saveList(name, routes, then, { copies });
       return open("signin");
     }
     const id = newId(), now = Date.now();
     const added = [], moved = [];
     let stayed = 0;
     for (const r of routes) {
+      if (copies) {
+        added.push({ rid: newId(), fav: { ...favouriteData({ ...r, line: r.line ?? encodeLine(r.raw) }), ...(r.name && { name: r.name.slice(0, 60) }), list: id } });
+        continue;
+      }
       const rid = keyOf(r), have = saved.get(rid);
       if (have) {
         if (listOfEntry(have)) stayed += 1;

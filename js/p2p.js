@@ -40,9 +40,10 @@
 // with nothing in it). The Edit mode is a second copy, sharing all of
 // these (see "Edit").
 
+import { MAX_SAVED_M } from "./account.js";
 import { LEGS_BASE } from "./api.js";
 import { comesBack, keptIndices, lineLength, M_LAT, metresPerPixel, mLon, pointAlong, segLength } from "./geometry.js";
-import { routeFeatures, routePieces, samePoint } from "./lanes.js";
+import { pointKey, routeFeatures, routePieces, samePoint } from "./lanes.js";
 import { boundsOf, fitZoom, frameOnMap, setSourceVisible, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { createSmoother } from "./panel.js";
 import { createLongPress, createPointDrag } from "./pointdrag.js";
@@ -70,7 +71,6 @@ const NOWHERE_M = 10;
 // nowhere to walk, would jump to some other path nearby. In metres, kept
 // between 15 and 300 (as the server keeps it).
 const TAP_PX = 24;
-const MAX_SAVED_M = 1050000; // the longest route favourites take (firestore.rules; 60 km until 2026-11-21, 250 km until 2026-11-30)
 const PROFILE_POINTS = 600; // at most this many heights in the profile
 const HEIGHT_STEP_M = 5; // the route's heights are worked on this far apart, as the backend's
 // A leg is at most this long in a straight line (the user, 2026-11-20), so
@@ -90,6 +90,8 @@ const WAIT_NOTE_MS = 10000;
  *     js/lanes.js, with their widths and offsets as properties)
  *   favourites: { toggle(route), has(route), onChange(fn) } from accounts
  *   exportRoute(route): opens the export dialog (js/export.js)
+ *   exportCut({ whole, pieces }): the export sheet for a route with cuts
+ *     (js/listexport.js openCut)
  *   padding(): {top, bottom, left, right}, px, to keep the route clear of
  *     the top bar, the panel and the buttons over the map
  *   room(): {left, top, right, bottom}, px in the map: the part of it not
@@ -160,8 +162,11 @@ export function createP2PMode(map, mapReady, opts) {
   // null after anything else
   // unchosen: the chips show a presumed leg's routing under Last leg or
   // Selected leg: none lit.
-  const state = { points: [], legs: [], routing: "pleasant", minimiseClimb: false, minimiseSoft: false, unchosen: false, scope: "next", pick: null, lap: null };
-  const undos = []; // earlier { points, legs, session, lap, routing (a change of a leg's routing) }, newest last
+  // cuts: the spots (pointKey) of the points the route is cut at, to export
+  // it in pieces (see "cuts"). Never changed in place, only replaced, as
+  // Undo keeps earlier ones.
+  const state = { points: [], legs: [], routing: "pleasant", minimiseClimb: false, minimiseSoft: false, unchosen: false, scope: "next", pick: null, lap: null, cuts: new Set() };
+  const undos = []; // earlier { points, legs, session, lap, cuts, routing (a change of a leg's routing) }, newest last
   const redos = []; // the same, undone, for Redo, the last undone last
   // The route being made, from the first point until Clear: once hearted,
   // it is that favourite, saved as it changes (link: the favourite's id).
@@ -606,13 +611,15 @@ export function createP2PMode(map, mapReady, opts) {
 
   // Every change goes through here, so Undo can take it back. next: the
   // session it starts (Clear), the route before it saved first. lap: as
-  // state.lap, for a Lap.
-  function commit(points, legs, next = session, lap = null) {
+  // state.lap, for a Lap. cuts: where it's cut, if that changed; a new
+  // session starts with none.
+  function commit(points, legs, next = session, lap = null, cuts = state.cuts) {
     if (next !== session) flushSave();
     record();
     state.points = points;
     state.legs = legs;
     state.lap = lap;
+    state.cuts = next === session ? cutsOn(points, cuts) : new Set();
     resetScope(); // a point placed or moved, a lap or Clear ends Last leg or a selected leg
     session = next;
     render();
@@ -620,7 +627,7 @@ export function createP2PMode(map, mapReady, opts) {
   // The route as it is, for Undo to go back to. routing: what changes now
   // is a leg's routing, under Last leg or Selected leg. A new change leaves
   // nothing to redo.
-  const snapshot = (routing) => ({ points: state.points, legs: state.legs, session, lap: state.lap, routing });
+  const snapshot = (routing) => ({ points: state.points, legs: state.legs, session, lap: state.lap, cuts: state.cuts, routing });
   function record(routing = false) {
     undos.push(snapshot(routing));
     redos.length = 0;
@@ -667,14 +674,17 @@ export function createP2PMode(map, mapReady, opts) {
   // back to Next leg.
   function restore(step) {
     if (step.session !== session) flushSave();
+    // only a cut differs: the route itself is as it was, so isn't saved
+    const save = step.session !== session || step.points !== state.points || step.legs !== state.legs;
     state.points = step.points;
     state.legs = step.legs;
     state.lap = step.lap;
+    state.cuts = step.cuts;
     session = step.session;
     if (!step.routing || state.scope === "next") resetScope();
     else if (state.scope === "last") followLast();
     else followPick();
-    render();
+    render({ save });
   }
   // Clear empties the route and starts a new one, not saved until hearted;
   // Undo brings the old one back.
@@ -887,7 +897,9 @@ export function createP2PMode(map, mapReady, opts) {
         else refuse(got.refused, { ...got.detail, drop: true }); // a drop, not a tap: says so
         return render({ save: false });
       }
-      commit(got.points, got.legs);
+      // a cut goes with its point
+      const j = was.j, cuts = state.cuts.has(pointKey(was.points[j])) ? new Set(state.cuts).add(pointKey(got.points[j])) : state.cuts;
+      commit(got.points, got.legs, session, null, cuts);
     }).finally(() => {
       waiting.splice(waiting.indexOf(id), 1);
       dropped.delete(id);
@@ -989,6 +1001,8 @@ export function createP2PMode(map, mapReady, opts) {
   const ICON_LEG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>`;
   const ICON_HERE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>`;
   const ICON_REMOVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>`;
+  const ICON_START = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>`;
+  const ICON_CUT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>`;
   let menu = null; // { markers, card }
   let tapClosedMenu = false; // the touch or click now on the map closed the menu: it isn't a tap on the map
   // The leg a press at p (px on the map) is on: { k, seg, t, at }, its
@@ -1028,17 +1042,22 @@ export function createP2PMode(map, mapReady, opts) {
     openMenu(hit.at, "This leg", [
       { icon: ICON_ADD, label: "Add a point here", run: () => addPointAt(hit) },
       { icon: ICON_LEG, label: "Select this leg", run: () => selectLeg(hit.k) },
+      ...(isClosed() && state.legs.length > 1 ? [{ icon: ICON_REMOVE, label: "Remove this leg", run: () => removeLeg(hit.k) }] : []),
       ROUTE_HERE([hit.at[0], hit.at[1]]),
     ], { dot: true, mouse });
   }
   // A tap on a point, holding it and letting go without moving, or a
-  // right-click: its menu, Remove this point (the user, 2026-11-26), and
-  // Route here unless it's where the route ends.
+  // right-click: its menu, Remove this point (the user, 2026-11-26), Start
+  // here on a loop's other points and Cut here on the ones partway along
+  // (the user, 2026-12-23), and Route here unless it's where the route ends.
   function openPointMenu(j, mouse) {
     if (!(j < state.points.length)) return;
     const q = state.points[j];
     openMenu(q, "This point", [
       { icon: ICON_REMOVE, label: "Remove this point", run: () => removePoint(j) },
+      ...(isClosed() && !samePoint(q, state.points[0]) ? [{ icon: ICON_START, label: "Start here", run: () => startFrom(j) }] : []),
+      ...(state.cuts.has(pointKey(q)) ? [{ icon: ICON_CUT, label: "Remove the cut", run: () => toggleCut(q) }]
+        : partway(state.points).some((p) => samePoint(p, q)) ? [{ icon: ICON_CUT, label: "Cut here", run: () => toggleCut(q) }] : []),
       ...(samePoint(q, state.points.at(-1)) ? [] : [ROUTE_HERE(q)]),
     ], { mouse });
   }
@@ -1187,6 +1206,67 @@ export function createP2PMode(map, mapReady, opts) {
     }
     commit(pts, legs);
   }
+  // ----- a loop's start, and opening it up (the user, 2026-12-23) -----
+  // Does the route end on its start?
+  const isClosed = ({ points } = state) => points.length > 1 && samePoint(points[0], points.at(-1));
+  // Start here: the same loop, from its point j. Nothing is routed again;
+  // the old start stays as a point. An Undo step.
+  function startFrom(j) {
+    const { points, legs } = state;
+    if (!isClosed() || !(j > 0 && j < points.length - 1)) return;
+    if (endFree(legs[j - 1])) placedFree.add(points[j]); // off the paths, as it was put
+    commit([...points.slice(j, -1), ...points.slice(0, j + 1)], [...legs.slice(j), ...legs.slice(0, j)]);
+  }
+  // Remove this leg, on a loop only: it opens up there, running from the
+  // leg's end round to where the leg began (Reverse turns it round). A loop
+  // had no way to be opened in Edit, where there's no last tap to undo. An
+  // Undo step.
+  function removeLeg(k) {
+    const { points, legs } = state;
+    if (!isClosed() || legs.length < 2) return;
+    const pts = [...points.slice(k + 1, -1), ...points.slice(0, k + 1)];
+    if (endFree(legs[k])) placedFree.add(pts[0]);
+    commit(pts, [...legs.slice(k + 1), ...legs.slice(0, k)]);
+  }
+
+  // ----- cuts (the user, 2026-12-23; ROADMAP section 14, C) -----
+  // The route can be cut at its points, to export it in pieces that join up
+  // into the whole of it. A cut is a spot: the route is cut every time it
+  // comes to a point there, so every lap is. It goes with its point when
+  // that's moved, and with it when it's removed; it isn't kept with a saved
+  // route, and changes nothing about the route itself.
+  // The points a route can be cut at: all but where it starts and ends
+  // (a lap's start is one of them, where the route comes through again).
+  const partway = (points) => points.slice(1, -1);
+  // cuts, without the spots the route no longer has a point partway along at
+  function cutsOn(points, cuts) {
+    if (!cuts.size) return cuts;
+    const on = new Set(partway(points).map(pointKey));
+    return new Set([...cuts].filter((c) => on.has(c)));
+  }
+  // The whole route, then its pieces in order, each a route of its own from
+  // one cut to the next, as favourites keep them but with all the heights
+  // the chart has (js/listexport.js).
+  function cutRoute() {
+    const { points, legs } = state;
+    const every = (elevation, elevationStep) => ({ elevation, elevationStep });
+    const at = [0, ...[...points.keys()].slice(1, -1).filter((i) => state.cuts.has(pointKey(points[i])))];
+    const pieces = at.map((a, k) => {
+      const b = at[k + 1] ?? points.length - 1, some = legs.slice(a, b);
+      const r = routeOf(some, points.slice(a, b + 1));
+      return { kind: "p2p", raw: r.raw, distance: r.distance, ...(r.surface && { surface: r.surface }),
+        ...(r.elevation && { ...every(r.elevation, r.elevationStep), climb: r.climb }), ...waypointsOf(some) };
+    });
+    return { whole: favouriteOf(route, every), pieces };
+  }
+  function toggleCut(q) {
+    record();
+    const cuts = new Set(state.cuts), at = pointKey(q);
+    if (!cuts.delete(at)) cuts.add(at);
+    state.cuts = cuts;
+    render({ save: false }); // the route is the same
+  }
+
   // Legs a and b as one leg, their lines, heights and surfaces end to end (a Lap's copies joined the same way share one line, so they
   // stay copies). startFree: whether a's first point is off the paths.
   const joins = new WeakMap(); // a.points → b.points → the joined line
@@ -1263,9 +1343,9 @@ export function createP2PMode(map, mapReady, opts) {
     wholeOf = { legs, points, session, route };
     return route;
   }
-  function wholeRoute() {
-    const { legs, points } = state;
-    if (!legs.length) return null;
+  const wholeRoute = () => (state.legs.length ? routeOf(state.legs, state.points) : null);
+  // legs, from the first of points to the last, as one route.
+  function routeOf(legs, points) {
     const raw = [points[0]], spans = [];
     const legEnds = []; // metres from the start to each leg's end
     const samples = []; // [metres from the start, height]
@@ -1421,7 +1501,8 @@ export function createP2PMode(map, mapReady, opts) {
     for (const mk of vias) {
       const el = mk.getElement();
       let show = true;
-      if (thin && !el.classList.contains("wp-held")) {
+      if (thin && el.classList.contains("wp-cut")) last = map.project(mk.getLngLat()); // a cut always shows
+      else if (thin && !el.classList.contains("wp-held")) {
         const p = map.project(mk.getLngLat());
         show = p.dist(last) >= VIA_GAP_PX && (!end || p.dist(end) >= VIA_GAP_PX);
         if (show) last = p;
@@ -1473,11 +1554,17 @@ export function createP2PMode(map, mapReady, opts) {
       el.setAttribute("aria-label", label);
       const m = new maplibregl.Marker({ element: el }).setLngLat(ll).addTo(map);
       markers.push(m);
+      if (cutAt(pts[j])) {
+        el.classList.add("wp-cut");
+        el.insertAdjacentHTML("beforeend", `<span class="wp-scissors">${ICON_CUT}</span>`);
+        el.setAttribute("aria-label", `${label}, cut here`);
+      }
       if (held?.j === j) {
         heldMarker = m;
         if (!held.id) el.classList.add("wp-held");
       }
     };
+    const cutAt = (q) => state.cuts.has(pointKey(q));
     const moves = (i) => !!held?.moving.has(i);
     const at = (i) => (moves(i) ? held.spot : pts[i]);
     const closed = n > 1 && samePoint(pts[n - 1], pts[0]);
@@ -2076,20 +2163,20 @@ export function createP2PMode(map, mapReady, opts) {
   // routing, so it can be edited again as it was (2026-11-26). Edit keeps
   // the kind of the route it was given (a loop that no longer closes is A
   // to B now), and GPS art its shape's name.
-  const favouriteOf = (r) => ({
+  const favouriteOf = (r, shrink = shrinkProfile) => ({
     ...(kindNow() !== "unknown" && { kind: kindNow() }), raw: r.raw, distance: r.distance, ...(r.surface && { surface: r.surface }),
-    ...(r.elevation && { ...shrinkProfile(r.elevation, r.elevationStep), climb: r.climb }),
+    ...(r.elevation && { ...shrink(r.elevation, r.elevationStep), climb: r.climb }),
     ...(session.shape && { shape: session.shape }),
     ...(session.link && { id: session.link }),
     ...waypointsOf(),
   });
   // "unknown": a favourite saved before kinds were (it stays without one)
   const kindNow = () => (session.kind === "loop" && route && !route.loopClosed ? "p2p" : session.kind ?? "p2p");
-  function waypointsOf() {
+  function waypointsOf(legs = state.legs) {
     let at = 0;
     const wp = [0];
-    for (const leg of state.legs) wp.push((at += leg.points.length - 1));
-    return { wp, legs: state.legs.map(legCode) };
+    for (const leg of legs) wp.push((at += leg.points.length - 1));
+    return { wp, legs: legs.map(legCode) };
   }
   // A leg's routing as kept: "pleasant", "shortest" or "freehand", "+climb"
   // with Minimise climb, "+soft" with Minimise soft ground (2026-11-30), "~"
@@ -2188,6 +2275,7 @@ export function createP2PMode(map, mapReady, opts) {
 
   $("p2p-export").addEventListener("click", own(() => {
     if (!route) return;
+    if (state.cuts.size) return opts.exportCut?.(cutRoute()); // in pieces
     const kind = kindNow();
     const points = route.raw.map(([lon, lat]) => [lat, lon]);
     opts.exportRoute?.({

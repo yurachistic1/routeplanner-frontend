@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=154" rel="stylesheet" />
+  <link href="./css/styles.css?v=156" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -512,7 +512,8 @@
   </dialog>
 
   <!-- Exporting a list (js/listexport.js; UI.md "Export list sheet"): its
-       routes as checkbox rows, and a zip of the selected ones' GPX files. -->
+       routes as checkbox rows, and a zip of the selected ones' GPX files.
+       A route with cuts exports from it too, whole and in pieces. -->
   <dialog id="list-export-dialog" class="sheet" aria-labelledby="list-export-title">
     <div class="sheet-card sheet-plain">
       <div class="sheet-head">
@@ -537,8 +538,25 @@
       <p class="conn-msg" id="list-export-msg" role="status"></p>
       <button class="btn btn-primary" id="list-export-send" type="button" hidden>Send to Garmin Connect</button>
       <button class="btn btn-primary" id="list-export-done" type="button" hidden>Done</button>
-      <button class="btn btn-primary" id="list-export-go" type="button">Download GPX files</button>
+      <!-- a cut route's sheet has Save as a list too, side by side when both are secondary -->
+      <div class="export-pair" id="list-export-pair">
+        <button class="btn btn-primary" id="list-export-go" type="button">Download GPX files</button>
+        <button class="btn btn-secondary" id="list-export-save" type="button" hidden>Save as a list</button>
+      </div>
+      <p class="conn-note on" id="list-export-saved" role="status" hidden></p>
       <p class="sheet-note">GPX files open in most running apps and watches. More than one comes as a zip.</p>
+      <!-- a cut route's Rename, and the name of the list its pieces go into -->
+      <form class="save-name" id="list-export-name-form" novalidate>
+        <div class="sheet-head">
+          <button class="icon-btn close-btn" id="list-export-name-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+          <h2 id="list-export-name-title"></h2>
+          <button class="icon-btn close-btn sheet-close" id="list-export-name-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <label class="field-label" for="list-export-name">Name</label>
+        <input class="field" id="list-export-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="list-export-name-hint" />
+        <p class="field-hint" id="list-export-name-hint"></p>
+        <button class="btn btn-primary" id="list-export-name-go" type="submit"></button>
+      </form>
     </div>
   </dialog>
 
@@ -640,39 +658,39 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=250",
-      "./js/api.js": "./js/api.js?v=250",
-      "./js/art.js": "./js/art.js?v=250",
-      "./js/editbutton.js": "./js/editbutton.js?v=250",
-      "./js/export.js": "./js/export.js?v=250",
-      "./js/firebase.js": "./js/firebase.js?v=250",
-      "./js/garmin.js": "./js/garmin.js?v=250",
-      "./js/geometry.js": "./js/geometry.js?v=250",
-      "./js/lanes.js": "./js/lanes.js?v=250",
-      "./js/loop.js": "./js/loop.js?v=250",
-      "./js/main.js": "./js/main.js?v=250",
-      "./js/map.js": "./js/map.js?v=250",
-      "./js/mapicons.js": "./js/mapicons.js?v=250",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=250",
-      "./js/modes.js": "./js/modes.js?v=250",
-      "./js/p2p.js": "./js/p2p.js?v=250",
-      "./js/panel.js": "./js/panel.js?v=250",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=250",
-      "./js/polyline.js": "./js/polyline.js?v=250",
-      "./js/profile.js": "./js/profile.js?v=250",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=250",
-      "./js/saved.js": "./js/saved.js?v=250",
-      "./js/listexport.js": "./js/listexport.js?v=250",
-      "./js/listshare.js": "./js/listshare.js?v=250",
-      "./js/share.js": "./js/share.js?v=250",
-      "./js/shapes.js": "./js/shapes.js?v=250",
-      "./js/spot.js": "./js/spot.js?v=250",
-      "./js/surface.js": "./js/surface.js?v=250",
-      "./js/ui.js": "./js/ui.js?v=250",
-      "./js/zip.js": "./js/zip.js?v=250"
+      "./js/account.js": "./js/account.js?v=252",
+      "./js/api.js": "./js/api.js?v=252",
+      "./js/art.js": "./js/art.js?v=252",
+      "./js/editbutton.js": "./js/editbutton.js?v=252",
+      "./js/export.js": "./js/export.js?v=252",
+      "./js/firebase.js": "./js/firebase.js?v=252",
+      "./js/garmin.js": "./js/garmin.js?v=252",
+      "./js/geometry.js": "./js/geometry.js?v=252",
+      "./js/lanes.js": "./js/lanes.js?v=252",
+      "./js/loop.js": "./js/loop.js?v=252",
+      "./js/main.js": "./js/main.js?v=252",
+      "./js/map.js": "./js/map.js?v=252",
+      "./js/mapicons.js": "./js/mapicons.js?v=252",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=252",
+      "./js/modes.js": "./js/modes.js?v=252",
+      "./js/p2p.js": "./js/p2p.js?v=252",
+      "./js/panel.js": "./js/panel.js?v=252",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=252",
+      "./js/polyline.js": "./js/polyline.js?v=252",
+      "./js/profile.js": "./js/profile.js?v=252",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=252",
+      "./js/saved.js": "./js/saved.js?v=252",
+      "./js/listexport.js": "./js/listexport.js?v=252",
+      "./js/listshare.js": "./js/listshare.js?v=252",
+      "./js/share.js": "./js/share.js?v=252",
+      "./js/shapes.js": "./js/shapes.js?v=252",
+      "./js/spot.js": "./js/spot.js?v=252",
+      "./js/surface.js": "./js/surface.js?v=252",
+      "./js/ui.js": "./js/ui.js?v=252",
+      "./js/zip.js": "./js/zip.js?v=252"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=250"></script>
+  <script type="module" src="./js/main.js?v=252"></script>
 </body>
 </html>

@@ -1276,6 +1276,20 @@ body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
   width: calc(19px * var(--k)); height: calc(19px * var(--k)); border: calc(2.5px * var(--k)) solid #fff;
   background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 50% 50%; box-shadow: 0 1px calc(6px * var(--k)) rgba(0, 0, 0, .8);
 }
+/* A cut (UI.md "Waypoints", 2026-12-23): the via's dot grows into a dark
+   disc with white scissors. It always shows, zoomed out too, shrinking with
+   the start. On the start or the finish (the route comes through there
+   again, as laps do) the scissors are a small disc at its corner. */
+.wp-scissors { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none; }
+.wp-scissors svg { width: 62%; height: 62%; stroke-width: 2.4; }
+.wp.wp-via.wp-cut { width: calc(26px * var(--mk, 1)); height: calc(26px * var(--mk, 1)); border-width: calc(2.5px * var(--mk, 1)); }
+.wp.wp-via.wp-cut::after { inset: -11px; }
+.wp.wp-via.wp-cut.wp-held { width: calc(32px * var(--mk, 1)); height: calc(32px * var(--mk, 1)); }
+:is(.wp-start, .wp-fin) > .wp-scissors {
+  inset: auto; left: 68%; bottom: 62%; width: calc(18px * var(--mk, 1)); height: calc(18px * var(--mk, 1));
+  border-radius: 50%; background: #0b1004; box-shadow: 0 0 0 calc(1.5px * var(--mk, 1)) #fff;
+}
+.wp-vias-off .wp-via.wp-cut:not(.wp-held) { filter: none; visibility: visible; }
 /* Map menu (UI.md, 2026-11-26): a small card over the map where a leg or
    a point was long-pressed (right-clicked on laptops); on a leg, the
    profile's lime dot marks the spot. A map button's fill and shadow; rows are 48px, the icon dim.
@@ -1411,6 +1425,15 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 #list-export-dialog .sheet-card > * { flex: none; }
 #list-export-dialog #list-export-routes { flex: 0 1 auto; min-height: 112px; max-height: 400px; }
 #list-export-routes[aria-busy="true"] { pointer-events: none; opacity: .6; }
+/* a cut route's sheet: its name view, as the export dialog's, and the
+   pieces' pictures, each lit on the whole route's shape */
+#list-export-dialog[data-view="name"] .sheet-card > :not(.save-name), #list-export-dialog:not([data-view="name"]) .save-name { display: none; }
+@media (max-width: 899px) {
+  #list-export-dialog[data-view="name"] { margin: calc(12px + env(safe-area-inset-top)) auto auto; }
+}
+#list-export-saved[hidden], #list-export-name-hint[hidden] { display: none; }
+.thumb-pieces path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.thumb-pieces .thumb-whole { stroke: #4a5566; stroke-width: 1.6; }
 .save-sheet .btn { width: 100%; }
 .btn .btn-plus { flex: none; margin-right: 6px; }
 /* naming a list: a field with its label and hint (UI.md) */

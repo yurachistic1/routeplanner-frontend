@@ -100,6 +100,25 @@ export function thumbnail(pts, size = 44) {
   </svg>`;
 }
 
+// Pictures of a route's pieces (js/listexport.js): the whole route faint,
+// the piece lit on it. The whole is worked out once: pieceThumbnails(raw)
+// gives (the piece's points) => its SVG.
+export function pieceThumbnails(raw, size = 36) {
+  const kx = mLon(raw[0][1]);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [lon, lat] of raw) {
+    const x = lon * kx, y = -lat * M_LAT;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  const extent = Math.max(maxX - minX, maxY - minY, 1), scale = (size - 8) / extent;
+  const ox = (size - (maxX - minX) * scale) / 2, oy = (size - (maxY - minY) * scale) / 2;
+  const path = (pts, cls) => `<path class="${cls}" d="${roundCorners(simplify(pts, extent / 120), extent / 40)
+    .map(([lon, lat], i) => `${i ? "L" : "M"}${(ox + (lon * kx - minX) * scale).toFixed(1)} ${(oy + (-lat * M_LAT - minY) * scale).toFixed(1)}`).join("")}"/>`;
+  const whole = path(raw, "thumb-whole");
+  return (piece) => `<svg class="thumb thumb-pieces" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${whole}${path(piece, "thumb-piece")}</svg>`;
+}
+
 // ---------- loop mode ----------
 
 /**
