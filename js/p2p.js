@@ -47,7 +47,7 @@ import { pointKey, routeFeatures, routePieces, samePoint } from "./lanes.js";
 import { boundsOf, fitZoom, frameOnMap, setSourceVisible, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { createSmoother } from "./panel.js";
 import { createLongPress, createPointDrag } from "./pointdrag.js";
-import { climbOf, heightsAt, renderProfile, shrinkProfile, smoothHeights } from "./profile.js";
+import { climbOf, heightsAt, renderProfile, SCISSORS, shrinkProfile, smoothHeights } from "./profile.js";
 import { whyNotHere } from "./spot.js";
 import { attachSurfaceHelp, renderSurface, runsOf, surfaceAlong, totalsOf } from "./surface.js";
 import { heightsAlong } from "./routeinfo.js";
@@ -73,11 +73,12 @@ const NOWHERE_M = 10;
 const TAP_PX = 24;
 const PROFILE_POINTS = 600; // at most this many heights in the profile
 const HEIGHT_STEP_M = 5; // the route's heights are worked on this far apart, as the backend's
-// A leg is at most this long in a straight line (the user, 2026-11-20), so
-// the server doesn't load the map, and route, across half the country for
-// one tap (20 km takes it about a quarter of a second). Longer routes are
-// fine: place points on the way. The server refuses longer legs too.
-const MAX_LEG_M = 20000;
+// A leg is at most this long in a straight line, so the server doesn't load
+// the map across half a country for one tap: 100 km takes it a second or
+// more, and most of a gigabyte (20 km until 2026-12-23, when the user asked
+// how far it could go). Longer routes are fine: place points on the way. The
+// server refuses longer legs too (its LegMaxM).
+const MAX_LEG_M = 100000;
 // A point being placed or moved, or a leg re-routed, that has waited this
 // long for the leg service says so in the toast (2026-12-14): out of
 // signal a request can hang for minutes.
@@ -182,7 +183,7 @@ export function createP2PMode(map, mapReady, opts) {
   // train, taps showed nothing, then all came at once). null otherwise.
   let placing = null;
   let route = null; // the whole route as one (whole()), for the profile, export and favourites
-  let routeBounds = null; // its bounds, for when the vias' dots hide (syncVias)
+  let routeBounds = null; // its bounds
   let pieces = []; // the route split for drawing (js/lanes.js)
   let markers = [];
   let pointMarker = null; // where you are on the profile, on the map
@@ -761,7 +762,7 @@ export function createP2PMode(map, mapReady, opts) {
   // point"): press and hold it on a touch screen, or drag it with the
   // mouse (a tap is still a tap, and a swipe pans the map). Meanwhile its
   // legs are gone and faint dashed straight lines to their other ends stand
-  // in for them, each turning amber past the 20 km a leg can be (with the
+  // in for them, each turning amber past the 100 km a leg can be (with the
   // toast saying so). Let go, it lands as a tap would (snapAt) and its legs
   // are routed again, each the way it was (Pleasant, Shortest or Freehand,
   // and Minimise climb: moving a point changes where its legs go, never
@@ -771,7 +772,7 @@ export function createP2PMode(map, mapReady, opts) {
   // its start the start and the finish move together, so it stays closed.
   // Where a tap would be refused, the toast says why and the point springs
   // back, and the map with it, to where it was when the point was taken
-  // (the user, 2026-11-26: dragged past 20 km, the route was left off
+  // (the user, 2026-11-26: dragged past the limit, the route was left off
   // screen). Undo puts it back. On phones Route info shuts while the point
   // is held, for more map to drag it over (the user, 2026-11-26), and opens
   // again once it has landed or gone back, unless it was shut already.
@@ -850,7 +851,7 @@ export function createP2PMode(map, mapReady, opts) {
     if (samePoint(spot, held.spot)) return;
     held.spot = spot;
     heldMarker?.setLngLat(spot);
-    // past the 20 km a leg can be: amber, and the toast says so as it
+    // past the 100 km a leg can be: amber, and the toast says so as it
     // crosses, its distance following the point, gone again back under
     let far = 0, before = true;
     for (const e of held.ends) {
@@ -1002,7 +1003,7 @@ export function createP2PMode(map, mapReady, opts) {
   const ICON_HERE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>`;
   const ICON_REMOVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>`;
   const ICON_START = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>`;
-  const ICON_CUT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>`;
+  const ICON_CUT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SCISSORS}</svg>`;
   let menu = null; // { markers, card }
   let tapClosedMenu = false; // the touch or click now on the map closed the menu: it isn't a tap on the map
   // The leg a press at p (px on the map) is on: { k, seg, t, at }, its
@@ -1477,21 +1478,18 @@ export function createP2PMode(map, mapReady, opts) {
   map.on("zoomend", () => {
     if (mine() && (held ? heldRuns : pieces).length && half(map.getZoom()) !== shownKey) drawLine();
   });
-  // Zoomed out past the whole route, the vias' dots hide, and they show
-  // again once you're back at it or closer (the user, 2026-11-29: they
-  // aren't much use then and hide the route, more so after fine editing;
-  // at first they hid at the whole route too). A twentieth of a level's
-  // give, so framing (Focus) lands on them shown. One being moved stays.
-  // Only for presentation: a tap still snaps to them.
-  // On a route with many vias (a long GPX file's dozens), one closer than
-  // VIA_GAP_PX on screen to the last one shown (or the start or finish)
-  // hides too, so the whole route isn't a string of beads; zooming in
-  // spreads them out and they come back (2026-11-30, the user).
-  const VIA_GAP_PX = 24, THIN_FROM_VIAS = 12;
+  // The vias' dots always show, so you can see what a tap would land on (the
+  // user, 2026-12-23; from 2026-11-29 they hid zoomed out past the whole
+  // route), and zoomed far out they shrink with the start (js/map.js). On a
+  // route with many (a long GPX file's dozens), one closer than VIA_GAP_PX
+  // on screen (less as they shrink) to the last one shown, or the start or
+  // finish, still hides, so the whole route isn't a string of beads; zooming
+  // in spreads them out and they come back (2026-11-30, the user). Only for
+  // presentation: a tap still snaps to a hidden one. One being moved stays.
+  const VIA_GAP_PX = 20, THIN_FROM_VIAS = 12;
   function syncVias() {
     if (!mine()) return;
-    const fit = routeBounds && fitZoom(map, routeBounds, opts.padding());
-    map.getContainer().classList.toggle("wp-vias-off", fit != null && map.getZoom() < fit - 0.05);
+    const gap = VIA_GAP_PX * syncMarkerSize();
     const vias = markers.filter((m) => m.getElement().classList.contains("wp-via"));
     const thin = vias.length > THIN_FROM_VIAS;
     const pts = state.points, n = pts.length;
@@ -1504,7 +1502,7 @@ export function createP2PMode(map, mapReady, opts) {
       if (thin && el.classList.contains("wp-cut")) last = map.project(mk.getLngLat()); // a cut always shows
       else if (thin && !el.classList.contains("wp-held")) {
         const p = map.project(mk.getLngLat());
-        show = p.dist(last) >= VIA_GAP_PX && (!end || p.dist(end) >= VIA_GAP_PX);
+        show = p.dist(last) >= gap && (!end || p.dist(end) >= gap);
         if (show) last = p;
       }
       el.classList.toggle("wp-thin", !show);
@@ -1520,7 +1518,6 @@ export function createP2PMode(map, mapReady, opts) {
     new ResizeObserver(() => {
       if (!mine()) return;
       syncVias();
-      syncMarkerSize();
     }).observe(document.querySelector(".deck"));
   }
   // Start (pink), vias (dark beads) and finish (chequered). Passing the
@@ -1580,7 +1577,6 @@ export function createP2PMode(map, mapReady, opts) {
     if (n > 1 && !closed) add(at(n - 1), "wp-fin", "Finish", n - 1);
     add(at(0), "wp-start", "Start", 0); // last, so it's on top
     syncVias();
-    syncMarkerSize();
   }
 
   // ----- the panel and top bar -----
@@ -2096,6 +2092,9 @@ export function createP2PMode(map, mapReady, opts) {
   // The elevation profile, drawn to the panel's width (so again when that
   // changes), with a dot on the route where you're reading it.
   function drawProfile() {
+    // where it's cut, as on the map (marks[i] is where leg i ends: points[i + 1])
+    const { points, cuts } = state;
+    route?.marks.forEach((k, i) => { k.cut = i + 2 < points.length && cuts.has(pointKey(points[i + 1])); });
     renderProfile($("p2p-profile"), route?.elevation ? route : null, { onPoint: markPoint });
   }
   function markPoint(f) {
@@ -2698,7 +2697,6 @@ export function createP2PMode(map, mapReady, opts) {
     });
     for (const m of markers) m.remove();
     markers = [];
-    map.getContainer().classList.remove("wp-vias-off");
     markPoint(null);
     closeMenu();
   }

@@ -174,7 +174,7 @@ export function fitZoom(map, b, padding, maxZoom = 16) {
 // Each mode with markers adds onScreen(), giving { raw, padding } for its
 // route while it's on screen, else null (a start alone, before there's a
 // route, keeps its size); modes call syncMarkerSize when their route
-// changes.
+// changes. It returns the size, 0.4 to 1.
 const FULL_TO = 12, SHRINK_MIN = 0.4;
 const onScreens = [];
 const boundsFor = new WeakMap(); // raw -> its bounds
@@ -185,7 +185,7 @@ export function shrinkMarkers(map, onScreen) {
   onScreens.push(onScreen);
 }
 export function syncMarkerSize() {
-  if (!markerMap) return;
+  if (!markerMap) return 1;
   let on = null;
   for (const f of onScreens) if ((on = f())) break;
   let k = 1;
@@ -196,6 +196,7 @@ export function syncMarkerSize() {
     k = Math.min(1, Math.max(SHRINK_MIN, 2 ** (markerMap.getZoom() - from)));
   }
   markerMap.getContainer().style.setProperty("--mk", k.toFixed(3));
+  return k;
 }
 
 // ----- my location -----

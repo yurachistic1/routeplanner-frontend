@@ -273,7 +273,7 @@ const p2pLayers = (src) => (map) => {
   // not on a band, one line for passes that may run either way
   add(arrowLayer(`${src}-arrows`, src, ["any", ["!", ["get", "multi"]], ["get", "lanes"]], true));
   // While the last point is dragged, a faint dashed straight line from the
-  // point before stands in for its leg; amber past the 20 km a leg can be
+  // point before stands in for its leg; amber past the 100 km a leg can be
   // (2026-11-26, the user).
   add({ id: `${src}-drag`, type: "line", source: `${src}-drag`, layout: { "line-cap": "butt" },
     paint: { "line-color": ["case", ["get", "over"], "#ffb547", "#c8ff2e"], "line-width": 2.5,

@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=156" rel="stylesheet" />
+  <link href="./css/styles.css?v=157" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -625,13 +625,13 @@
       </div>
       <div class="slider-field">
         <div class="slider-top"><label for="custom-km">Route distance</label><output for="custom-km" id="custom-km-out"></output></div>
-        <input class="slider" id="custom-km" type="range" min="5" max="25" step="1" value="12" />
+        <input class="slider" id="custom-km" type="range" min="5" max="30" step="1" value="12" />
       </div>
       <div class="slider-field">
         <div class="slider-top"><label for="custom-radius">Start within</label><output for="custom-radius" id="custom-radius-out"></output></div>
         <input class="slider" id="custom-radius" type="range" min="1" max="15" step="1" value="3" />
       </div>
-      <p class="sheet-note">The route starts within this distance of the middle of the map. The rest of the shape can reach further.</p>
+      <p class="sheet-note">Routes come out near that length, or up to 3 km shorter where the shape fits better. They start that close to the middle of the map, though the rest of the shape can reach further.</p>
       <button class="btn btn-primary" id="custom-use">Use these</button>
     </div>
   </dialog>
@@ -658,39 +658,39 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=252",
-      "./js/api.js": "./js/api.js?v=252",
-      "./js/art.js": "./js/art.js?v=252",
-      "./js/editbutton.js": "./js/editbutton.js?v=252",
-      "./js/export.js": "./js/export.js?v=252",
-      "./js/firebase.js": "./js/firebase.js?v=252",
-      "./js/garmin.js": "./js/garmin.js?v=252",
-      "./js/geometry.js": "./js/geometry.js?v=252",
-      "./js/lanes.js": "./js/lanes.js?v=252",
-      "./js/loop.js": "./js/loop.js?v=252",
-      "./js/main.js": "./js/main.js?v=252",
-      "./js/map.js": "./js/map.js?v=252",
-      "./js/mapicons.js": "./js/mapicons.js?v=252",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=252",
-      "./js/modes.js": "./js/modes.js?v=252",
-      "./js/p2p.js": "./js/p2p.js?v=252",
-      "./js/panel.js": "./js/panel.js?v=252",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=252",
-      "./js/polyline.js": "./js/polyline.js?v=252",
-      "./js/profile.js": "./js/profile.js?v=252",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=252",
-      "./js/saved.js": "./js/saved.js?v=252",
-      "./js/listexport.js": "./js/listexport.js?v=252",
-      "./js/listshare.js": "./js/listshare.js?v=252",
-      "./js/share.js": "./js/share.js?v=252",
-      "./js/shapes.js": "./js/shapes.js?v=252",
-      "./js/spot.js": "./js/spot.js?v=252",
-      "./js/surface.js": "./js/surface.js?v=252",
-      "./js/ui.js": "./js/ui.js?v=252",
-      "./js/zip.js": "./js/zip.js?v=252"
+      "./js/account.js": "./js/account.js?v=253",
+      "./js/api.js": "./js/api.js?v=253",
+      "./js/art.js": "./js/art.js?v=253",
+      "./js/editbutton.js": "./js/editbutton.js?v=253",
+      "./js/export.js": "./js/export.js?v=253",
+      "./js/firebase.js": "./js/firebase.js?v=253",
+      "./js/garmin.js": "./js/garmin.js?v=253",
+      "./js/geometry.js": "./js/geometry.js?v=253",
+      "./js/lanes.js": "./js/lanes.js?v=253",
+      "./js/loop.js": "./js/loop.js?v=253",
+      "./js/main.js": "./js/main.js?v=253",
+      "./js/map.js": "./js/map.js?v=253",
+      "./js/mapicons.js": "./js/mapicons.js?v=253",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=253",
+      "./js/modes.js": "./js/modes.js?v=253",
+      "./js/p2p.js": "./js/p2p.js?v=253",
+      "./js/panel.js": "./js/panel.js?v=253",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=253",
+      "./js/polyline.js": "./js/polyline.js?v=253",
+      "./js/profile.js": "./js/profile.js?v=253",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=253",
+      "./js/saved.js": "./js/saved.js?v=253",
+      "./js/listexport.js": "./js/listexport.js?v=253",
+      "./js/listshare.js": "./js/listshare.js?v=253",
+      "./js/share.js": "./js/share.js?v=253",
+      "./js/shapes.js": "./js/shapes.js?v=253",
+      "./js/spot.js": "./js/spot.js?v=253",
+      "./js/surface.js": "./js/surface.js?v=253",
+      "./js/ui.js": "./js/ui.js?v=253",
+      "./js/zip.js": "./js/zip.js?v=253"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=252"></script>
+  <script type="module" src="./js/main.js?v=253"></script>
 </body>
 </html>

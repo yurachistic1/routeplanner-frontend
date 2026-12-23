@@ -12,7 +12,7 @@
 //
 // Where to look (2026-11-16, frontend only so far): once a shape is
 // chosen, Default (15 km round the middle of the map), Custom (a route
-// distance, 5-25 km, and how near the middle of the map it starts, 1-15
+// distance, 5-30 km, and how near the middle of the map it starts, 1-15
 // km, set in a sheet) or Free placement (the shape put on the map by hand,
 // moved and resized with two handles). The choice goes to the server as
 // "where", which it ignores until the backend learns them.
@@ -162,8 +162,10 @@ export function createArtMode(map, mapReady, opts) {
       body.classList.add("art-results");
       // Default: Short, Medium, Long, opening on the longest, usually the
       // best drawing. Custom: the best fits at different places, best
-      // first, or the nearest miss alone, saying how it misses. Custom's
-      // distances are rounded down, so they all show as the km asked for.
+      // first, or the nearest miss alone, saying how it misses. The km
+      // asked for is a limit (the user, 2026-12-23: for 30, 30.9 is fine and
+      // 31 isn't): routes run to 0.95 km over it at most and up to 3 km under
+      // it, and are rounded down here, so 30.95 doesn't show as 31.
       // Free placement: the one route, the shape exactly where it was put.
       const free = state.where === "free";
       const miss = custom && routes[0].miss;
@@ -178,7 +180,7 @@ export function createArtMode(map, mapReady, opts) {
       show(custom || free ? 0 : routes.length - 1);
       if (miss) {
         const r = routes[0], c = state.custom;
-        toast(`Nothing fitted ${c.km} km starting within ${c.radius} km. This is the nearest: ${kmOf(r.distance)} km, starting ${(r.start_m / 1000).toFixed(1)} km away.`);
+        toast(`Nothing fitted up to ${c.km} km, starting within ${c.radius} km. This is the nearest: ${kmOf(r.distance)} km, starting ${(r.start_m / 1000).toFixed(1)} km away.`);
       }
     } finally {
       body.classList.remove("loading");
@@ -383,7 +385,7 @@ export function createArtMode(map, mapReady, opts) {
   // ----- where to look -----
   const NOTES = {
     default: "Looks for your shape within 15 km of the middle of the map. Move the map to look somewhere else.",
-    custom: () => `<span class="art-sum">${state.custom.km} km route, starting within ${state.custom.radius} km</span>Only the start has to be that close to the middle of the map. Tap Custom to change it.`,
+    custom: () => `<span class="art-sum">Up to ${state.custom.km} km, starting within ${state.custom.radius} km</span>Only the start has to be that close to the middle of the map. Tap Custom to change it.`,
     free: "Drag the box to move your shape, a corner to resize it and the handle on top to turn it. On a phone, pinch it to resize. The route is your shape exactly there, as one line, for running in a field or park.",
   };
   function renderWhere() {
