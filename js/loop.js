@@ -10,7 +10,7 @@
 //   #route-title, #route-distance, #route-count, #list-title, #back-label,
 //   #info-tab, #profile (see js/profile.js), #surface, #surface-help (see
 //   js/surface.js), #list-sort, #list-sort-note, #list-menu, #list-sorts,
-//   #list-dirs, #list-dir-any
+//   #list-dirs, #list-dir-any; and Preferences' (js/prefs.js)
 // The route layers draw from the "route" source, whose lines have a "part"
 // property: "all" (the whole route), "plain" and "soft" (soft ground).
 // And these body classes, which the CSS reacts to:
@@ -21,6 +21,7 @@ import { API_BASE, noAnswer, search } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet, comesBack } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
+import { createPrefs } from "./prefs.js";
 import { hasProfile, heightsAt, renderProfile, sharedScale } from "./profile.js";
 import { attachSurfaceHelp, fromApi, isSoft, renderSurface, reversed, runsOf, softMetres } from "./surface.js";
 import { lookUpInfo } from "./routeinfo.js";
@@ -98,6 +99,25 @@ export function thumbnail(pts, size = 44) {
     <path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="2.6" class="thumb-start"/>
   </svg>`;
+}
+
+// Pictures of a route's pieces (js/listexport.js): the whole route faint,
+// the piece lit on it. The whole is worked out once: pieceThumbnails(raw)
+// gives (the piece's points) => its SVG.
+export function pieceThumbnails(raw, size = 36) {
+  const kx = mLon(raw[0][1]);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [lon, lat] of raw) {
+    const x = lon * kx, y = -lat * M_LAT;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  const extent = Math.max(maxX - minX, maxY - minY, 1), scale = (size - 8) / extent;
+  const ox = (size - (maxX - minX) * scale) / 2, oy = (size - (maxY - minY) * scale) / 2;
+  const path = (pts, cls) => `<path class="${cls}" d="${roundCorners(simplify(pts, extent / 120), extent / 40)
+    .map(([lon, lat], i) => `${i ? "L" : "M"}${(ox + (lon * kx - minX) * scale).toFixed(1)} ${(oy + (-lat * M_LAT - minY) * scale).toFixed(1)}`).join("")}"/>`;
+  const whole = path(raw, "thumb-whole");
+  return (piece) => `<svg class="thumb thumb-pieces" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${whole}${path(piece, "thumb-piece")}</svg>`;
 }
 
 // ---------- loop mode ----------
@@ -242,6 +262,7 @@ export function createLoopMode(map, mapReady, opts) {
   syncChips();
 
   // ----- requesting -----
+  const prefs = createPrefs(); // less or more climb and soft ground (js/prefs.js)
   const busy = $("generate")?.querySelector(".t2")?.lastChild; // "Scanning…", while it searches
   const BUSY = busy?.textContent;
   async function fetchRoutes(lat, lon, km) {
@@ -249,7 +270,7 @@ export function createLoopMode(map, mapReady, opts) {
     try {
       // In the body, not the URL: URLs end up in server logs, and a start point
       // can be someone's home. A form body also avoids a CORS preflight.
-      res = await search(API_URL, { method: "POST", body: new URLSearchParams({ lat, lon, distance: km }) }, {
+      res = await search(API_URL, { method: "POST", body: new URLSearchParams({ lat, lon, distance: km, ...prefs.params() }) }, {
         slowMs: SLOW_MS, limitMs: LIMIT_MS, onSlow: () => { if (busy) busy.textContent = "Still working…"; },
       });
     } catch (err) {
@@ -287,6 +308,7 @@ export function createLoopMode(map, mapReady, opts) {
         })),
         { target: km, start: state.start },
       );
+      prefs.close();
       if (noLoops) toast("No loops from here, so these go out and back.");
     } catch (err) {
       toast(err instanceof UserError ? err.message : "Couldn't get routes. Check your connection.");

@@ -48,6 +48,7 @@ const atZoom = ([lo, hi], z) => lo + (hi - lo) * Math.max(0, Math.min(1, (z - 11
 // Points closer than about 10 cm are the same point.
 const key = (p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
 export const samePoint = (a, b) => key(a) === key(b);
+export { key as pointKey };
 
 // A leg's points as keys, and its segments as edges ({ a, b, edge, kind },
 // or null for one of no length), worked out once for each leg's line:

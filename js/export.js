@@ -21,25 +21,27 @@ const km = (m) => (m / 1000).toFixed(1);
 export const COURSES_OFF = "Turn Courses on in Garmin Connect's settings for Runthe, or disconnect and connect again with Courses on.";
 
 // A route's name as Garmin courses and GPX files get it: its own, if it has
-// one (a saved route's, 2026-12-08), else "Runthe Paddington 10.2 km 48 m
-// 30 November"; GPS art adds its shape: "Runthe Heart, Paddington 29.0 km 30
-// November". The climb (where it has heights) and the day tell apart routes
-// from the same place of the same length in Garmin Connect (2026-11-30, the
-// user: two loops sent were both "Runthe St Pancras 3.0 km"; the day was
-// dd.mm until later that day). place: the start's area name, or "".
+// one (a saved route's, 2026-12-08), else "Paddington 10.2 km 48 m 30
+// November"; GPS art adds its shape: "Heart, Paddington 29.0 km 30 November".
+// It began with "Runthe" until 2026-12-24 (the user: a small watch shows only
+// the start of a name, so the place comes first). The climb (where it has
+// heights) and the day tell apart routes from the same place of the same
+// length in Garmin Connect (2026-11-30, the user: two loops sent were both
+// "St Pancras 3.0 km"; the day was dd.mm until later that day). place: the
+// start's area name, or "".
 export function courseName(route, place) {
   if (route.name) return route.name;
   const shape = route.kind === "art" && route.shape ? shapeLabel(route.shape) : "";
   const where = shape && place ? `${shape}, ${place}` : shape || place;
   const climb = route.heights && route.climb != null ? `${Math.round(route.climb)} m` : "";
   const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-  return ["Runthe", where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
+  return [where, `${km(route.distance)} km`, climb, day].filter(Boolean).join(" ");
 }
 
 // name as a file's, without its ending: characters some systems don't allow
 // in file names go, and dots and spaces at either end.
 export const fileName = (name) =>
-  name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "") || "Runthe";
+  name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "") || "Route";
 
 // The route as a GPX file's text. heights: one per point, in metres (see
 // heightsAt in profile.js), or none. name: from courseName.
@@ -351,7 +353,7 @@ export function createExport({ account, share }) {
   send.addEventListener("click", sendCourse);
   done.addEventListener("click", () => dialog.close());
   // Named with the place once it's known; tapped before its lookup is back
-  // (or it failed), the name goes without it: "Runthe 10.2 km.gpx".
+  // (or it failed), the name goes without it: "10.2 km 24 December.gpx".
   gpx.addEventListener("click", () => {
     const name = courseName(route, place);
     saveFile(new Blob([gpxText(route, name)], { type: "application/gpx+xml" }), `${fileName(name)}.gpx`);

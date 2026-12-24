@@ -28,8 +28,8 @@
 // A to B (2026-11-20) adds, all optional: route.closed === false for a
 // route that doesn't end where it starts (no smoothing round the end),
 // route.descent (metres, shown beside the climb), and route.marks,
-// [{ m, kind: "via" | "finish" }]: the waypoints, metres from the start,
-// drawn on the chart like on the map.
+// [{ m, kind: "via" | "finish", cut }]: the waypoints, metres from the
+// start, drawn on the chart like on the map (cut: the route is cut there).
 //
 // A route with a surface (js/surface.js: route.surface, over route.raw)
 // gets a bar along the bottom of the chart, under its baseline, on the
@@ -210,27 +210,37 @@ function yScale(lo, hi) {
 // "0", "0.5", "2.5", "10": no ".0" on whole kilometres
 const kmLabel = (km) => String(Math.round(km * 10) / 10);
 
+// Scissors, drawn in 24 units (Lucide's), for a cut here and on the map.
+export const SCISSORS = `<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>`;
+
 // The waypoints on the chart: a dashed line and a dot (dark with a white
 // ring, like the via markers on the map) at each via, the finish as a
-// white dot with a dark ring. A via closer than MARK_GAP_PX to the last
-// one drawn (or the start, or the finish) is left out: a 600 km GPX
-// file's ~40 strung the line with beads (2026-11-30).
-const MARK_GAP_PX = 14;
+// white dot with a dark ring, and where the route is cut a bigger dark
+// disc with scissors (2026-12-23, the user). A via closer than MARK_GAP_PX
+// to the last one drawn (or the start, the finish or a cut) is left out: a
+// 600 km GPX file's ~40 strung the line with beads (2026-11-30). Cuts all
+// show, on top.
+const MARK_GAP_PX = 14, CUT_R = 8, CUT_ICON_PX = 10.5;
 function marksSVG(marks, hs, step, X, Y, y0, y1) {
   if (!marks?.length) return "";
   const at = (m) => Y(hs[Math.max(0, Math.min(hs.length - 1, Math.round(m / step)))]).toFixed(1);
-  const fin = marks.find((k) => k.kind === "finish"), finX = fin ? X(fin.m) : Infinity;
+  const fixed = marks.filter((k) => k.cut || k.kind === "finish").map((k) => X(k.m));
+  const line = (x) => `<line class="pf-via" x1="${x}" x2="${x}" y1="${y0}" y2="${y1}"/>`;
   let last = X(0);
-  return marks.map(({ m, kind }) => {
-    if (kind !== "finish") {
-      if (X(m) - last < MARK_GAP_PX || finX - X(m) < MARK_GAP_PX) return "";
-      last = X(m);
-    }
+  const dots = marks.map(({ m, kind, cut }) => {
+    if (cut) return "";
     const x = X(m).toFixed(1);
-    return kind === "finish"
-      ? `<circle class="pf-fin" cx="${x}" cy="${at(m)}" r="4.5"/>`
-      : `<line class="pf-via" x1="${x}" x2="${x}" y1="${y0}" y2="${y1}"/><circle class="pf-vdot" cx="${x}" cy="${at(m)}" r="3.5"/>`;
-  }).join("");
+    if (kind === "finish") return `<circle class="pf-fin" cx="${x}" cy="${at(m)}" r="4.5"/>`;
+    if (X(m) - last < MARK_GAP_PX || fixed.some((f) => Math.abs(f - X(m)) < MARK_GAP_PX)) return "";
+    last = X(m);
+    return `${line(x)}<circle class="pf-vdot" cx="${x}" cy="${at(m)}" r="3.5"/>`;
+  });
+  const cuts = marks.filter((k) => k.cut).map(({ m }) => {
+    const x = X(m).toFixed(1);
+    return `${line(x)}<g class="pf-cut" transform="translate(${x} ${at(m)})"><circle class="pf-vdot" r="${CUT_R}"/>` +
+      `<g transform="translate(${-CUT_ICON_PX / 2} ${-CUT_ICON_PX / 2}) scale(${CUT_ICON_PX / 24})">${SCISSORS}</g></g>`;
+  });
+  return [...dots, ...cuts].join("");
 }
 
 // Renders the profile of route r into el (a .profile block with a
@@ -245,6 +255,12 @@ function surfaceBar(runs, X, y) {
       const x = X(s.from), w = Math.max(X(s.to) - x, 0.8); // the shortest still shows
       return `<rect class="pf-g pf-g${s.ground}" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${BAR_PX}"/>`;
     }).join("");
+}
+
+// " Cut at 1.2 and 3.0 km.", or nothing
+function cutsText(marks) {
+  const kms = (marks ?? []).filter((k) => k.cut).map((k) => (k.m / 1000).toFixed(1));
+  return kms.length ? ` Cut at ${kms.length > 1 ? `${kms.slice(0, -1).join(", ")} and ` : ""}${kms.at(-1)} km.` : "";
 }
 
 export function renderProfile(el, r, { onPoint, scale } = {}) {
@@ -394,5 +410,5 @@ export function renderProfile(el, r, { onPoint, scale } = {}) {
   chart.setAttribute("aria-valuemin", 0);
   chart.setAttribute("aria-valuemax", Math.round(total));
   chart.setAttribute("aria-label",
-    `Elevation profile: ${Math.round(r.climb ?? 0)} m of climb${r.descent != null ? `, ${Math.round(r.descent)} m of descent` : ""}, between ${Math.round(lo)} and ${Math.round(hi)} m. Arrow keys read it out.`);
+    `Elevation profile: ${Math.round(r.climb ?? 0)} m of climb${r.descent != null ? `, ${Math.round(r.descent)} m of descent` : ""}, between ${Math.round(lo)} and ${Math.round(hi)} m.${cutsText(r.marks)} Arrow keys read it out.`);
 }

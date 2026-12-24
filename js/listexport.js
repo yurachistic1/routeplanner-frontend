@@ -17,16 +17,24 @@
 // moment the sheet opens, the selected ones' first. The download (or the
 // sending) waits only for what its own routes lack.
 //
+// A route with cuts (A to B, Edit; ROADMAP section 14, C; the user,
+// 2026-12-23) exports from the same sheet: the whole route first, not
+// selected, then its pieces, selected. It has the route's card with Rename,
+// as Export's, and Save as a list, which makes a new list in Saved of what's
+// selected, each a copy of its own.
+//
 // Page elements: #list-export-dialog and its #list-export-* parts, and the
 // question's #list-send and its #list-send-* parts.
 
+import { MAX_SAVED_M } from "./account.js";
 import { COURSES_OFF, courseName, courseOf, fileName, gpxText, saveFile } from "./export.js";
 import { GARMIN_BASE } from "./garmin.js";
-import { routeWords, thumbnail, toExport } from "./loop.js";
+import { pieceThumbnails, routeCard, routeWords, shapeLabel, thumbnail, toExport } from "./loop.js";
 import { encodeLine, lineId } from "./polyline.js";
 import { hasProfile } from "./profile.js";
 import { heightsAlong, keptProfile } from "./routeinfo.js";
 import { listCard, listMeta } from "./saved.js";
+import { nameHint } from "./share.js";
 import { $ } from "./ui.js";
 import { makeZip } from "./zip.js";
 
@@ -35,11 +43,14 @@ const HEIGHTS_WAIT_MS = 20000; // for all of them; after that they go without, a
 const COUNT_FROM = 4; // this many place names to look up (one a second) says how far it's got
 const MAX_SEND = 20; // routes sent to Garmin at a time (the user, 2026-12-21; Garmin's own limit is 50)
 
-const routesWord = (n) => (n === 1 ? "1 route" : `${n} routes`);
+const NAME_MAX = 60; // as Saved takes them (firestore.rules)
+
+const plural = (n, what) => (n === 1 ? what : `${what}s`);
+const count = (n, what) => `${n} ${plural(n, what)}`;
 const spin = (text) => `<span class="spin" aria-hidden="true"></span>${text}`;
 
 // names, with those that come out the same told apart by a number, as file
-// systems do: "Runthe Paddington 10.2 km (2)". Macs and Windows take "Loop"
+// systems do: "Paddington 10.2 km (2)". Macs and Windows take "Loop"
 // and "loop" for the same file.
 function numbered(names) {
   const taken = new Set(), same = (name) => name.normalize("NFC").toLowerCase();
@@ -79,6 +90,12 @@ export function createListExport({ account }) {
   const connect = $("list-export-connect");
   const signIn = $("list-export-signin");
   const question = $("list-send");
+  const pair = $("list-export-pair");
+  const save = $("list-export-save");
+  const savedNote = $("list-export-saved");
+  const card = $("list-export-list");
+  const nameInput = $("list-export-name");
+  const nameGo = $("list-export-name-go");
   let status = { connected: false, canSendCourses: false };
   // The list the sheet is open for, its routes known by their place in it (i):
   // { name, routes, names (their own names, or null), picked (Set of i),
@@ -88,7 +105,28 @@ export function createListExport({ account }) {
   //   busy (null, "download" or "send"), doing (the busy button's words, or
   //   null while names and heights are waited for), ids (the routes it's for),
   //   toName (names to look up when it began), justSent (how many), wake }
+  // A route with cuts: cut is true, routes are the whole route and then its
+  // pieces, names are all the whole route's own, name isn't used (jobName);
+  // savedAs ({ id, name }): the list made of it since the selection changed;
+  // naming: what the name view is for ("list" or "route"), and filled: what
+  // it was filled in with.
   let job = null;
+
+  // ----- a route's pieces -----
+  // What its pieces are called by: the whole route's own name, or else the
+  // GPS art's shape or the area it starts in ("" until that's looked up).
+  const stem = (j) => j.names[0] ?? (j.routes[0].shape ? shapeLabel(j.routes[0].shape) : j.places.get(j.routes[0].place) ?? "");
+  const jobName = (j) => (j.cut ? stem(j) || "Route" : j.name);
+  const pieceOf = (j, i) => `${i} of ${j.routes.length - 1}`;
+  // Route i's own name, or null: a piece's is "Thames path · 2 of 5".
+  function nameOf(j, i) {
+    if (!j.cut || !i) return j.names[i];
+    const which = ` · ${pieceOf(j, i)}`;
+    return jobName(j).slice(0, NAME_MAX - which.length).trimEnd() + which;
+  }
+  // What's selected: pieces, or routes where the whole one is among them.
+  const noun = (j) => (j.cut && !j.picked.has(0) ? "piece" : "route");
+  const things = (j, n) => count(n, noun(j));
 
   // ----- what routes ids lack -----
   const lacksPlace = (j, i) => !j.names[i] && j.noPlace.has(j.routes[i].place);
@@ -96,7 +134,11 @@ export function createListExport({ account }) {
   const lacking = (j, ids) => ids.some((i) => j.noHeights.has(i) || lacksPlace(j, i));
   // Something came in (or was given up): the sheet shows it, and whatever waits looks again.
   function news(j) {
-    if (job === j) render();
+    if (job === j) {
+      if (j.cut) drawCardIfNew(j);
+      if (j.naming === "list") fillName(j);
+      render();
+    }
     j.wake?.();
   }
   // Until routes ids have all they need, or the sheet is closed (then false).
@@ -179,10 +221,16 @@ export function createListExport({ account }) {
 
   // ----- the sheet -----
   // The route's name, or what it is and where, as on the route card.
-  const words = (j, i) => routeWords({ ...j.routes[i], name: j.names[i], place: j.places.get(j.routes[i].place) });
+  // A cut route's card has that, so its rows say which part of it they are.
+  const words = (j, i) => (j.cut ? (i ? pieceOf(j, i) : "Whole route") : routeWords({ ...j.routes[i], name: j.names[i], place: j.places.get(j.routes[i].place) }));
+  function drawCard(j) {
+    const r = j.routes[0];
+    card.innerHTML = j.cut ? routeCard({ ...r, name: j.names[0], place: j.places.get(r.place) }) : listCard(j.name, j.routes);
+  }
   const drawRows = (j) => {
+    const piece = j.cut && pieceThumbnails(j.routes[0].raw);
     rows.innerHTML = j.routes.map((r, i) => `<button class="row-link save-pick" type="button" role="checkbox" data-i="${i}">
-      ${thumbnail(r.raw, 36)}<span class="pick-name"><span class="pick-km">${(r.distance / 1000).toFixed(2)}<small> km</small><span class="pick-sent" hidden>Sent</span></span><small></small></span><span class="pick-box" aria-hidden="true"></span></button>`).join("");
+      ${piece && i ? piece(r.raw) : thumbnail(r.raw, 36)}<span class="pick-name"><span class="pick-km">${(r.distance / 1000).toFixed(2)}<small> km</small><span class="pick-sent" hidden>Sent</span></span><small></small></span><span class="pick-box" aria-hidden="true"></span></button>`).join("");
     rows.scrollTop = 0;
   };
   // What a busy button says while names and heights are waited for.
@@ -202,13 +250,21 @@ export function createListExport({ account }) {
       if (text.textContent !== now) text.textContent = now;
     }
     rows.setAttribute("aria-busy", !!j.busy);
-    $("list-export-list").querySelector(".li-meta").innerHTML = listMeta(j.routes.filter((_, i) => j.picked.has(i)), j.routes);
-    all.textContent = n === j.routes.length ? "Select none" : "Select all";
+    if (!j.cut) card.querySelector(".li-meta").innerHTML = listMeta(j.routes.filter((_, i) => j.picked.has(i)), j.routes);
+    all.textContent = j.cut ? (n ? "Select none" : "Select pieces") : n === j.routes.length ? "Select none" : "Select all";
     all.disabled = !!j.busy;
     go.disabled = !n || j.busy === "send";
     go.setAttribute("aria-busy", j.busy === "download");
-    go.innerHTML = j.busy === "download" ? spin(waitingFor(j)) : n === 1 ? "Download GPX" : "Download GPX files";
     if (GARMIN_BASE) renderGarmin(j);
+    // side by side, there's room for the short words
+    const two = !!j.cut && go.classList.contains("btn-secondary");
+    pair.classList.toggle("two", two);
+    go.innerHTML = j.busy === "download" ? spin(waitingFor(j)) : n === 1 || two ? "Download GPX" : "Download GPX files";
+    save.hidden = !j.cut;
+    save.disabled = !n || !!j.savedAs || !!j.busy;
+    save.textContent = j.savedAs ? "Saved as a list" : "Save as a list";
+    savedNote.hidden = !j.savedAs;
+    savedNote.textContent = j.savedAs ? `In Saved, as the list “${j.savedAs.name}”` : "";
   }
 
   // The Garmin Connect card and its button, laid out as Export's: the
@@ -221,11 +277,11 @@ export function createListExport({ account }) {
     else if (!status.connected) note.textContent = "Send routes to your watch";
     else if (!status.canSendCourses) note.textContent = "Courses are switched off for Runthe in Garmin Connect";
     else if (allSent) {
-      note.textContent = j.justSent ? `Sent ${routesWord(j.justSent)}. ${j.justSent === 1 ? "It goes" : "They go"} to your watch at its next sync.`
-        : n === 1 ? "This route is in Garmin Connect already" : "These routes are in Garmin Connect already";
-    } else if (left > MAX_SEND) note.textContent = `Up to ${MAX_SEND} routes can go at a time, and ${there ? `${left} are left` : `${n} are selected`}`;
+      note.textContent = j.justSent ? `Sent ${things(j, j.justSent)}. ${j.justSent === 1 ? "It goes" : "They go"} to your watch at its next sync.`
+        : n === 1 ? `This ${noun(j)} is in Garmin Connect already` : `These ${noun(j)}s are in Garmin Connect already`;
+    } else if (left > MAX_SEND) note.textContent = `Up to ${things(j, MAX_SEND)} can go at a time, and ${there ? `${left} are left` : `${n} are selected`}`;
     else if (left && there) note.textContent = `${there} of these ${there === 1 ? "is" : "are"} there already`;
-    else note.textContent = n === 1 ? "Saves as a course" : "Each route saves as a course";
+    else note.textContent = n === 1 ? "Saves as a course" : `Each ${noun(j)} saves as a course`;
     signIn.hidden = signedIn;
     connect.hidden = !signedIn || status.connected;
     send.hidden = !ready || allSent;
@@ -242,7 +298,7 @@ export function createListExport({ account }) {
 
   // Routes ids as Export takes them, each with its name as Export names it.
   const routesOf = (j, ids) => ids.map((i) => {
-    const r = j.routes[i], route = toExport({ ...r, name: j.names[i], ...j.heights.get(i) });
+    const r = j.routes[i], route = toExport({ ...r, name: nameOf(j, i), ...j.heights.get(i) });
     return { i, route, title: courseName(route, j.places.get(r.place) ?? "") };
   });
 
@@ -264,7 +320,7 @@ export function createListExport({ account }) {
       const files = filesOf(j, ids);
       if (files.length === 1) return saveFile(new Blob([files[0].text], { type: "application/gpx+xml" }), files[0].name);
       const zip = await makeZip(files);
-      if (job === j) saveFile(zip, `${fileName(j.name)}.zip`);
+      if (job === j) saveFile(zip, `${fileName(jobName(j))}.zip`);
     } catch (err) {
       console.error(err);
       if (job === j) msg.textContent = "Couldn't make the zip file. Try again.";
@@ -279,11 +335,11 @@ export function createListExport({ account }) {
   function ask(j, ids) {
     const n = ids.length, there = sentPicks(j);
     const twice = j.picked.size - n - there; // the same line more than once in the list
-    $("list-send-name").textContent = j.name;
-    $("list-send-note").textContent = `${routesWord(n)} (${(ids.reduce((m, i) => m + j.routes[i].distance, 0) / 1000).toFixed(1)} km) will save as ${n === 1 ? "a course and go" : "courses and all go"} to your watch at its next sync. Once there, ${n === 1 ? "it" : "they"} can only be deleted on the watch.`;
+    $("list-send-name").textContent = jobName(j);
+    $("list-send-note").textContent = `${things(j, n)} (${(ids.reduce((m, i) => m + j.routes[i].distance, 0) / 1000).toFixed(1)} km) will save as ${n === 1 ? "a course and go" : "courses and all go"} to your watch at its next sync. Once there, ${n === 1 ? "it" : "they"} can only be deleted on the watch.`;
     $("list-send-there").hidden = !there && !twice;
-    $("list-send-there").textContent = [there && `${there} already in Garmin Connect won't be sent again.`, twice && "A route that's in the list twice goes once."].filter(Boolean).join(" ");
-    $("list-send-go").textContent = `Send ${routesWord(n)}`;
+    $("list-send-there").textContent = [there && `${there} already in Garmin Connect won't be sent again.`, twice && (j.cut ? "Pieces that are the same, as laps are, go once." : "A route that's in the list twice goes once.")].filter(Boolean).join(" ");
+    $("list-send-go").textContent = `Send ${things(j, n)}`;
     question.returnValue = "";
     question.showModal();
     return new Promise((r) => question.addEventListener("close", () => r(question.returnValue === "send"), { once: true }));
@@ -303,7 +359,7 @@ export function createListExport({ account }) {
       } catch (err) {
         console.error(err);
         if (err.status === 401) msg.textContent = sendStopped(err);
-        else msg.textContent = `Couldn't check which routes are in Garmin Connect already, so nothing was sent. ${err.status ? "That's a problem on our side: try again later." : "Check your connection and try again."}`;
+        else msg.textContent = `Couldn't check what's in Garmin Connect already, so nothing was sent. ${err.status ? "That's a problem on our side: try again later." : "Check your connection and try again."}`;
         return;
       }
       const ids = job === j ? toSend(j) : [];
@@ -341,14 +397,14 @@ export function createListExport({ account }) {
           j.sent = new Set(); // forgotten with the connection
         }
         if (err.reason === "courses_off") status = { connected: true, canSendCourses: false };
-        else msg.textContent = `${went ? `${went} of ${routesWord(ids.length)} sent. ` : ""}${sendStopped(err)}`;
+        else msg.textContent = `${went ? `${went} of ${things(j, ids.length)} sent. ` : ""}${sendStopped(err)}`;
         return;
       }
       if (job !== j) return;
     }
     j.justSent = went;
     if (refused) {
-      msg.textContent = `${refused === ids.length ? (refused === 1 ? "That route" : "Those routes") : `${refused} of ${routesWord(ids.length)}`} couldn't be sent: too long, or Garmin Connect turned ${refused === 1 ? "it" : "them"} down. Download the GPX and import it there instead.`;
+      msg.textContent = `${refused === ids.length ? `${refused === 1 ? "That" : "Those"} ${plural(refused, noun(j))}` : `${refused} of ${things(j, ids.length)}`} couldn't be sent: too long, or Garmin Connect turned ${refused === 1 ? "it" : "them"} down. Download the GPX and import it there instead.`;
     }
   }
 
@@ -361,7 +417,7 @@ export function createListExport({ account }) {
     connect.innerHTML = spin("Opening Garmin…");
     try {
       const routes = j.routes.map((r, i) => ({ ...r, name: j.names[i] ?? undefined }));
-      await garmin.beginConnect({ list: { name: j.name, routes, picked: [...j.picked] } });
+      await garmin.beginConnect({ list: { name: j.name, routes, picked: [...j.picked], cut: j.cut } });
     } catch (err) {
       console.error(err);
       connectIdle();
@@ -385,12 +441,15 @@ export function createListExport({ account }) {
     const i = +row.dataset.i;
     if (!job.picked.delete(i)) job.picked.add(i);
     job.justSent = 0;
+    job.savedAs = null;
     render();
   });
   all.addEventListener("click", () => {
     if (!job || job.busy) return;
-    job.picked = new Set(job.picked.size === job.routes.length ? [] : job.routes.keys());
+    if (job.cut) job.picked = new Set(job.picked.size ? [] : piecesOf(job.routes));
+    else job.picked = new Set(job.picked.size === job.routes.length ? [] : job.routes.keys());
     job.justSent = 0;
+    job.savedAs = null;
     render();
   });
   go.addEventListener("click", download);
@@ -398,9 +457,9 @@ export function createListExport({ account }) {
   done.addEventListener("click", () => dialog.close());
   connect.addEventListener("click", connectGarmin);
   signIn.addEventListener("click", () => {
-    const { name, routes, picked } = job;
+    const back = again(job);
     dialog.close();
-    account.signIn(() => open({ name, routes, picked }));
+    account.signIn(() => open(back));
   });
   $("list-export-close").addEventListener("click", () => dialog.close());
   // a tap on the dim closes it, but not while routes are being sent
@@ -418,17 +477,138 @@ export function createListExport({ account }) {
   // Back from Garmin's page with the browser's back button, the page as it was left.
   addEventListener("pageshow", (e) => { if (e.persisted) connectIdle(); });
 
+  const piecesOf = (routes) => [...routes.keys()].slice(1);
+  const ownName = (r) => {
+    const own = account.nameOf(r);
+    return (own !== undefined ? own : r.name) || null;
+  };
+  // What opens the sheet again as it is.
+  const again = ({ name, routes, picked, cut }) => ({ name, routes, picked, cut });
+  // The card again only when its words changed, so its pencil keeps the focus.
+  function drawCardIfNew(j) {
+    const now = card.querySelector(".save-route-text span")?.textContent;
+    if (now !== routeWords({ ...j.routes[0], name: j.names[0], place: j.places.get(j.routes[0].place) })) drawCard(j);
+  }
+
+  // ----- a cut route's name view: Rename, or the new list's name -----
+  function openName(what) {
+    const j = job, list = what === "list";
+    j.naming = what;
+    dialog.dataset.view = "name";
+    $("list-export-name-title").textContent = list ? "New list" : "Rename route";
+    nameGo.textContent = list ? "Make the list" : "Rename";
+    nameInput.value = list ? "" : j.names[0] ?? "";
+    j.filled = "";
+    if (list) fillName(j);
+    else nameNote(nameHint(nameInput.value));
+    nameInput.focus();
+    nameInput.select();
+  }
+  // The new list's name to begin with: the route's, or its area, which may
+  // come while the view is open; not over anything typed.
+  function fillName(j) {
+    if (nameInput.value !== j.filled) return;
+    nameInput.value = j.filled = stem(j).slice(0, nameInput.maxLength);
+    nameNote(goesIn(j));
+    if (document.activeElement === nameInput) nameInput.select();
+  }
+  function closeName() {
+    dialog.dataset.view = "main";
+    const what = job?.naming;
+    if (job) job.naming = null;
+    (what === "route" ? card.querySelector(".route-rename") : save.disabled ? go : save)?.focus();
+  }
+  function nameNote(text, error = false) {
+    const h = $("list-export-name-hint");
+    h.textContent = text;
+    h.classList.toggle("error", error);
+    nameInput.classList.toggle("error", error);
+  }
+  // "The whole route and 3 pieces go into it, as “Thames path · 1 of 3” and so on."
+  function goesIn(j) {
+    const pieces = picks(j).filter((i) => i), whole = j.picked.has(0);
+    const what = [whole && "the whole route", pieces.length && count(pieces.length, "piece")].filter(Boolean).join(" and ");
+    const named = pieces.length > 1 && stem(j) ? `, as “${nameOf(j, pieces[0])}” and so on` : "";
+    return `${what[0].toUpperCase()}${what.slice(1)} ${whole + pieces.length > 1 ? "go" : "goes"} into it${named}.`;
+  }
+
+  // ----- Save as a list -----
+  // A new list of what's selected, in the sheet's order, each a copy with an
+  // id of its own (the user, 2026-12-23): the whole route too, so one that's
+  // saved already stays in its list, and changing either never changes the
+  // other. Signed out, sign-in comes first, then the sheet again.
+  function saveAsList() {
+    const j = job;
+    if (!j?.cut || j.busy || j.savedAs || !j.picked.size) return;
+    msg.textContent = "";
+    if (!account.signedIn()) {
+      const back = again(j);
+      dialog.close();
+      return account.signIn(() => { open(back); openName("list"); });
+    }
+    if (picks(j).some((i) => j.routes[i].distance > MAX_SAVED_M)) {
+      msg.textContent = `Saved routes can be up to ${(MAX_SAVED_M / 1000).toLocaleString("en-GB")} km for now. Select shorter ones, or cut it into more pieces?`;
+      return;
+    }
+    openName("list");
+  }
+  async function makeList(name) {
+    const j = job, ids = picks(j);
+    if (j.busy) return;
+    // the pieces are named after the area: that first, if it's on its way
+    j.busy = "save";
+    nameGo.setAttribute("aria-busy", "true");
+    if (ids.some((i) => lacksPlace(j, i))) nameGo.innerHTML = spin("Getting ready…");
+    while (job === j && ids.some((i) => lacksPlace(j, i))) await new Promise((r) => { j.wake = r; });
+    nameGo.removeAttribute("aria-busy");
+    j.busy = null;
+    if (job !== j || j.naming !== "list") return; // closed, or gone back
+    const routes = ids.map((i) => {
+      const { id: _, name: __, ...r } = j.routes[i], own = nameOf(j, i);
+      return { ...r, ...j.heights.get(i), ...(own && { name: own }) };
+    });
+    account.saveList(name, routes, ({ id }) => { j.savedAs = { id, name }; }, { copies: true });
+    render();
+    closeName();
+  }
+  // It couldn't be stored (js/account.js took it back), or was deleted since.
+  account.onFavouritesChange(() => {
+    if (!job?.savedAs || account.hasList(job.savedAs.id)) return;
+    job.savedAs = null;
+    msg.textContent = "The list couldn't be saved. Check your connection and try again.";
+    render();
+  });
+
+  save.addEventListener("click", saveAsList);
+  card.addEventListener("click", (e) => { if (e.target.closest(".route-rename") && job?.cut && !job.busy) openName("route"); });
+  nameInput.addEventListener("input", () => {
+    if (job?.naming === "route") nameNote(nameHint(nameInput.value));
+    else if (job && nameInput.classList.contains("error")) nameNote(goesIn(job));
+  });
+  $("list-export-name-back").addEventListener("click", closeName);
+  $("list-export-name-close").addEventListener("click", () => dialog.close());
+  $("list-export-name-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const j = job, name = nameInput.value.trim().replace(/\s+/g, " ");
+    if (!j) return;
+    if (j.naming === "list") return name ? void makeList(name) : nameNote("Give the list a name.", true);
+    // empty takes its own name away, as in Export
+    account.renameRoute(j.routes[0], name);
+    j.names = j.routes.map(() => ownName(j.routes[0]));
+    drawCard(j);
+    render();
+    closeName();
+  });
+
   // name: the list's; routes: as the route viewer has them. Every route is
   // selected each time it opens, unless it's coming back from signing in or
   // connecting (picked: which were, by their place in the list).
-  function open({ name, routes, picked = routes.keys() }) {
+  // cut: routes are a route with cuts and then its pieces (openCut).
+  function open({ name, routes, cut = false, picked = cut ? piecesOf(routes) : routes.keys() }) {
     const j = job = {
-      name, routes, picked: new Set(picked), busy: null, doing: null, ids: [], toName: 0, justSent: 0, wake: null,
+      name, routes, cut, savedAs: null, naming: null, picked: new Set(picked), busy: null, doing: null, ids: [], toName: 0, justSent: 0, wake: null,
       // a saved route's own name, or the one it came with, as in Export
-      names: routes.map((r) => {
-        const own = account.nameOf(r);
-        return (own !== undefined ? own : r.name) || null;
-      }),
+      names: cut ? routes.map(() => ownName(routes[0])) : routes.map(ownName),
       places: new Map(), noPlace: new Map(),
       heights: new Map(), noHeights: new Set([...routes.keys()].filter((i) => !hasProfile(routes[i]))),
       lines: GARMIN_BASE ? routes.map((r) => lineId(encodeLine(r.raw))) : [], sent: new Set(),
@@ -440,7 +620,10 @@ export function createListExport({ account }) {
       else j.noPlace.set(r.place, at);
     });
     status = garmin.lastStatus();
-    $("list-export-list").innerHTML = listCard(name, routes);
+    dialog.dataset.view = "main";
+    $("list-export-title").textContent = cut ? "Export" : "Export list";
+    $("list-export-label").textContent = cut ? "What to export" : "Routes to export";
+    drawCard(j);
     msg.textContent = "";
     connectIdle();
     drawRows(j);
@@ -451,5 +634,12 @@ export function createListExport({ account }) {
     askGarmin(j);
   }
 
-  return { open };
+  // A route with cuts, from A to B or Edit: { whole, pieces }, each route as
+  // favourites keep one. The pieces have the whole one's name and area.
+  function openCut({ whole, pieces }) {
+    const place = "whole", start = whole.raw[0];
+    open({ cut: true, routes: [whole, ...pieces].map((r) => ({ ...r, start, place })) });
+  }
+
+  return { open, openCut };
 }

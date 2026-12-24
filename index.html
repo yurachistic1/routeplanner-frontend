@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=154" rel="stylesheet" />
+  <link href="./css/styles.css?v=158" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -88,7 +88,30 @@
     <!-- A shared link opening (js/main.js "shared"): in place of Loop's
          planning until its route or list is in. -->
     <p class="shared-opening" role="status"><span class="spin" aria-hidden="true"></span><span id="shared-opening-text">Opening the shared route…</span></p>
+    <!-- Preferences (js/prefs.js, UI.md "Preferences", 2026-12-23): less or
+         more climb and soft ground for the next search, hidden until asked
+         for. On Any, a search is as it always was. -->
+    <button class="info-tab" id="prefs-tab" type="button" aria-expanded="false" aria-controls="prefs">Preferences</button>
     <div class="setup">
+      <div class="prefs" id="prefs" role="group" aria-label="Preferences">
+        <div class="pref">
+          <span class="pref-label" id="pref-climb">Climb</span>
+          <div class="seg" role="radiogroup" aria-labelledby="pref-climb">
+            <button type="button" role="radio" data-pref="climb" data-value="less" aria-checked="false">Less</button>
+            <button type="button" role="radio" data-pref="climb" data-value="any" aria-checked="true">Any</button>
+            <button type="button" role="radio" data-pref="climb" data-value="more" aria-checked="false">More</button>
+          </div>
+        </div>
+        <div class="pref">
+          <span class="pref-label" id="pref-soft">Soft ground</span>
+          <div class="seg" role="radiogroup" aria-labelledby="pref-soft">
+            <button type="button" role="radio" data-pref="soft" data-value="less" aria-checked="false">Less</button>
+            <button type="button" role="radio" data-pref="soft" data-value="any" aria-checked="true">Any</button>
+            <button type="button" role="radio" data-pref="soft" data-value="more" aria-checked="false">More</button>
+          </div>
+        </div>
+        <p class="prefs-note" id="prefs-note" aria-live="polite"></p>
+      </div>
       <button class="btn btn-secondary back" id="back" aria-label="Back to routes"><span id="back-label">Back to routes</span><span class="back-short" aria-hidden="true">Back</span><kbd>Esc</kbd></button>
       <div class="dial">
         <button class="icon-btn step" id="dec" aria-label="Shorter">−</button>
@@ -512,7 +535,8 @@
   </dialog>
 
   <!-- Exporting a list (js/listexport.js; UI.md "Export list sheet"): its
-       routes as checkbox rows, and a zip of the selected ones' GPX files. -->
+       routes as checkbox rows, and a zip of the selected ones' GPX files.
+       A route with cuts exports from it too, whole and in pieces. -->
   <dialog id="list-export-dialog" class="sheet" aria-labelledby="list-export-title">
     <div class="sheet-card sheet-plain">
       <div class="sheet-head">
@@ -537,8 +561,25 @@
       <p class="conn-msg" id="list-export-msg" role="status"></p>
       <button class="btn btn-primary" id="list-export-send" type="button" hidden>Send to Garmin Connect</button>
       <button class="btn btn-primary" id="list-export-done" type="button" hidden>Done</button>
-      <button class="btn btn-primary" id="list-export-go" type="button">Download GPX files</button>
+      <!-- a cut route's sheet has Save as a list too, side by side when both are secondary -->
+      <div class="export-pair" id="list-export-pair">
+        <button class="btn btn-primary" id="list-export-go" type="button">Download GPX files</button>
+        <button class="btn btn-secondary" id="list-export-save" type="button" hidden>Save as a list</button>
+      </div>
+      <p class="conn-note on" id="list-export-saved" role="status" hidden></p>
       <p class="sheet-note">GPX files open in most running apps and watches. More than one comes as a zip.</p>
+      <!-- a cut route's Rename, and the name of the list its pieces go into -->
+      <form class="save-name" id="list-export-name-form" novalidate>
+        <div class="sheet-head">
+          <button class="icon-btn close-btn" id="list-export-name-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+          <h2 id="list-export-name-title"></h2>
+          <button class="icon-btn close-btn sheet-close" id="list-export-name-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <label class="field-label" for="list-export-name">Name</label>
+        <input class="field" id="list-export-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="list-export-name-hint" />
+        <p class="field-hint" id="list-export-name-hint"></p>
+        <button class="btn btn-primary" id="list-export-name-go" type="submit"></button>
+      </form>
     </div>
   </dialog>
 
@@ -607,13 +648,13 @@
       </div>
       <div class="slider-field">
         <div class="slider-top"><label for="custom-km">Route distance</label><output for="custom-km" id="custom-km-out"></output></div>
-        <input class="slider" id="custom-km" type="range" min="5" max="25" step="1" value="12" />
+        <input class="slider" id="custom-km" type="range" min="5" max="30" step="1" value="12" />
       </div>
       <div class="slider-field">
         <div class="slider-top"><label for="custom-radius">Start within</label><output for="custom-radius" id="custom-radius-out"></output></div>
         <input class="slider" id="custom-radius" type="range" min="1" max="15" step="1" value="3" />
       </div>
-      <p class="sheet-note">The route starts within this distance of the middle of the map. The rest of the shape can reach further.</p>
+      <p class="sheet-note">Routes come out near that length, or up to 3 km shorter where the shape fits better. They start that close to the middle of the map, though the rest of the shape can reach further.</p>
       <button class="btn btn-primary" id="custom-use">Use these</button>
     </div>
   </dialog>
@@ -640,39 +681,40 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=250",
-      "./js/api.js": "./js/api.js?v=250",
-      "./js/art.js": "./js/art.js?v=250",
-      "./js/editbutton.js": "./js/editbutton.js?v=250",
-      "./js/export.js": "./js/export.js?v=250",
-      "./js/firebase.js": "./js/firebase.js?v=250",
-      "./js/garmin.js": "./js/garmin.js?v=250",
-      "./js/geometry.js": "./js/geometry.js?v=250",
-      "./js/lanes.js": "./js/lanes.js?v=250",
-      "./js/loop.js": "./js/loop.js?v=250",
-      "./js/main.js": "./js/main.js?v=250",
-      "./js/map.js": "./js/map.js?v=250",
-      "./js/mapicons.js": "./js/mapicons.js?v=250",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=250",
-      "./js/modes.js": "./js/modes.js?v=250",
-      "./js/p2p.js": "./js/p2p.js?v=250",
-      "./js/panel.js": "./js/panel.js?v=250",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=250",
-      "./js/polyline.js": "./js/polyline.js?v=250",
-      "./js/profile.js": "./js/profile.js?v=250",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=250",
-      "./js/saved.js": "./js/saved.js?v=250",
-      "./js/listexport.js": "./js/listexport.js?v=250",
-      "./js/listshare.js": "./js/listshare.js?v=250",
-      "./js/share.js": "./js/share.js?v=250",
-      "./js/shapes.js": "./js/shapes.js?v=250",
-      "./js/spot.js": "./js/spot.js?v=250",
-      "./js/surface.js": "./js/surface.js?v=250",
-      "./js/ui.js": "./js/ui.js?v=250",
-      "./js/zip.js": "./js/zip.js?v=250"
+      "./js/account.js": "./js/account.js?v=255",
+      "./js/api.js": "./js/api.js?v=255",
+      "./js/art.js": "./js/art.js?v=255",
+      "./js/editbutton.js": "./js/editbutton.js?v=255",
+      "./js/export.js": "./js/export.js?v=255",
+      "./js/firebase.js": "./js/firebase.js?v=255",
+      "./js/garmin.js": "./js/garmin.js?v=255",
+      "./js/geometry.js": "./js/geometry.js?v=255",
+      "./js/lanes.js": "./js/lanes.js?v=255",
+      "./js/loop.js": "./js/loop.js?v=255",
+      "./js/main.js": "./js/main.js?v=255",
+      "./js/map.js": "./js/map.js?v=255",
+      "./js/mapicons.js": "./js/mapicons.js?v=255",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=255",
+      "./js/modes.js": "./js/modes.js?v=255",
+      "./js/p2p.js": "./js/p2p.js?v=255",
+      "./js/panel.js": "./js/panel.js?v=255",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=255",
+      "./js/polyline.js": "./js/polyline.js?v=255",
+      "./js/prefs.js": "./js/prefs.js?v=255",
+      "./js/profile.js": "./js/profile.js?v=255",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=255",
+      "./js/saved.js": "./js/saved.js?v=255",
+      "./js/listexport.js": "./js/listexport.js?v=255",
+      "./js/listshare.js": "./js/listshare.js?v=255",
+      "./js/share.js": "./js/share.js?v=255",
+      "./js/shapes.js": "./js/shapes.js?v=255",
+      "./js/spot.js": "./js/spot.js?v=255",
+      "./js/surface.js": "./js/surface.js?v=255",
+      "./js/ui.js": "./js/ui.js?v=255",
+      "./js/zip.js": "./js/zip.js?v=255"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=250"></script>
+  <script type="module" src="./js/main.js?v=255"></script>
 </body>
 </html>

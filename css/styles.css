@@ -79,6 +79,36 @@ body:not([data-mode="art"]):not(:is([data-mode="p2p"], [data-mode="edit"])).show
    profile chart is drawn to it, so mustn't widen it, 2026-11-18) */
 .show-results .results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 
+/* Loop's preferences (js/prefs.js, UI.md "Preferences", 2026-12-23): a pill
+   on the panel's top edge, where Route info is once routes are found, and
+   the choices it opens at the top of the panel. Only while planning. */
+body[data-mode="loop"]:not(.show-results) #prefs-tab { display: flex; }
+body[data-mode="loop"]:not(.show-results) .deck { padding-top: 26px; }
+#prefs-tab.on { background: var(--ltone); color: var(--lime-ink); }
+.prefs { display: none; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--edge); }
+.prefs-open .prefs { display: grid; }
+.pref { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; }
+.pref-label { font-size: 15px; font-weight: 600; }
+.prefs-note { margin: 0; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: var(--dim); }
+/* Segmented control (UI.md): a few choices of one thing in one pill, one of
+   them always chosen. Chosen, the neutral one is quiet and the others lime,
+   so you see at a glance that something is set. The buttons fill the pill's
+   44px, the shape drawn inside them. */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 999px; background: var(--card); }
+.seg button {
+  position: relative; z-index: 0; height: 44px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--dim);
+  font-size: 15px; font-weight: 600; cursor: pointer; transition: transform .12s, color .15s; -webkit-tap-highlight-color: transparent;
+}
+.seg button::before { content: ""; position: absolute; z-index: -1; inset: 3px; border-radius: 999px; transition: background-color .15s; }
+.seg button[aria-checked="true"] { color: #0b1004; }
+.seg button[aria-checked="true"]::before { background: var(--neon); }
+.seg button[data-value="any"][aria-checked="true"] { color: var(--text); }
+.seg button[data-value="any"][aria-checked="true"]::before { background: var(--tone-2); }
+@media (hover: hover) { .seg button[aria-checked="false"]:hover { color: var(--text); } .seg button[aria-checked="false"]:hover::before { background: var(--tone); } }
+.seg button:active { transform: scale(.96); }
+.seg button:focus-visible { outline: 3px solid var(--neon); outline-offset: -1px; }
+@media (prefers-reduced-motion: reduce) { .seg button, .seg button::before { transition: none; } }
+
 .dial { display: flex; align-items: center; justify-content: space-between; }
 .readout { text-align: center; }
 /* The distance sits in a field, so it looks like something you can type in. */
@@ -432,6 +462,7 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
 /* waypoints on the chart (A to B): like the via and finish markers on the map */
 .pf-via { stroke: rgba(233, 238, 245, .25); stroke-width: 1; stroke-dasharray: 3 3; }
 .pf-vdot { fill: #0b1004; stroke: #fff; stroke-width: 2; }
+.pf-cut path, .pf-cut circle:not(.pf-vdot) { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .pf-fin { fill: #fff; stroke: #0b1004; stroke-width: 2.5; }
 .pf-cursor-line { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: .7; }
 .pf-cursor-dot { fill: var(--neon); stroke: var(--panel); stroke-width: 2; }
@@ -663,10 +694,12 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
      rather than a row of its own. */
   .setup { gap: 10px; grid-template-columns: auto 1fr; }
   .setup > * { grid-column: 1 / -1; }
-  .setup .dial { grid-row: 1; }
-  .setup .chips { grid-row: 2; }
-  .setup .back { grid-row: 3; grid-column: 1; height: 52px; padding: 0 20px; }
-  .has-results .setup .go { grid-row: 3; grid-column: 2; }
+  .setup .prefs { grid-row: 1; }
+  .setup .dial { grid-row: 2; }
+  .setup .chips { grid-row: 3; }
+  .setup .back { grid-row: 4; grid-column: 1; height: 52px; padding: 0 20px; }
+  .setup .go { grid-row: 4; } /* always said, or it slips into the row of the shut Preferences */
+  .has-results .setup .go { grid-column: 2; }
   #back-label, .back-long, :is(.back, .art-back) kbd { display: none; }
   .art-back { height: 52px; padding: 0 20px; }
   .back-short { display: inline; }
@@ -681,6 +714,14 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
   .readout .tag::after { content: "km"; font-size: 15px; }
   .show-results .results { gap: 10px; }
 }
+/* Short screens (phones on their side; the wide ones get the laptop's
+   layout): the choices stand in for the distance while they're open, as
+   both would run off the top. */
+@media (max-width: 899px) and (max-height: 540px), (min-width: 900px) and (max-height: 620px) {
+  .prefs-open .setup .dial, .prefs-open .setup .chips, .prefs-note { display: none; }
+  .prefs { padding-bottom: 0; border-bottom: 0; }
+}
+
 
 /* Narrow phones: keep the name and the hint on one line in the top bar. */
 @media (max-width: 380px) {
@@ -1241,9 +1282,10 @@ body[data-mode="edit"].edit-empty .deck { display: none; }
   transition: width .12s ease-out, height .12s ease-out;
 }
 .wp.wp-drag::after { content: ""; position: absolute; inset: -16px; border-radius: 50%; }
-.wp-via.wp-drag::after { inset: -18px; }
+/* its target shrinks with it zoomed out, so a mouse can still pan the map by a route's dots */
+.wp-via.wp-drag::after { inset: calc(-18px * var(--mk, 1)); }
 .wp-start.wp-held { width: calc(24px * var(--mk, 1)); height: calc(24px * var(--mk, 1)); }
-.wp-via.wp-held { width: 17px; height: 17px; }
+.wp-via.wp-held { width: calc(17px * var(--mk, 1)); height: calc(17px * var(--mk, 1)); }
 .wp-fin.wp-held { width: calc(25px * var(--mk, 1)); height: calc(25px * var(--mk, 1)); }
 @media (hover: hover) { .wp.wp-drag { cursor: grab; } }
 body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
@@ -1264,17 +1306,33 @@ body.point-dragging, body.point-dragging * { cursor: grabbing !important; }
   width: calc(18px * var(--k)); height: calc(18px * var(--k)); background: var(--pink); border: calc(3px * var(--k)) solid #fff;
   box-shadow: 0 0 0 calc(3px * var(--k)) rgba(255, 61, 139, .35), 0 0 calc(14px * var(--k)) rgba(255, 61, 139, .8);
 }
-.wp-via { width: 13px; height: 13px; background: #0b1004; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
-/* zoomed out past the whole route (js/p2p.js syncVias), the vias'
-   dots fade away; one being moved stays. A filter, as MapLibre sets each
+.wp-via {
+  --k: var(--mk, 1);
+  width: calc(13px * var(--k)); height: calc(13px * var(--k)); background: #0b1004; border: calc(2.5px * var(--k)) solid #fff;
+  box-shadow: 0 1px calc(4px * var(--k)) rgba(0, 0, 0, .7);
+}
+/* one of many vias that would crowd the one before it (js/p2p.js syncVias)
+   fades away; one being moved stays. A filter, as MapLibre sets each
    marker's opacity inline; .wp.wp-via to outrank .wp.wp-drag's transition. */
 .wp.wp-via { transition: filter .15s, visibility .15s, width .12s ease-out, height .12s ease-out; }
-.wp-vias-off .wp-via:not(.wp-held), .wp-via.wp-thin:not(.wp-held) { filter: opacity(0); visibility: hidden; }
+.wp-via.wp-thin:not(.wp-held) { filter: opacity(0); visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .wp.wp-via { transition: none; } }
 .wp-fin {
   --k: var(--mk, 1);
   width: calc(19px * var(--k)); height: calc(19px * var(--k)); border: calc(2.5px * var(--k)) solid #fff;
   background: repeating-conic-gradient(#0b1004 0 25%, #fff 0 50%) 0 0 / 50% 50%; box-shadow: 0 1px calc(6px * var(--k)) rgba(0, 0, 0, .8);
+}
+/* A cut (UI.md "Waypoints", 2026-12-23): the via's dot grows into a dark
+   disc with white scissors. It always shows, however close to others. On the start or the finish (the route comes through there
+   again, as laps do) the scissors are a small disc at its corner. */
+.wp-scissors { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none; }
+.wp-scissors svg { width: 62%; height: 62%; stroke-width: 2.4; }
+.wp.wp-via.wp-cut { width: calc(26px * var(--mk, 1)); height: calc(26px * var(--mk, 1)); border-width: calc(2.5px * var(--mk, 1)); }
+.wp.wp-via.wp-cut::after { inset: -11px; }
+.wp.wp-via.wp-cut.wp-held { width: calc(32px * var(--mk, 1)); height: calc(32px * var(--mk, 1)); }
+:is(.wp-start, .wp-fin) > .wp-scissors {
+  inset: auto; left: 68%; bottom: 62%; width: calc(18px * var(--mk, 1)); height: calc(18px * var(--mk, 1));
+  border-radius: 50%; background: #0b1004; box-shadow: 0 0 0 calc(1.5px * var(--mk, 1)) #fff;
 }
 /* Map menu (UI.md, 2026-11-26): a small card over the map where a leg or
    a point was long-pressed (right-clicked on laptops); on a leg, the
@@ -1411,6 +1469,15 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
 #list-export-dialog .sheet-card > * { flex: none; }
 #list-export-dialog #list-export-routes { flex: 0 1 auto; min-height: 112px; max-height: 400px; }
 #list-export-routes[aria-busy="true"] { pointer-events: none; opacity: .6; }
+/* a cut route's sheet: its name view, as the export dialog's, and the
+   pieces' pictures, each lit on the whole route's shape */
+#list-export-dialog[data-view="name"] .sheet-card > :not(.save-name), #list-export-dialog:not([data-view="name"]) .save-name { display: none; }
+@media (max-width: 899px) {
+  #list-export-dialog[data-view="name"] { margin: calc(12px + env(safe-area-inset-top)) auto auto; }
+}
+#list-export-saved[hidden], #list-export-name-hint[hidden] { display: none; }
+.thumb-pieces path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.thumb-pieces .thumb-whole { stroke: #4a5566; stroke-width: 1.6; }
 .save-sheet .btn { width: 100%; }
 .btn .btn-plus { flex: none; margin-right: 6px; }
 /* naming a list: a field with its label and hint (UI.md) */
