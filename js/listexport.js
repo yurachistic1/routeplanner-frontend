@@ -50,7 +50,7 @@ const count = (n, what) => `${n} ${plural(n, what)}`;
 const spin = (text) => `<span class="spin" aria-hidden="true"></span>${text}`;
 
 // names, with those that come out the same told apart by a number, as file
-// systems do: "Runthe Paddington 10.2 km (2)". Macs and Windows take "Loop"
+// systems do: "Paddington 10.2 km (2)". Macs and Windows take "Loop"
 // and "loop" for the same file.
 function numbered(names) {
   const taken = new Set(), same = (name) => name.normalize("NFC").toLowerCase();
@@ -116,7 +116,7 @@ export function createListExport({ account }) {
   // What its pieces are called by: the whole route's own name, or else the
   // GPS art's shape or the area it starts in ("" until that's looked up).
   const stem = (j) => j.names[0] ?? (j.routes[0].shape ? shapeLabel(j.routes[0].shape) : j.places.get(j.routes[0].place) ?? "");
-  const jobName = (j) => (j.cut ? stem(j) || "Runthe" : j.name);
+  const jobName = (j) => (j.cut ? stem(j) || "Route" : j.name);
   const pieceOf = (j, i) => `${i} of ${j.routes.length - 1}`;
   // Route i's own name, or null: a piece's is "Thames path · 2 of 5".
   function nameOf(j, i) {
