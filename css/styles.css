@@ -912,6 +912,9 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
 .slider:disabled { cursor: not-allowed; }
 .slider:disabled::-webkit-slider-runnable-track { background: #1a2029; }
 .slider:disabled::-webkit-slider-thumb { background: #566070; }
+.slider:disabled::-moz-range-track, .slider:disabled::-moz-range-progress { background: #1a2029; }
+.slider:disabled::-moz-range-thumb { background: #566070; }
+#custom-any { justify-content: space-between; }
 .sheet-plain { grid-template-rows: none; gap: 14px; }
 
 /* GPS art's own shapes (js/shapes.js): the dialogs the Icons and Draw tiles

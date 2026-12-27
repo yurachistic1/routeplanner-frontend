@@ -17,7 +17,7 @@
 //   has-start, loading, has-results, show-results, list-open, in-favourites,
 //   has-info (the route has info to show), info-open
 
-import { API_BASE, noAnswer, search } from "./api.js";
+import { API_BASE, noAnswer, refused, search } from "./api.js";
 import { M_LAT, mLon, simplify, keptIndices, roundCorners, metresPerPixel, CORNER_PX, pointAlong, endsMeet, comesBack } from "./geometry.js";
 import { finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
@@ -276,11 +276,7 @@ export function createLoopMode(map, mapReady, opts) {
     } catch (err) {
       throw new UserError(noAnswer(err)); // backend unreachable, or no answer in time
     }
-    if (res.status === 422) throw new UserError("No map data here yet.");
-    if (!res.ok) {
-      console.warn(`routes: ${res.status}`); // the code for us; people get words
-      throw new UserError("Something went wrong on our side. Try again in a moment?");
-    }
+    if (!res.ok) throw new UserError(await refused(res, "routes"));
     return res.json();
   }
 

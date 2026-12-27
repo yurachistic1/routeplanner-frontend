@@ -59,6 +59,18 @@ export function noAnswer(err) {
   return "Can't reach the server. Check your connection and try again.";
 }
 
+// What to say when a search's answer isn't routes. "No map data" only when
+// the server says so: it refuses anything it doesn't take with a 422 too
+// (a setting it doesn't know, from an app newer than it), and until
+// 2026-12-27 that read as no map data (the user, in London). what: the
+// search's name, for the console.
+export async function refused(res, what) {
+  const why = await res.text().catch(() => "");
+  if (res.status === 422 && why.includes("no map data")) return "No map data here yet.";
+  console.warn(`${what}: ${res.status} ${why.slice(0, 200)}`); // the code for us; people get words
+  return "Something went wrong on our side. Try again in a moment?";
+}
+
 // Wake the server while the user chooses their route. If this fails, the
 // route request will show the error.
 fetch(`${API_BASE}/warm`).catch(() => {});
