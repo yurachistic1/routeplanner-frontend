@@ -610,7 +610,6 @@ body:not(.show-results):not(.loading) .start-marker::before { animation: pulse 2
   background: var(--float); color: var(--text); box-shadow: 0 6px 16px rgba(0, 0, 0, .5);
   transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
 }
-.locate-btn[hidden] { display: none; }
 /* No room above the panel (a short phone with a tall panel: js/map.js
    fit): they fade out rather than sit on the top bar. */
 .locate-btn { transition: transform .12s, background-color .15s, color .15s, box-shadow .15s, opacity .18s, visibility .18s; }
@@ -624,6 +623,8 @@ body:not(.show-results):not(.loading) .start-marker::before { animation: pulse 2
    rather than leaving a gap (the user). */
 .focus-btn { bottom: calc(100% + 10px); }
 .locate-btn:disabled { background: #1a2029; color: #566070; box-shadow: none; cursor: not-allowed; }
+/* My location with no permission: as grey, but a tap says what to do */
+.locate-btn.off { background: #1a2029; color: #566070; box-shadow: none; }
 .sat-btn[aria-pressed="true"] { color: var(--neon); background: var(--ltone); }
 .locate-btn:active:not(:disabled) { transform: scale(.94); }
 .locate-btn:not([aria-pressed="true"]):active:not(:disabled) { background: var(--tone-press); }
@@ -980,7 +981,9 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    A to B and Edit had one too until 2026-12-03, for their chart and
    surface; now they have Route info, as Loop does. */
 @media (max-width: 899px) {
-  body[data-mode="art"]:not(.art-results) .deck { padding-top: 28px; }
+  /* room for a grip, GPS art's or #panel-grip (below), wherever no Route
+     info or Preferences pill is on the edge (those leave 26px) */
+  body[data-mode] .deck { padding-top: 28px; }
   body[data-mode="art"]:not(.art-results) #art-grip {
     display: block; position: absolute; top: -14px; left: 0; right: 0; height: 44px; padding: 0;
     background: none; border: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
@@ -997,10 +1000,9 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    where no Route info, Preferences or fold grip is on its top edge. */
 @media (max-width: 899px) {
   #panel-grip {
-    display: block; position: absolute; top: -30px; left: 50%; width: 120px; height: 44px; margin-left: -60px; padding: 0;
+    display: block; position: absolute; top: -14px; left: 50%; width: 120px; height: 44px; margin-left: -60px; padding: 0;
     background: none; border: 0; -webkit-tap-highlight-color: transparent;
   }
-  #panel-grip i { margin-top: 24px; } /* the bar where GPS art's is */
   body[data-mode="loop"]:not(.show-results) #panel-grip,
   body:is([data-mode="loop"], [data-mode="favourites"], [data-mode="shared"]).show-results.has-info #panel-grip,
   body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg #panel-grip,
@@ -1238,6 +1240,7 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { padding-top: 
     max-height: calc(100dvh - var(--above-modebar) - max(12px, env(safe-area-inset-top)) - var(--hud-h) - 8px);
     overflow-y: auto; overscroll-behavior: contain; padding-top: 16px !important;
   }
+  body:is([data-mode="p2p"], [data-mode="edit"]):not(.p2p-has-leg, .panel-away) .deck { padding-top: 28px !important; } /* the grip's room */
   body:is([data-mode="p2p"], [data-mode="edit"]) .p2p .profile-chart,
   body:is([data-mode="p2p"], [data-mode="edit"]) #p2p-info-tab { display: none !important; }
   body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-details { display: grid; }
