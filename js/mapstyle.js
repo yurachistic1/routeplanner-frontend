@@ -29,14 +29,19 @@ export const FIRST_LABEL = "waterway_line_label";
 export const staysOnSatellite = (l) => (l.type === "symbol" ? !l.id.startsWith("road_oneway") : l.id.endsWith("-path"));
 
 // ----- colours -----
+// Lifted on 2026-12-27 (the user, after an iPhone at low brightness): the
+// same hues, brighter, on the same dark land. Told apart by near-black
+// shades, streets, parks and water vanished on a dim screen in a lit room.
+// There, a street stands 1.5 to 2.6 times off the land, a park 1.4 (they
+// were 1.2 to 2.1 and 1.2; UI.md "The map").
 const C = {
-  land: "#151a22", urban: "#171d27", commercial: "#1a202b", industrial: "#1b2029", school: "#1d2432", hospital: "#2a212c", cemetery: "#1a322d",
-  park: "#1b4034", wood: "#15332a", grass: "#1a352b", sand: "#2b2a24", ice: "#28323f",
-  water: "#123452", river: "#17456b", ferry: "#2d5f8a", pier: "#1c2430",
-  building: "#1d242f", buildingNear: "#212a37", buildingEdge: "#2d3748",
-  motorway: "#6d7690", trunk: "#626c88", primary: "#5a647f", secondary: "#4c566f", tertiary: "#424c62", minor: "#333d4e", square: "#2b3341",
-  edge: "#0d1117", footbridge: "#2b3340", path: "#a2947b", rail: "#566072", transit: "#3b4658", border: "#4a5468",
-  text: "#e3e8f0", textDim: "#9aa6b8", suburb: "#8a96aa", street: "#b9c3d1", waterText: "#6f9cc9", parkText: "#6aa58d", hillText: "#b9ab8f", trackText: "#e0a58a", stationText: "#9cc4ff", halo: "#12161d",
+  land: "#151a22", urban: "#171d27", commercial: "#1a202b", industrial: "#1b2029", school: "#1d2432", hospital: "#2a212c", cemetery: "#25443d",
+  park: "#275848", wood: "#1f463a", grass: "#26493c", sand: "#2b2a24", ice: "#28323f",
+  water: "#1f4f79", river: "#225e8f", ferry: "#3772a4", pier: "#1c2430",
+  building: "#222a36", buildingNear: "#283241", buildingEdge: "#374256",
+  motorway: "#828dab", trunk: "#7985a7", primary: "#707c9d", secondary: "#616e8c", tertiary: "#57647f", minor: "#49566c", square: "#3b4556",
+  edge: "#0d1117", footbridge: "#404b5c", path: "#a2947b", rail: "#657185", transit: "#48556a", border: "#5a667d",
+  text: "#e3e8f0", textDim: "#b2c0d4", suburb: "#a7b5cd", street: "#b9c3d1", waterText: "#88bff5", parkText: "#80c6a9", hillText: "#cfbfa0", trackText: "#f2b396", stationText: "#9cc4ff", halo: "#12161d",
 };
 // a, t of the way to b
 const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => {
