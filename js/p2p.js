@@ -1520,6 +1520,7 @@ export function createP2PMode(map, mapReady, opts) {
       syncVias();
     }).observe(document.querySelector(".deck"));
   }
+  document.querySelector(".deck").addEventListener("panelsettled", () => { if (mine()) syncVias(); }); // put away or back (js/panel.js)
   // Start (pink), vias (dark beads) and finish (chequered). Passing the
   // start again keeps it the start, and a closed route has no finish on
   // top of it. A tap near one lands on it (snap). Each can be dragged

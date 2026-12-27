@@ -33,6 +33,7 @@
 // below) undoes New search (Loop or GPS art).
 
 import { syncMarkerSize } from "./map.js";
+import { showPanel } from "./panel.js";
 import { $, toast } from "./ui.js";
 
 // One look for every mode, current and future (the user, 2026-11-13): each
@@ -98,7 +99,10 @@ function syncFocus() {
 // mode was left (the Edit button: Edit frames the route it's given, so
 // jumping to the last one's view first only flashes it).
 export function setMode(id, { stay = false } = {}) {
-  if (id === current) return handlers.get(id).reselect();
+  if (id === current) {
+    if (showPanel()) return; // the panel was swiped away: only that comes back
+    return handlers.get(id).reselect();
+  }
   const mode = MODES.find((m) => m.id === id);
   if (!mode && !handlers.has(id)) return; // a mode with no shelf button (the shared view) is fine
   if (!handlers.has(id)) return toast(`${mode.label} is coming soon`);

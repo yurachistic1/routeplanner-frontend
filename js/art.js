@@ -616,7 +616,8 @@ export function createArtMode(map, mapReady, opts) {
 
   // ----- folding the panel (phones) -----
   // The grip on the panel's top edge folds it down to the shape row, and
-  // opens it again: tap it, or drag it down or up.
+  // opens it again: tap it, or swipe the panel down or up. Down again, or
+  // with no Where row yet to fold, puts the panel away (js/panel.js).
   const phone = () => matchMedia("(max-width: 899px)").matches;
   const grip = $("art-grip");
   function setFolded(on) {
@@ -625,7 +626,12 @@ export function createArtMode(map, mapReady, opts) {
     if (body.classList.contains("art-folded") === on) return;
     smooth([...document.querySelectorAll(".art-fold")], !on, () => body.classList.toggle("art-folded", on));
   }
-  attachGrip(grip, { isFolded: () => body.classList.contains("art-folded"), setFolded });
+  const setup = () => body.dataset.mode === "art" && !body.classList.contains("art-results");
+  attachGrip(grip, {
+    canFold: () => setup() && $("art-more").offsetHeight > 0,
+    isFolded: () => setup() && body.classList.contains("art-folded"),
+    setFolded,
+  });
   renderWhere();
 
   // ----- switching modes -----

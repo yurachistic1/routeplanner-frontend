@@ -40,7 +40,7 @@
   <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link href="./css/tonal.css?v=94" rel="stylesheet" />
-  <link href="./css/styles.css?v=159" rel="stylesheet" />
+  <link href="./css/styles.css?v=160" rel="stylesheet" />
 </head>
 <body>
   <div id="map"></div>
@@ -70,6 +70,12 @@
   <div id="undo" role="status"><span>Removed from saved</span><button class="btn btn-tertiary" id="undo-btn">Undo</button></div>
 
   <section class="deck glass">
+    <!-- Phones: the panel swiped down out of the way, and the pill it
+         leaves above the shelf to bring it back (js/panel.js, UI.md
+         "Putting the panel away"). The grip shows where nothing else sits
+         on the panel's top edge. -->
+    <button class="deck-grip" id="panel-grip" type="button" aria-label="Hide the panel"><i aria-hidden="true"></i></button>
+    <button class="panel-pull" id="panel-pull" type="button" aria-label="Show the panel"><i aria-hidden="true"></i></button>
     <button class="locate-btn sat-btn" id="satellite" aria-label="Satellite view" aria-pressed="false">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8.5 12 14l10-5.5L12 3Z"/><path d="m2 13 10 5.5L22 13" opacity=".6"/></svg>
     </button>
@@ -682,40 +688,40 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account.js": "./js/account.js?v=258",
-      "./js/api.js": "./js/api.js?v=258",
-      "./js/art.js": "./js/art.js?v=258",
-      "./js/editbutton.js": "./js/editbutton.js?v=258",
-      "./js/export.js": "./js/export.js?v=258",
-      "./js/firebase.js": "./js/firebase.js?v=258",
-      "./js/garmin.js": "./js/garmin.js?v=258",
-      "./js/geometry.js": "./js/geometry.js?v=258",
-      "./js/lanes.js": "./js/lanes.js?v=258",
-      "./js/loop.js": "./js/loop.js?v=258",
-      "./js/main.js": "./js/main.js?v=258",
-      "./js/map.js": "./js/map.js?v=258",
-      "./js/mapicons.js": "./js/mapicons.js?v=258",
-      "./js/mapstyle.js": "./js/mapstyle.js?v=258",
-      "./js/modes.js": "./js/modes.js?v=258",
-      "./js/p2p.js": "./js/p2p.js?v=258",
-      "./js/panel.js": "./js/panel.js?v=258",
-      "./js/pointdrag.js": "./js/pointdrag.js?v=258",
-      "./js/polyline.js": "./js/polyline.js?v=258",
-      "./js/prefs.js": "./js/prefs.js?v=258",
-      "./js/profile.js": "./js/profile.js?v=258",
-      "./js/routeinfo.js": "./js/routeinfo.js?v=258",
-      "./js/saved.js": "./js/saved.js?v=258",
-      "./js/listexport.js": "./js/listexport.js?v=258",
-      "./js/listshare.js": "./js/listshare.js?v=258",
-      "./js/share.js": "./js/share.js?v=258",
-      "./js/shapes.js": "./js/shapes.js?v=258",
-      "./js/spot.js": "./js/spot.js?v=258",
-      "./js/surface.js": "./js/surface.js?v=258",
-      "./js/ui.js": "./js/ui.js?v=258",
-      "./js/zip.js": "./js/zip.js?v=258"
+      "./js/account.js": "./js/account.js?v=259",
+      "./js/api.js": "./js/api.js?v=259",
+      "./js/art.js": "./js/art.js?v=259",
+      "./js/editbutton.js": "./js/editbutton.js?v=259",
+      "./js/export.js": "./js/export.js?v=259",
+      "./js/firebase.js": "./js/firebase.js?v=259",
+      "./js/garmin.js": "./js/garmin.js?v=259",
+      "./js/geometry.js": "./js/geometry.js?v=259",
+      "./js/lanes.js": "./js/lanes.js?v=259",
+      "./js/loop.js": "./js/loop.js?v=259",
+      "./js/main.js": "./js/main.js?v=259",
+      "./js/map.js": "./js/map.js?v=259",
+      "./js/mapicons.js": "./js/mapicons.js?v=259",
+      "./js/mapstyle.js": "./js/mapstyle.js?v=259",
+      "./js/modes.js": "./js/modes.js?v=259",
+      "./js/p2p.js": "./js/p2p.js?v=259",
+      "./js/panel.js": "./js/panel.js?v=259",
+      "./js/pointdrag.js": "./js/pointdrag.js?v=259",
+      "./js/polyline.js": "./js/polyline.js?v=259",
+      "./js/prefs.js": "./js/prefs.js?v=259",
+      "./js/profile.js": "./js/profile.js?v=259",
+      "./js/routeinfo.js": "./js/routeinfo.js?v=259",
+      "./js/saved.js": "./js/saved.js?v=259",
+      "./js/listexport.js": "./js/listexport.js?v=259",
+      "./js/listshare.js": "./js/listshare.js?v=259",
+      "./js/share.js": "./js/share.js?v=259",
+      "./js/shapes.js": "./js/shapes.js?v=259",
+      "./js/spot.js": "./js/spot.js?v=259",
+      "./js/surface.js": "./js/surface.js?v=259",
+      "./js/ui.js": "./js/ui.js?v=259",
+      "./js/zip.js": "./js/zip.js?v=259"
     }
   }
   </script>
-  <script type="module" src="./js/main.js?v=258"></script>
+  <script type="module" src="./js/main.js?v=259"></script>
 </body>
 </html>

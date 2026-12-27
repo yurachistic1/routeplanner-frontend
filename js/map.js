@@ -135,6 +135,7 @@ export function placeMapTools() {
   wide.addEventListener("change", place);
   addEventListener("resize", fit);
   if ("ResizeObserver" in window) new ResizeObserver(fit).observe(deck);
+  deck.addEventListener("panelsettled", fit); // put away or back (js/panel.js)
 }
 
 // ----- Focus -----

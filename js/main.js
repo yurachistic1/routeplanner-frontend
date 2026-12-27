@@ -10,6 +10,7 @@ import { createMap, addCredits, addLocate, addSatellite, placeMapTools } from ".
 import { ATTRIBUTION, buildStyle, FIRST_LABEL } from "./mapstyle.js";
 import { registerMode, createModeBar, setMode, currentMode, focusMode } from "./modes.js";
 import { createP2PMode } from "./p2p.js";
+import { createPanelSwipe } from "./panel.js";
 import { createSaved } from "./saved.js";
 import { createListExport } from "./listexport.js";
 import { createListShare } from "./listshare.js";
@@ -67,6 +68,7 @@ const credits = addCredits(CREDITS);
 addLocate(map);
 addSatellite(map, ready, credits, CREDITS);
 placeMapTools();
+createPanelSwipe(); // phones: swipe the panel down out of the way, up again
 
 // Room to leave round a route on screen, for every mode: clear of the top
 // bar and the panel (on laptops, beside it), and of the route list on the
