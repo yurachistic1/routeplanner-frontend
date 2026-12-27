@@ -1194,6 +1194,15 @@ export function createAccount({ openFavourites = () => {} } = {}) {
     isFavourite: (r) => !!savedIdOf(r),
     // the saved route r is, by id or line, or null (Edit edits it in place)
     savedIdOf,
+    // The saved route that r (just a line: a GPX file's) is, as Saved shows
+    // it, with its list's name and its number there; or null.
+    savedRouteOf(r) {
+      const id = savedIdOf(r);
+      if (!id) return null;
+      const list = listOfEntry(saved.get(id)) ?? MINE, routes = favouriteRoutes(list);
+      const i = routes.findIndex((x) => x.id === id);
+      return { route: routes[i], list: listName(list), number: String(routes.length - i).padStart(2, "0") }; // they count up from the oldest
+    },
     onFavouritesChange(tell) { watchers.push(tell); },
     hasFavourites,
     showFavourites,

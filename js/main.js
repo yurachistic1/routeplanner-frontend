@@ -214,6 +214,7 @@ const favourites = {
   has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
   idOf: (r) => account.savedIdOf(r), // the saved route r is, or null: Edit edits it in place, from any mode
   duplicate: (r) => account.duplicate(r), // Edit a copy: resolves to the copy's id, or null
+  routeOf: (r) => account.savedRouteOf(r), // the saved route a GPX file's line is: Edit offers it as from Saved
   nameOf: (r) => account.nameOf(r), // a saved route's own name, as it is now
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)
