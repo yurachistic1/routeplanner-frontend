@@ -294,10 +294,11 @@ export function createLoopMode(map, mapReady, opts) {
     try {
       const routes = await fetchRoutes(state.start.lat, state.start.lng, km);
       if (!routes.length) throw new UserError("No routes found from here. Try another start point.");
-      // Where no loop was found at all, the server offers runs out and back
-      // the same way instead (2026-12-11, the user): never beside loops.
+      // Where the usual search finds no loop at all, the server offers runs
+      // out and back the same way (2026-12-11, the user), after the few
+      // loops of any shape it may still find (2026-12-27, the user).
       // They're loops to everything else, told apart by their line (comesBack).
-      const noLoops = routes.some((r) => r.outAndBack);
+      const outAndBacks = routes.filter((r) => r.outAndBack).length;
       await showRoutes(
         routes.map((r) => ({
           kind: "loop", // saved with a favourite, so it's known later
@@ -309,7 +310,7 @@ export function createLoopMode(map, mapReady, opts) {
         { target: km, start: state.start },
       );
       prefs.close();
-      if (noLoops) toast("No loops from here, so these go out and back.");
+      if (outAndBacks) toast(outAndBacks === routes.length ? "No loops from here, so these go out and back." : "Few loops from here, so some go out and back.");
     } catch (err) {
       toast(err instanceof UserError ? err.message : "Couldn't get routes. Check your connection.");
       console.error(err);
