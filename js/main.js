@@ -10,6 +10,7 @@ import { createMap, addCredits, addLocate, addSatellite, placeMapTools } from ".
 import { ATTRIBUTION, buildStyle, FIRST_LABEL } from "./mapstyle.js";
 import { registerMode, createModeBar, setMode, currentMode, focusMode } from "./modes.js";
 import { createP2PMode } from "./p2p.js";
+import { createPanelSwipe } from "./panel.js";
 import { createSaved } from "./saved.js";
 import { createListExport } from "./listexport.js";
 import { createListShare } from "./listshare.js";
@@ -67,6 +68,7 @@ const credits = addCredits(CREDITS);
 addLocate(map);
 addSatellite(map, ready, credits, CREDITS);
 placeMapTools();
+createPanelSwipe(); // phones: swipe the panel down out of the way, up again
 
 // Room to leave round a route on screen, for every mode: clear of the top
 // bar and the panel (on laptops, beside it), and of the route list on the
@@ -214,6 +216,7 @@ const favourites = {
   has: (r) => account.isFavourite(r), onChange: (f) => account.onFavouritesChange(f),
   idOf: (r) => account.savedIdOf(r), // the saved route r is, or null: Edit edits it in place, from any mode
   duplicate: (r) => account.duplicate(r), // Edit a copy: resolves to the copy's id, or null
+  routeOf: (r) => account.savedRouteOf(r), // the saved route a GPX file's line is: Edit offers it as from Saved
   nameOf: (r) => account.nameOf(r), // a saved route's own name, as it is now
   update: (r) => account.updateFavourite(r), // A to B's, which follow their route
   keepInfo: (r) => account.keepInfo(r), // heights and a surface looked up for one shown without them (js/routeinfo.js)

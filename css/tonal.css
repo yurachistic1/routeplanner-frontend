@@ -10,29 +10,30 @@
   --above-modebar: calc(var(--modebar-h) + env(safe-area-inset-bottom) + 12px);
   --bg: #07090d;
   --glass: rgba(14, 18, 26, 0.72);
-  --edge: rgba(255, 255, 255, 0.08);
+  --edge: rgba(255, 255, 255, 0.24);
   --text: #e9eef5;
   /* Secondary text (notes, labels, hints): 9.2:1 on the panel. It was
      #6c7889 (4.1:1), which friends found hard to read. */
   --dim: #aeb8c6;
-  --dim-2: #8a96a7;   /* small print and units, 6.1:1 */
+  --dim-2: #9dabbe;   /* small print and units, 7.9:1 */
   --neon: #c8ff2e;
   --neon-rgb: 200, 255, 46;
   --neon-glow: 0 0 18px rgba(var(--neon-rgb), 0.55);
   --pink: #ff3d8b;
   --amber: #ffb547;
   --red: #ff4a3d;
-  /* Fills for controls */
+  /* Fills for controls: lifted on 2026-12-27, so buttons and the panel's
+     edge still show on a dim screen (UI.md "Colour and type") */
   --panel: #10141c;
-  --card: #1c232e;        /* choice cards, tiles and fields */
-  --tone: #2a3342;        /* icon buttons and chips */
-  --tone-2: #354052;      /* ... hovered */
-  --tone-press: #3d495d;  /* ... pressed */
-  --ltone: #2f3c19;       /* lime-tinted: secondary buttons, things switched on */
-  --ltone-2: #3a4a1e;
-  --ltone-press: #465a23;
-  --lime-ink: #dcff7a;    /* text on --ltone, 10.5:1 */
-  --float: #232b38;       /* buttons floating over the map */
+  --card: #293341;        /* choice cards, tiles and fields */
+  --tone: #414d62;        /* icon buttons and chips */
+  --tone-2: #4b5971;      /* ... hovered */
+  --tone-press: #566680;  /* ... pressed */
+  --ltone: #415225;       /* lime-tinted: secondary buttons, things switched on */
+  --ltone-2: #495d27;
+  --ltone-press: #546b2b;
+  --lime-ink: #dcff7a;    /* text on --ltone, 7.6:1 */
+  --float: #3b475a;       /* buttons floating over the map */
   /* What the ground is like (js/surface.js, UI.md "Surface", 2026-11-30):
      soft is earth brown (the mud number), firm sand, paved slate, unknown
      dark grey; probably soft is soft hatched with --ground-soft-dark.

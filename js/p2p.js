@@ -1520,6 +1520,7 @@ export function createP2PMode(map, mapReady, opts) {
       syncVias();
     }).observe(document.querySelector(".deck"));
   }
+  document.querySelector(".deck").addEventListener("panelsettled", () => { if (mine()) syncVias(); }); // put away or back (js/panel.js)
   // Start (pink), vias (dark beads) and finish (chequered). Passing the
   // start again keeps it the start, and a closed route has no finish on
   // top of it. A tap near one lands on it (snap). Each can be dragged
@@ -1907,7 +1908,7 @@ export function createP2PMode(map, mapReady, opts) {
     body.classList.toggle("p2p-has-leg", !!route);
     // Edit with nothing in it: the choice of a route to edit
     body.classList.toggle("edit-empty", EDIT && !n);
-    if (EDIT) renderOffer();
+    if (EDIT && !n) renderOffer();
     // the top bar: what a tap does next, then (with a route) the distance
     $("p2p-hint").textContent = n ? "Tap to add a point" : EDIT ? "Choose a route" : "Tap to set start"; // Edit's: short, as its card says the rest ("…to edit" wrapped at 360 px)
     // Undo and Clear: Clear only with something to clear, Undo whenever
@@ -2250,6 +2251,8 @@ export function createP2PMode(map, mapReady, opts) {
       return;
     }
     tooLongSaid = false;
+    // Edit's card offers this saved route again after a Clear: as it's saved now
+    const offered = !!offer && savedOf(offer) === session.link;
     // A favourite hearted in Loop, GPS art or the viewer has an id made from
     // its line, so Loop would still find it by the line it no longer has
     // (its heart filled, unhearting it there deleting the edited one): on its
@@ -2259,14 +2262,21 @@ export function createP2PMode(map, mapReady, opts) {
     if (opts.favourites.madeFromLine(session.link)) {
       const s = session, from = s.link, to = newId();
       s.link = to;
-      opts.favourites.move(from, favouriteOf(route)).then((ok) => {
+      const fav = favouriteOf(route);
+      const moved = opts.favourites.move(from, fav);
+      if (offered) offerSaved(fav);
+      moved.then((ok) => {
         if (ok || s.link !== to) return;
         s.link = from;
+        if (offer?.route.id === to) offerSaved({ raw: fav.raw, id: from });
         syncHeart();
+        if (EDIT && mine() && !state.points.length) renderOffer();
       });
       return;
     }
-    opts.favourites.update(favouriteOf(route));
+    const fav = favouriteOf(route);
+    opts.favourites.update(fav);
+    if (offered) offerSaved(fav);
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushSave();
@@ -2298,12 +2308,21 @@ export function createP2PMode(map, mapReady, opts) {
   // shared link once it's saved (2026-12-13, the user: a loop saved in Loop
   // came here as a copy, its bookmark empty, and saving it made a second
   // one). Edit a copy duplicates it in Saved first and edits the copy. A
-  // route not saved, or a GPX file, is a copy held here until saved, gone
+  // route not saved, or a GPX file (but a saved route's own, which is
+  // offered as that route: openGpx), is a copy held here until saved, gone
   // on reload, and never changes what Loop or GPS art show. The card says
   // which (the user, 2026-12-13: editing in place came as a surprise).
-  let offer = null; // { route, kind: "loop" | "art" | "favourite" | "shared" }
+  let offer = null; // { route, kind: "loop" | "art" | "favourite" | "shared", uploaded: it came as a GPX file, edited: a saved one changed here }
   // the saved route the offer is (its id), or null
   const savedOf = (o) => opts.favourites.idOf?.(o.route) ?? null;
+  // The saved route on offer was changed here (saveNow): it's offered as it
+  // is now, saved route fav (its id and line). Until 2026-12-27 the card
+  // kept it as it was on coming into Edit, so after a Clear, Edit this
+  // route opened the old line, and the next change saved that over the edits.
+  function offerSaved(fav) {
+    const now = opts.favourites.routeOf?.(fav);
+    if (now) offer = { ...now, kind: "favourite", edited: true }; // its places looked up when the card shows
+  }
   const MAX_GPX_M = 1000000; // the longest GPX taken (2026-11-30, the user: trying 1,000 km; it was 100)
   const MAX_GPX_BYTES = 50e6; // and the biggest file (a 1,000 km recording, a point a second: ~31 MB)
   const MAX_GPX_POINTS = 20000; // a file's line is simplified to at most this many points, to draw quickly
@@ -2323,11 +2342,12 @@ export function createP2PMode(map, mapReady, opts) {
     $("edit-upload").classList.toggle("btn-primary", !has); // one primary in the card
     $("edit-upload").classList.toggle("btn-secondary", has);
     $("edit-back").hidden = !undos.length; // after a Clear: back to the route
-    $("edit-title").textContent = has ? "You were looking at" : "Edit a route";
+    $("edit-title").textContent = !has ? "Edit a route" : offer.edited ? "You were editing" : offer.uploaded ? "You uploaded" : "You were looking at";
     if (!has) {
       $("edit-note").textContent = `Upload a GPX file (up to ${(MAX_GPX_M / 1000).toLocaleString("en-GB")} km), or come here from a loop, a saved route or GPS art to edit it.`;
       return;
     }
+    if (!offer.places) lookUpPlaces(offer);
     const { route: r, kind, places } = offer;
     const k = ownKind(offer);
     const shape = r.shape ? r.shape[0].toUpperCase() + r.shape.slice(1) : "";
@@ -2420,6 +2440,19 @@ export function createP2PMode(map, mapReady, opts) {
       const { raw, ele } = readGpx(text);
       text = null;
       if (raw.length < 2) return toast("No route in that file: it needs a GPX track or route.");
+      // A saved route's own file, exported here: the points are the ones it's
+      // saved by, so it's known by its line, as a shared link's is, before
+      // the line is simplified. It's offered as that saved route (its
+      // waypoints and all), to edit or copy, as anywhere else (2026-12-27,
+      // the user: it opened as a new route, its bookmark empty).
+      const own = opts.favourites.routeOf?.({ raw });
+      if (own) {
+        if (!mine()) return; // left Edit meanwhile
+        offer = { ...own, kind: "favourite", uploaded: true };
+        lookUpPlaces(offer);
+        renderOffer();
+        return $("edit-this").focus({ preventScroll: true });
+      }
       // a watch's track has a point every second or so, and wanders a few
       // metres: kept to those that shape it, within 2 m, or more where that
       // leaves too many to draw quickly (a long recording: 5 m or more)

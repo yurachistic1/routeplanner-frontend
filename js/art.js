@@ -10,17 +10,17 @@
 // shape's strokes plus the map's centre and the radius; see ArtRequest in
 // the backend's art.go.
 //
-// Where to look (2026-11-16, frontend only so far): once a shape is
+// Where to look (2026-11-16): once a shape is
 // chosen, Default (15 km round the middle of the map), Custom (a route
-// distance, 5-30 km, and how near the middle of the map it starts, 1-15
-// km, set in a sheet) or Free placement (the shape put on the map by hand,
-// moved and resized with two handles). The choice goes to the server as
-// "where", which it ignores until the backend learns them.
+// distance, 5-30 km, or any (2026-12-27, the user), and how near the
+// middle of the map it starts, 1-15 km, set in a sheet) or Free placement
+// (the shape put on the map by hand, moved and resized with two handles).
+// The choice goes to the server as "where".
 //
 // Like every mode it keeps to its own map source and layers ("art"), and
 // remembers where it was when you come back from the shelf.
 
-import { API_BASE, noAnswer, search } from "./api.js";
+import { API_BASE, noAnswer, refused, search } from "./api.js";
 import { smoothLine, metresPerPixel, endsMeet } from "./geometry.js";
 import { setSourceVisible, finishMarker, frameOnMap, shrinkMarkers, syncMarkerSize } from "./map.js";
 import { goBack } from "./modes.js";
@@ -67,7 +67,7 @@ function thumbnail(shape, text = false) {
  */
 export function createArtMode(map, mapReady, opts) {
   const RADIUS_KM = 15;
-  const state = { shape: null, routes: [], index: 0, where: "default", custom: { km: 12, radius: 3 }, place: null };
+  const state = { shape: null, routes: [], index: 0, where: "default", custom: { km: 12, any: false, radius: 3 }, place: null };
   let start = null; // the pink dot where the route on screen starts
   // Parts of the panel that appear or fold away grow and shrink in place
   // (js/panel.js), so Generate stays put at the bottom.
@@ -141,11 +141,7 @@ export function createArtMode(map, mapReady, opts) {
       } catch (err) {
         return toast(noAnswer(err));
       }
-      if (res.status === 422) return toast("No map data here yet.");
-      if (!res.ok) {
-        console.warn(`art: ${res.status}`); // the code for us; people get words
-        return toast("Something went wrong on our side. Try again in a moment?");
-      }
+      if (!res.ok) return toast(await refused(res, "art"));
       const { routes } = await res.json();
       const custom = state.where === "custom";
       if (!routes.length) {
@@ -166,21 +162,22 @@ export function createArtMode(map, mapReady, opts) {
       // asked for is a limit (the user, 2026-12-23: for 30, 30.9 is fine and
       // 31 isn't): routes run to 0.95 km over it at most and up to 3 km under
       // it, and are rounded down here, so 30.95 doesn't show as 31.
+      // Custom with any distance: as Default (the user, 2026-12-27).
       // Free placement: the one route, the shape exactly where it was put.
       const free = state.where === "free";
-      const miss = custom && routes[0].miss;
-      const tags = free ? ["Your shape"] : !custom ? NAMES.slice(NAMES.length - routes.length) : miss ? ["Nearest"] : ["Best", "2nd", "3rd"];
-      const kmOf = (m) => (custom ? (Math.floor(m / 100) / 10).toFixed(1) : km(m));
+      const miss = custom && routes[0].miss, one = custom && !state.custom.any; // one: one distance asked for
+      const tags = free ? ["Your shape"] : miss ? ["Nearest"] : one ? ["Best", "2nd", "3rd"] : NAMES.slice(NAMES.length - routes.length);
+      const kmOf = (m) => (one ? (Math.floor(m / 100) / 10).toFixed(1) : km(m));
       $("art-options").innerHTML = routes.map((r, i) =>
         `<button class="art-option" data-option="${i}">
           <span class="tag">${tags[i] ?? ""}</span>
           <span class="mono art-km">${kmOf(r.distance)}<small> km</small></span>
           <span class="art-fit${r.good && !miss ? " good" : ""}">${free ? "Exact" : miss ? "Outside settings" : r.good ? "Close fit" : "Rough fit"}</span>
         </button>`).join("");
-      show(custom || free ? 0 : routes.length - 1);
+      show(one || free ? 0 : routes.length - 1);
       if (miss) {
         const r = routes[0], c = state.custom;
-        toast(`Nothing fitted up to ${c.km} km, starting within ${c.radius} km. This is the nearest: ${kmOf(r.distance)} km, starting ${(r.start_m / 1000).toFixed(1)} km away.`);
+        toast(`Nothing fitted${c.any ? "" : ` up to ${c.km} km`}, starting within ${c.radius} km. This is the nearest: ${kmOf(r.distance)} km, starting ${(r.start_m / 1000).toFixed(1)} km away.`);
       }
     } finally {
       body.classList.remove("loading");
@@ -385,7 +382,7 @@ export function createArtMode(map, mapReady, opts) {
   // ----- where to look -----
   const NOTES = {
     default: "Looks for your shape within 15 km of the middle of the map. Move the map to look somewhere else.",
-    custom: () => `<span class="art-sum">Up to ${state.custom.km} km, starting within ${state.custom.radius} km</span>Only the start has to be that close to the middle of the map. Tap Custom to change it.`,
+    custom: () => `<span class="art-sum">${state.custom.any ? "Any distance" : `Up to ${state.custom.km} km`}, starting within ${state.custom.radius} km</span>Only the start has to be that close to the middle of the map. Tap Custom to change it.`,
     free: "Drag the box to move your shape, a corner to resize it and the handle on top to turn it. On a phone, pinch it to resize. The route is your shape exactly there, as one line, for running in a field or park.",
   };
   function renderWhere() {
@@ -420,16 +417,27 @@ export function createArtMode(map, mapReady, opts) {
     setWhere(b.dataset.where);
   });
   function whereRequest() {
-    if (state.where === "custom") return { mode: "custom", distance_km: state.custom.km, start_within_km: state.custom.radius };
+    if (state.where === "custom") return { mode: "custom", ...(!state.custom.any && { distance_km: state.custom.km }), start_within_km: state.custom.radius };
     if (state.where === "free" && state.place) {
       return { mode: "free", lat: state.place.center.lat, lon: state.place.center.lng, size_m: Math.round(state.place.size), angle_deg: Math.round(state.place.angle) };
     }
     return { mode: "default" };
   }
 
-  // The Custom sheet: two sliders, applied with Use these. Closing it any
-  // other way changes nothing.
-  const sheet = $("custom-dialog"), kmIn = $("custom-km"), radiusIn = $("custom-radius");
+  // The Custom sheet: two sliders and a switch for any distance (the
+  // distance's slider is off while it's on, keeping its value), applied
+  // with Use these. Closing it any other way changes nothing.
+  const sheet = $("custom-dialog"), kmIn = $("custom-km"), radiusIn = $("custom-radius"), anyBtn = $("custom-any");
+  const anyOn = () => anyBtn.getAttribute("aria-checked") === "true";
+  function syncAny(on) {
+    anyBtn.setAttribute("aria-checked", on);
+    kmIn.disabled = on;
+    if (on) $("custom-km-out").textContent = "Any";
+    else syncSlider(kmIn, "custom-km-out");
+    $("custom-note").textContent = `${on ? "You get a short, a medium and a long route, from 8 to 30 km, where your shape fits best."
+      : "Routes come out near that length, or up to 3 km shorter where the shape fits better."} They start that close to the middle of the map, though the rest of the shape can reach further.`;
+  }
+  anyBtn.addEventListener("click", () => syncAny(!anyOn()));
   for (const b of sheet.querySelectorAll("[data-close]")) b.addEventListener("click", () => sheet.close());
   sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
   function syncSlider(input, out) {
@@ -442,12 +450,13 @@ export function createArtMode(map, mapReady, opts) {
   function openCustom() {
     kmIn.value = state.custom.km;
     radiusIn.value = state.custom.radius;
-    syncSlider(kmIn, "custom-km-out");
+    syncSlider(kmIn, "custom-km-out"); // its fill, for when it's on again
+    syncAny(state.custom.any);
     syncSlider(radiusIn, "custom-radius-out");
     sheet.showModal();
   }
   $("custom-use").addEventListener("click", () => {
-    state.custom = { km: +kmIn.value, radius: +radiusIn.value };
+    state.custom = { km: +kmIn.value, any: anyOn(), radius: +radiusIn.value };
     sheet.close();
     setWhere("custom");
   });
@@ -607,7 +616,8 @@ export function createArtMode(map, mapReady, opts) {
 
   // ----- folding the panel (phones) -----
   // The grip on the panel's top edge folds it down to the shape row, and
-  // opens it again: tap it, or drag it down or up.
+  // opens it again: tap it, or swipe the panel down or up. Down again, or
+  // with no Where row yet to fold, puts the panel away (js/panel.js).
   const phone = () => matchMedia("(max-width: 899px)").matches;
   const grip = $("art-grip");
   function setFolded(on) {
@@ -616,7 +626,12 @@ export function createArtMode(map, mapReady, opts) {
     if (body.classList.contains("art-folded") === on) return;
     smooth([...document.querySelectorAll(".art-fold")], !on, () => body.classList.toggle("art-folded", on));
   }
-  attachGrip(grip, { isFolded: () => body.classList.contains("art-folded"), setFolded });
+  const setup = () => body.dataset.mode === "art" && !body.classList.contains("art-results");
+  attachGrip(grip, {
+    canFold: () => setup() && $("art-more").offsetHeight > 0,
+    isFolded: () => setup() && body.classList.contains("art-folded"),
+    setFolded,
+  });
   renderWhere();
 
   // ----- switching modes -----

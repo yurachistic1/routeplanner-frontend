@@ -4,7 +4,7 @@
 
 import { addIcons } from "./mapicons.js";
 import { staysOnSatellite } from "./mapstyle.js";
-import { $, toast } from "./ui.js";
+import { $, hideToast, toast } from "./ui.js";
 
 const REGENTS_PARK = [-0.157, 51.5313]; // [lon, lat]
 
@@ -135,6 +135,7 @@ export function placeMapTools() {
   wide.addEventListener("change", place);
   addEventListener("resize", fit);
   if ("ResizeObserver" in window) new ResizeObserver(fit).observe(deck);
+  deck.addEventListener("panelsettled", fit); // put away or back (js/panel.js)
 }
 
 // ----- Focus -----
@@ -202,23 +203,46 @@ export function syncMarkerSize() {
 // ----- my location -----
 // The #locate button centres the map on where you are and shows a dot
 // there; it doesn't move any start point. The browser asks for permission on
-// the first tap. If it's been refused, the button hides, as tapping it could
-// only fail.
+// the first tap. Refused, or location switched off, the button goes grey
+// (.off) but stays, and a tap says what to do (2026-12-27, the user: it hid,
+// which left a gap under Satellite and no way to know why). A page can't
+// make the browser ask again once refused, but every tap tries, so it works
+// as soon as it's allowed, or asks where the question was only dismissed.
 export function addLocate(map) {
   const btn = $("locate");
   if (!btn) return;
-  let dot = null;
-  if (!navigator.geolocation) btn.hidden = true;
-  navigator.permissions?.query({ name: "geolocation" }).then((p) => {
-    const sync = () => { btn.hidden = p.state === "denied"; };
-    sync();
-    p.addEventListener("change", sync);
-  }).catch(() => {});
+  const LABEL = btn.getAttribute("aria-label");
+  let dot = null, told = null; // told: what the last tap said was wrong
+  const setOff = (off) => {
+    if (!off && told && $("toast")?.textContent === told) hideToast(); // no longer true
+    if (!off) told = null;
+    btn.classList.toggle("off", off);
+    btn.setAttribute("aria-label", off ? `${LABEL} (location is off)` : LABEL);
+  };
+  // "granted", "prompt" (it will ask), "denied", or null where the browser won't say
+  const permission = () => navigator.permissions?.query({ name: "geolocation" }).catch(() => null) ?? Promise.resolve(null);
+  const check = () => permission().then((p) => { if (p) setOff(p.state === "denied"); return p; });
+  if (!navigator.geolocation) setOff(true);
+  else {
+    check().then((p) => p?.addEventListener("change", () => setOff(p.state === "denied")));
+    // back from the settings; not every browser says it changed
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  }
+  async function refused() {
+    const p = await permission();
+    const asks = p?.state === "prompt";
+    setOff(!asks);
+    told = asks ? "Runthe needs your permission to find you. Tap again to allow it, or check your phone's location settings."
+      : "Runthe can't see your location. Allow it in your browser or phone settings, then tap again.";
+    toast(told, 7000);
+  }
   btn.addEventListener("click", () => {
+    if (!navigator.geolocation) return toast("This browser can't share your location.");
     btn.classList.add("busy");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         btn.classList.remove("busy");
+        setOff(false);
         const ll = [pos.coords.longitude, pos.coords.latitude];
         if (!dot) {
           const el = document.createElement("div");
@@ -232,8 +256,8 @@ export function addLocate(map) {
       },
       (err) => {
         btn.classList.remove("busy");
-        if (err.code === err.PERMISSION_DENIED) btn.hidden = true;
-        toast(err.code === err.PERMISSION_DENIED ? "Location is turned off for Runthe" : "Couldn't find your location. Try again?");
+        if (err.code === err.PERMISSION_DENIED) refused();
+        else toast("Couldn't find your location. Try again?");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
     );

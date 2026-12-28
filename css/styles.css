@@ -366,8 +366,8 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; background: var(--card);
   transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
 }
-.route-item .thumb { grid-row: 1 / 3; width: 48px; height: 48px; color: #7d8899; }
-.route-item.selected { background: #222c16; border-color: var(--neon); }
+.route-item .thumb { grid-row: 1 / 3; width: 48px; height: 48px; color: var(--dim-2); }
+.route-item.selected { background: #34421d; border-color: var(--neon); }
 .route-item.selected .thumb { color: var(--neon); filter: drop-shadow(0 0 4px rgba(var(--neon-rgb), .5)); }
 @media (hover: hover) { .route-item:not(.selected):hover { background: var(--float); } }
 .route-item:active { transform: scale(.98); }
@@ -378,7 +378,7 @@ dialog.account:not([data-view="account"]) #delete-account { display: none; }
    route out, with Undo (2026-11-14; it used to be a bin there). */
 .ri-action {
   position: absolute; top: 50%; right: 10px; margin-top: -22px; width: 44px; height: 44px; padding: 0; border-radius: 50%;
-  display: grid; place-items: center; color: var(--text); background: rgba(28, 35, 46, .92);
+  display: grid; place-items: center; color: var(--text); background: rgba(41, 51, 65, .92);
   transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
 }
 .ri-action svg { fill: none; width: 20px; height: 20px; }
@@ -610,7 +610,6 @@ body:not(.show-results):not(.loading) .start-marker::before { animation: pulse 2
   background: var(--float); color: var(--text); box-shadow: 0 6px 16px rgba(0, 0, 0, .5);
   transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
 }
-.locate-btn[hidden] { display: none; }
 /* No room above the panel (a short phone with a tall panel: js/map.js
    fit): they fade out rather than sit on the top bar. */
 .locate-btn { transition: transform .12s, background-color .15s, color .15s, box-shadow .15s, opacity .18s, visibility .18s; }
@@ -624,6 +623,8 @@ body:not(.show-results):not(.loading) .start-marker::before { animation: pulse 2
    rather than leaving a gap (the user). */
 .focus-btn { bottom: calc(100% + 10px); }
 .locate-btn:disabled { background: #1a2029; color: #566070; box-shadow: none; cursor: not-allowed; }
+/* My location with no permission: as grey, but a tap says what to do */
+.locate-btn.off { background: #1a2029; color: #566070; box-shadow: none; }
 .sat-btn[aria-pressed="true"] { color: var(--neon); background: var(--ltone); }
 .locate-btn:active:not(:disabled) { transform: scale(.94); }
 .locate-btn:not([aria-pressed="true"]):active:not(:disabled) { background: var(--tone-press); }
@@ -835,7 +836,7 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
   border: 2px solid transparent; background: var(--card);
   transition: transform .12s, background-color .15s; -webkit-tap-highlight-color: transparent;
 }
-.art-option.active { border-color: var(--neon); background: #222c16; }
+.art-option.active { border-color: var(--neon); background: #34421d; }
 @media (hover: hover) { .art-option:not(.active):hover { background: var(--float); } }
 .art-option:active { transform: scale(.97); }
 .art-option .tag { font-size: 13px; font-weight: 600; color: var(--text); }
@@ -882,10 +883,10 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
 .place-turn { left: 50%; top: -50px; cursor: grab; }
 .place-turn svg { width: 30px; height: 30px; padding: 6px; border-radius: 50%; background: var(--neon); color: #0b1004; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
 .place.busy .place-turn { cursor: grabbing; }
-/* The panel's grip (phones, GPS art): a pill on the top edge in a 44px
-   tall, full-width target. Tap or drag down folds the panel to its shape
-   row; again, or drag up, opens it. */
-.deck-grip { display: none; }
+/* The panel's grip (phones): a pill on its top edge. GPS art's
+   (#art-grip), in a 44px tall, full-width target, folds the panel to its
+   shape row and opens it; #panel-grip puts the panel away. */
+.deck-grip, .panel-pull { display: none; }
 
 /* Slider (UI.md): a 6px track, lime up to the thumb (--p, set by the
    page), a 28px white thumb in a 44px tall target. Value above the right
@@ -912,6 +913,9 @@ body:not(.signed-in) .modebar .signed-in-only { display: none; }
 .slider:disabled { cursor: not-allowed; }
 .slider:disabled::-webkit-slider-runnable-track { background: #1a2029; }
 .slider:disabled::-webkit-slider-thumb { background: #566070; }
+.slider:disabled::-moz-range-track, .slider:disabled::-moz-range-progress { background: #1a2029; }
+.slider:disabled::-moz-range-thumb { background: #566070; }
+#custom-any { justify-content: space-between; }
 .sheet-plain { grid-template-rows: none; gap: 14px; }
 
 /* GPS art's own shapes (js/shapes.js): the dialogs the Icons and Draw tiles
@@ -977,7 +981,9 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
    A to B and Edit had one too until 2026-12-03, for their chart and
    surface; now they have Route info, as Loop does. */
 @media (max-width: 899px) {
-  body[data-mode="art"]:not(.art-results) .deck { padding-top: 28px; }
+  /* room for a grip, GPS art's or #panel-grip (below), wherever no Route
+     info or Preferences pill is on the edge (those leave 26px) */
+  body[data-mode] .deck { padding-top: 28px; }
   body[data-mode="art"]:not(.art-results) #art-grip {
     display: block; position: absolute; top: -14px; left: 0; right: 0; height: 44px; padding: 0;
     background: none; border: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
@@ -987,6 +993,58 @@ dialog.sheet::backdrop { background: rgba(7, 9, 13, .66); }
   .deck-grip:focus-visible { outline: none; }
   .deck-grip:focus-visible i { outline: 3px solid var(--neon); outline-offset: 3px; }
   .art-folded .art-fold { display: none !important; }
+}
+
+/* Phones: the panel put away (js/panel.js, UI.md "Putting the panel away",
+   2026-12-27). A swipe down anywhere on it; the grip shows that it can go
+   where no Route info, Preferences or fold grip is on its top edge. */
+@media (max-width: 899px) {
+  #panel-grip {
+    display: block; position: absolute; top: -14px; left: 50%; width: 120px; height: 44px; margin-left: -60px; padding: 0;
+    background: none; border: 0; -webkit-tap-highlight-color: transparent;
+  }
+  body[data-mode="loop"]:not(.show-results) #panel-grip,
+  body:is([data-mode="loop"], [data-mode="favourites"], [data-mode="shared"]).show-results.has-info #panel-grip,
+  body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg #panel-grip,
+  body[data-mode="art"]:not(.art-results) #panel-grip { display: none; }
+  /* a sideways swipe scrolls the shapes, any other is the panel's */
+  .art-shapes { touch-action: pan-x; }
+  /* nothing glides on its own while the panel slides, nor while it's away
+     (a first leg then moves the buttons and the strip together) */
+  :is(.panel-moving, .panel-away) .deck, :is(.panel-moving, .panel-away) .p2p-history,
+  .panel-moving .locate-btn { transition: none !important; }
+  .panel-away .locate-btn { transition: transform .12s, background-color .15s, color .15s, box-shadow .15s, opacity .18s, visibility .18s !important; }
+
+  /* Away: the panel's box is a strip with nothing drawn in it, so the
+     buttons above it come down 26px clear of its foot, and the pill sits
+     in the 38px between them and the shelf. */
+  body.panel-away[data-mode] .deck {
+    height: 16px; min-height: 0; max-height: none; padding: 0 !important; overflow: visible;
+    background: none; border-color: transparent; box-shadow: none; pointer-events: none;
+  }
+  /* their buttons already leave 26px, for Route info */
+  body.panel-away:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { height: 0; border-width: 0 1px; }
+  .panel-away .deck > :not(.p2p, .locate-btn, .edit-pill, .panel-pull),
+  .panel-away .p2p > :not(.p2p-history) { display: none !important; }
+  .panel-away .deck > :is(.locate-btn, .edit-pill) { pointer-events: auto; }
+  /* on a phone on its side they were the panel's first row */
+  body.panel-away:is([data-mode="p2p"], [data-mode="edit"]) .p2p-history { position: absolute; max-width: calc(100% - 54px); margin: 0; }
+  .panel-away .deck > .panel-pull {
+    display: grid; place-items: center; position: absolute; left: 50%; bottom: -16px; width: 120px; height: 44px; margin-left: -60px;
+    padding: 0; background: none; border: 0; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent;
+    animation: pull-in .16s ease-out;
+  }
+  .panel-pull i {
+    display: grid; place-items: center; width: 56px; height: 20px; border-radius: 999px; background: var(--float);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .5); transition: background-color .15s;
+  }
+  .panel-pull i::before { content: ""; width: 28px; height: 4px; border-radius: 2px; background: var(--dim); transition: background-color .15s; }
+  .panel-pull:active i { background: var(--tone-press); }
+  .panel-pull:active i::before { background: var(--text); }
+  .panel-pull:focus-visible { outline: none; }
+  .panel-pull:focus-visible i { outline: 3px solid var(--neon); outline-offset: 3px; }
+  @keyframes pull-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .panel-away .deck > .panel-pull { animation: none; } }
 }
 
 /* ----- Switch (UI.md; first used 2026-11-20 for Minimise climb) -----
@@ -1182,6 +1240,7 @@ body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-leg .deck { padding-top: 
     max-height: calc(100dvh - var(--above-modebar) - max(12px, env(safe-area-inset-top)) - var(--hud-h) - 8px);
     overflow-y: auto; overscroll-behavior: contain; padding-top: 16px !important;
   }
+  body:is([data-mode="p2p"], [data-mode="edit"]):not(.p2p-has-leg, .panel-away) .deck { padding-top: 28px !important; } /* the grip's room */
   body:is([data-mode="p2p"], [data-mode="edit"]) .p2p .profile-chart,
   body:is([data-mode="p2p"], [data-mode="edit"]) #p2p-info-tab { display: none !important; }
   body:is([data-mode="p2p"], [data-mode="edit"]).p2p-has-route .p2p-details { display: grid; }
@@ -1453,7 +1512,7 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
    under a label with Select none / Select all at its end */
 .pick-box { width: 24px; height: 24px; flex: none; border-radius: 8px; background: var(--tone); }
 .save-pick[aria-checked="true"] .pick-box { background: var(--tick) center / 18px no-repeat, var(--neon); }
-.save-pick > .thumb { width: 36px; height: 36px; color: #7d8899; }
+.save-pick > .thumb { width: 36px; height: 36px; color: var(--dim-2); }
 .save-pick[aria-checked="true"] > .thumb { color: var(--neon); }
 .pick-name > .pick-km { font: 700 16px/1.3 "JetBrains Mono"; color: var(--text); }
 .pick-km small { font-size: 13px; }
@@ -1491,7 +1550,7 @@ body:not(.show-results) .loop-finish, :is([data-mode="art"], :is([data-mode="p2p
    filling it, or a faint bookmark while it's empty. */
 .mosaic { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; }
 .mosaic.one { grid-template-columns: 1fr; }
-.mosaic > span { display: grid; place-items: center; background: var(--bg); color: #7d8899; }
+.mosaic > span { display: grid; place-items: center; background: var(--bg); color: var(--dim-2); }
 .mosaic.none { place-items: center; background: var(--tone); color: var(--dim-2); }
 .route-item .mosaic { grid-row: 1 / 3; }
 .route-item .mosaic .thumb, .save-pick .mosaic .thumb, .save-route .mosaic .thumb { grid-row: auto; width: 100%; height: 100%; }
